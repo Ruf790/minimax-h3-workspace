@@ -142,6 +142,7 @@ def round_size(form, step=32, low=256, high=2048, max_px=2200000):
 
 H3IMG_MAX_PX = 20_000_000   # MiniMax H3 Image works at 4-20 MP: its own size limit is much higher than for the other picture models
 SUPPORT_URL = "https://pay.cloudtips.ru/p/0e4d4824"
+BOOSTY_URL = "https://boosty.to/yulpadina/donate"
 # Immers.Cloud: the author's referral link goes here (a discount for the new user, a bonus for the author). Empty: the plain site is opened.
 RENT_REFERRAL = "https://immers.cloud/signup/r/20240927-7463913-939/"
 RENT_SITE = "https://immers.cloud/"
@@ -1514,9 +1515,13 @@ class App:
         self.save_queue()
         return web.json_response({"ok": True})
 
-    async def h_support(self, _req):
-        """Open the author's donation page (a fixed address, never taken from the request)."""
-        webbrowser.open(SUPPORT_URL)
+    async def h_support(self, req):
+        """Open one of the author's donation pages (fixed addresses, the request only chooses which)."""
+        try:
+            to = (await req.json()).get("to")
+        except Exception:
+            to = ""
+        webbrowser.open(BOOSTY_URL if to == "boosty" else SUPPORT_URL)
         return web.json_response({"ok": True})
 
     DMAD_URL = "https://civitai.com/models/2837571?modelVersionId=3391964"   # the exact version «dmad_larryvrhv4_merge» (a fixed address)
@@ -4769,11 +4774,13 @@ class App:
         nodes, online, files = await self.icons_check()
         if not online:
             raise web.HTTPBadGateway(text="ComfyUI не отвечает. Запустите его и повторите.")
-        groups = {"video"} if body.get("src") != "video" else set()
+        groups = {"video"} if body.get("src") not in ("video", "cut") else set()
         lost = [f for f in files if f["missing"] and f["group"] in groups]
         keys = ["own"] if any(not nodes.get(c) for c in self.ICON_OWN) else []
         md, nd = await self.comfy_dirs(body.get("dir"))
         for key, p in nodepacks.PACKS.items():
+            if body.get("src") == "cut" and key != "rmbg":   # one picture: only the cut-out node
+                continue
             folder = nodepacks.find_pack(nd, key) if nd else None
             if not nodes.get(p["cls"]) or (folder and any(not (folder / w["sub"] / w["file"]).is_file() for w in p["weights"])):
                 keys.append(key)
@@ -5017,6 +5024,12 @@ class App:
                 content = await asyncio.to_thread(self.add_room, ff, content, ext, dims)
                 ext = "png"
 
+        if mode == "image" and not motion and form.get("room") == "1":   # «по изображению»: the same free space around the hero, only when ticked
+            if not dims[0]:
+                raise web.HTTPBadRequest(text="Не удалось прочитать картинку. Сохраните её в PNG или JPG и загрузите снова.")
+            content = await asyncio.to_thread(self.add_room, ff, content, ext, dims)
+            ext = "png"
+
         def even32(k):   # MiniMax H3 needs both sides divisible by 32, otherwise the sampler fails («shape ... is invalid»)
             return tuple(max(64, round(d * k / 32) * 32) for d in dims)
 
@@ -5097,7 +5110,7 @@ class App:
                     alt = next((n for n in have if n.replace("\\", "/").split("/")[-1].lower() == tail), None)
                     if not alt:
                         raise web.HTTPBadRequest(text="В ComfyUI не найден файл модели: " + graph[key]["inputs"][field] + ". Он нужен для видео из картинки: "
-                                                      "на странице «Web-анимация» нажмите «Скачать и установить всё».")
+                                                      "на странице «2D Game Animation» нажмите «Скачать и установить всё».")
                     graph[key]["inputs"][field] = alt
             alt = next((n for n in await self.comfy_choices("VAELoader", "vae_name") if n.replace("\\", "/").split("/")[-1].lower() == "minimax_h3_audio_vae_fp32.safetensors"), None)
             if alt:
@@ -5208,6 +5221,43 @@ class App:
         stages = {"I": "load", "M": "encode", "C": "decode", "S": "save"}
         return await self.queue(g, stages, {"mode": "icons", "sub": "Картинка на зелёном фоне (для анимации)" + (" · по прозрачности" if alpha else " · RMBG"),
                                             "prompt": Path(fname).stem[:40], "aspect": "", "q": "", "len": 0, "res": "", "seed": 0})
+
+    async def h_icons_picture(self, req):
+        """The background of ONE picture is removed (RMBG): a transparent PNG of the same size goes to the Library."""
+        content, fname, edge = None, "", 0
+        async for part in await req.multipart():
+            if part.name == "file":
+                fname = part.filename or ""
+                content = bytes(await part.read())
+            elif part.name == "edge":
+                try:
+                    edge = max(-8, min(4, int(float(await part.text()))))
+                except ValueError:
+                    edge = 0
+        if not content:
+            raise web.HTTPBadRequest(text="Картинка не передана")
+        if self.rh():
+            raise web.HTTPBadRequest(text="Вырезка фона работает только с локальным ComfyUI.")
+        nodes = await self.icons_nodes()
+        if any(v is None for v in nodes.values()):
+            raise web.HTTPBadGateway(text="ComfyUI не отвечает. Проверьте, что он запущен.")
+        if not nodes.get("RMBG"):
+            raise web.HTTPBadRequest(text="В вашем ComfyUI нет ноды ComfyUI-RMBG (удаление фона). Установите её по подсказке вверху страницы.")
+        ext = Path(fname).suffix.lstrip(".").lower()[:5] or "png"
+        run = uuid.uuid4().hex[:8]
+        fd = aiohttp.FormData()
+        fd.add_field("image", content, filename=f"h3s_c_{run}.{ext}", content_type="application/octet-stream")
+        fd.add_field("type", "input")
+        status, res = await self.comfy_json("POST", "/upload/image", data=fd)
+        if status != 200:
+            raise web.HTTPBadGateway(text="Не удалось передать картинку в ComfyUI")
+        g = {"I": {"class_type": "LoadImage", "inputs": {"image": res["name"]}},
+             "M": {"class_type": "RMBG", "inputs": {"image": ["I", 0], "model": "RMBG-2.0", "sensitivity": 1.0, "process_res": 1024, "mask_blur": 0,
+                                                    "mask_offset": edge, "invert_output": False, "refine_foreground": True, "background": "Alpha",
+                                                    "background_color": "#222222"}},
+             "S": {"class_type": "SaveImage", "inputs": {"images": ["M", 0], "filename_prefix": f"H3Workspace/icons/{run}/no_bg"}}}
+        return await self.queue(g, {"I": "load", "M": "encode", "S": "save"},
+                                {"mode": "icons", "sub": "Картинка без фона", "prompt": Path(fname).stem[:40], "aspect": "", "q": "", "len": 0, "res": "", "seed": 0})
 
     @staticmethod
     def png_size(path):
@@ -7265,6 +7315,7 @@ def build_app(comfy_override=None):
         web.get("/api/icons/info", state.h_icons_info),
         web.post("/api/icons/cut", state.h_icons_cut),
         web.post("/api/icons/prep", state.h_icons_prep),
+        web.post("/api/icons/picture", state.h_icons_picture),
         web.post("/api/icons/video", state.h_icons_video),
         web.post("/api/icons/run", state.h_icons_run),
         web.post("/api/icons/open", state.h_icons_open),

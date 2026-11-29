@@ -244,7 +244,7 @@
 .zv-stage img{margin:auto;display:block;max-width:none;user-select:none}
 .zv-stage.drag{cursor:grabbing}
 .cw-left{display:grid;gap:10px;min-width:0}
-.cw-right{position:sticky;top:12px;display:grid;gap:12px}
+.cw-right{position:sticky;top:68px;display:grid;gap:12px}
 @media (max-width:1150px){.cw-cols{grid-template-columns:1fr}.cw-right{position:static}.cw-rs{display:none}}
 .cw-res{display:grid;gap:12px}
 .cw-frame{position:relative;border-radius:14px;overflow:hidden;background:var(--screen);min-height:260px;display:grid;place-items:center;border:1px solid var(--line)}
@@ -316,7 +316,7 @@ button{cursor:pointer;border:0;background:none}
 :root{--sbw:248px}
 .app{display:grid;grid-template-columns:var(--sbw) 1fr;height:calc(var(--vh,1vh)*100)}
 .app.nosb{grid-template-columns:1fr}.app.nosb .side{display:none}
-.main .view{padding-top:56px}   /* room for the menu button, it must not cover the title */
+.main .view{padding-top:68px}   /* room for the menu button, it must not cover the title */
 #sbToggle{position:fixed;left:calc(var(--sbw,248px) + 8px);top:10px;z-index:35;height:34px;min-width:34px;padding:0 10px;border-radius:10px;border:1px solid var(--line-2);background:var(--surface);color:var(--text);font-weight:700;font-size:13px;cursor:pointer;opacity:.85}
 #sbRs{position:fixed;top:0;bottom:0;left:calc(var(--sbw,248px) - 4px);width:9px;z-index:34;cursor:col-resize}
 #sbRs::after{content:'';position:absolute;left:4px;top:0;bottom:0;width:2px;background:transparent;transition:.15s}
@@ -414,7 +414,7 @@ body.nosb-on #openTabs{left:0}
 #openTabs .ot-x:hover{opacity:1;color:var(--accent)}
 #openTabs .ot.on{border-color:var(--accent);background:var(--accent-soft,var(--surface-2))}
 #openTabs .ot.on .ot-go{color:var(--accent)}
-.main.has-tabs .view{padding-top:104px}.main.has-tabs .preview{top:96px}
+.main.has-tabs .view{padding-top:112px}.main.has-tabs .preview,.main.has-tabs .cw-right,.main.has-tabs #view-montage .mt-center{top:108px}.main{scroll-padding-top:68px}.main.has-tabs{scroll-padding-top:108px}
 .main{overflow:auto}
 .view{display:none;padding:28px clamp(20px,2.2vw,44px) 40px}
 .view.active{display:block;animation:fade .25s ease}
@@ -633,7 +633,7 @@ details[open] summary::before{content:'－ '}
 .field input,.field select{background:var(--bg-2);border:1px solid var(--line);border-radius:10px;padding:9px 11px;outline:none;font-family:var(--mono);font-size:12.5px}
 
 /* preview */
-.preview{position:sticky;top:28px;display:grid;gap:14px}
+.preview{position:sticky;top:68px;display:grid;gap:14px}
 .screen{background:var(--screen);border:1px solid var(--line);border-radius:var(--radius);display:grid;place-items:center;padding:18px;min-height:330px}
 .frame{position:relative;width:100%;max-height:min(calc(var(--vh,1vh)*62),640px);border-radius:12px;background:
   repeating-linear-gradient(45deg,rgba(255,255,255,.015) 0 10px,transparent 10px 20px),var(--bg-2);
@@ -817,7 +817,7 @@ body.first-run .pr-first{display:flex}
 .pr-first b{display:block;font-size:15px;margin-bottom:3px}.pr-first span{font-size:13px;line-height:1.45;color:var(--mut,#9a8d93)}
 .pr-first .btn{flex:none;margin-left:auto}
 .nav.sub{display:none!important}
-.st-bar{position:relative;display:flex;justify-content:flex-end;gap:8px;margin:-40px 0 14px;height:34px;align-items:center}
+.st-bar{position:relative;display:flex;justify-content:flex-end;gap:8px;margin:-10px 0 8px;height:34px;align-items:center}
 .st-bar .btn{height:32px;padding:0 14px;font-size:12.5px;white-space:nowrap}
 .st-bar .st-save{background:var(--accent,#c0405a);border-color:var(--accent,#c0405a);color:#fff}
 .st-bar .st-list b{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;margin:0 2px;border-radius:99px;background:rgba(255,255,255,.12);font-size:11px}
@@ -839,6 +839,7 @@ body.first-run .pr-first{display:flex}
 .nav.mv{display:none}
 .pr-types{display:grid;grid-template-columns:repeat(3,minmax(170px,300px));gap:16px;justify-content:center;margin:0 auto}
 @media (max-width:1150px){.pr-types{grid-template-columns:repeat(2,minmax(170px,260px))}}
+/* 3D hidden */.nav[data-view="td"][hidden],.pr-type[data-go="td"][hidden]{display:none!important}
 .pr-type{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;padding:22px 18px 20px;border-radius:16px;background:var(--bg-2);border:1.5px solid var(--line);cursor:pointer;transition:.18s;color:inherit}
 .pr-type:hover{border-color:var(--accent,#c0405a);transform:translateY(-3px);box-shadow:0 14px 34px rgba(0,0,0,.3)}
 .pr-type .ic{width:50px;height:50px;display:grid;place-items:center;border-radius:14px;background:rgba(255,255,255,.05);border:1px solid var(--line-2);color:var(--accent,#c0405a);margin-bottom:4px}
@@ -1139,7 +1140,7 @@ img.pr-media{object-position:center 38%}
 #view-montage .mt-pvh,#view-montage .mt-ah,#view-montage .mt-hs{height:14px;cursor:ns-resize;display:grid;place-items:center;touch-action:none}#view-montage .mt-pvh i,#view-montage .mt-ah i,#view-montage .mt-hs i{width:64px;height:4px;border-radius:3px;background:var(--line-2);transition:.15s}#view-montage .mt-pvh:hover i,#view-montage .mt-ah:hover i,#view-montage .mt-hs:hover i{background:var(--pink);width:90px}
 .mt-ab .mt-wv{position:absolute;left:0;top:0;width:100%;height:100%;opacity:.7;pointer-events:none}.mt-ab span,.mt-ab button{position:relative;z-index:1}.mt-ab .mt-al{position:absolute;left:0;top:0;bottom:0;width:9px;cursor:ew-resize;background:rgba(255,255,255,.4)}
 #view-montage .mt-media .mt-lib{grid-template-columns:repeat(2,minmax(0,1fr));max-height:430px;resize:none}
-#view-montage .mt-center{min-width:0;position:sticky;top:8px}
+#view-montage .mt-center{min-width:0;position:sticky;top:68px}
 #view-montage .mt-props{max-height:calc(100vh - 150px);overflow:auto}
 #view-montage .mt-props .mt-upbox{margin-top:0;flex-wrap:wrap}
 #view-montage .mt-props label span,#view-montage .mt-props label b,#view-montage .mt-props .hint,#view-montage .mt-props .mt-it{font-size:11px}
@@ -1354,7 +1355,8 @@ img.pr-media{object-position:center 38%}
       Инпейнт
     </button>
 
-    <button class="nav mv" data-view="td" title="3D-модель персонажа из одной картинки: GLB, FBX или OBJ">
+    <!-- 3D is hidden until it is finished: to bring it back remove «hidden» here and on the start page card, the CSS rule «3D hidden» and the filter in OPEN TABS -->
+    <button class="nav mv" hidden data-view="td" title="3D-модель персонажа из одной картинки: GLB, FBX или OBJ">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5 20.5 7v10L12 21.5 3.5 17V7z"/><path d="M12 12 3.5 7M12 12l8.5-5M12 12v9.5"/></svg>
       3D
     </button>
@@ -1368,7 +1370,7 @@ img.pr-media{object-position:center 38%}
     </button>
     <button class="nav mv" data-view="icons" title="Анимация персонажа на прозрачном фоне: кадры PNG, спрайт-лист для игр, WEBP для сайта, стикер Telegram">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><path d="M17 13v8M13 17h8"/></svg>
-      Web-анимация
+      2D Game Animation
     </button>
     <button class="nav mv" data-view="tgsticker" title="Анимированный стикер WebM для Telegram">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><path d="M17 13v8M13 17h8"/></svg>
@@ -1392,6 +1394,7 @@ img.pr-media{object-position:center 38%}
         <button type="button" class="btn mini" id="freeModels" title="Выгрузить модели из видеопамяти. Они загрузятся заново при следующей задаче">Выгрузить модели</button>
         <button type="button" class="btn mini" id="freeAll" title="Выгрузить модели и очистить кэш: освобождает видеопамять и ОЗУ">Очистить память</button>
       </div>
+      <label class="stat" style="cursor:pointer" title="Когда задание готово: короткий сигнал, а видео один раз проигрывается со звуком"><span>Звук, когда готово</span><input type="checkbox" id="doneSound" checked></label>
       <div class="stat"><span><span class="dot" id="engDot"></span>Движок</span><b id="engTxt">запущен</b></div>
       <div class="stat"><span>Задачи в очереди</span><b id="qRow">нет</b></div>
       <div class="stat"><span>Видеокарта</span><b id="gpuName">—</b></div>
@@ -2270,7 +2273,7 @@ function rhMenuToggle(btn) {
 /* pinned top bar with every video and image section */
 (function () {
   const bar = document.createElement('div'); bar.id = 'modeBar'; document.body.appendChild(bar);
-  const SHORT = { td: '3D', refmode: 'Reference Mode', library: 'Библиотека', voicelab: 'Voice Lab', icons: 'Web-анимация', reflab: 'Студия референсов', video: 'Видео', lipsync: 'Lipsync', refs: 'Референсы', actor: 'Актёр', swap: 'Замена', long: 'Видеостудия', action: 'Экшн', krea: 'Изображение по тексту', imgedit: 'Редактирование', upfile: 'Увеличить' };
+  const SHORT = { td: '3D', refmode: 'Reference Mode', library: 'Библиотека', voicelab: 'Voice Lab', icons: '2D Game Animation', reflab: 'Студия референсов', video: 'Видео', lipsync: 'Lipsync', refs: 'Референсы', actor: 'Актёр', swap: 'Замена', long: 'Видеостудия', action: 'Экшн', krea: 'Изображение по тексту', imgedit: 'Редактирование', upfile: 'Увеличить' };
   // editing of images is ONE page of cards (edit by description, inpaint, remove background, outpaint, character sheet, storyboard)
   const DDS = { vid: { label: 'Генерация видео', items: ['video', 'long', 'refs', 'action', 'swap', 'lipsync', 'actor'] }, img: { label: 'Генерация изображений', items: ['krea', 'imgedit'] } };
   const DDN = { video: 'Image to Video', long: 'Видеостудия', refs: 'Референсы', action: 'Экшн-видео', swap: 'Замена персонажа', lipsync: 'Липсинг (Lipsync)', actor: 'Актёр', krea: 'Изображение по тексту', imgedit: 'Редактирование изображений' };
@@ -2331,7 +2334,7 @@ function rhMenuToggle(btn) {
 (function () {
   const main = $('.main'), bar = document.createElement('div'); bar.id = 'openTabs'; bar.hidden = true; document.body.appendChild(bar);
   const NAMES = { video: 'Image to Video', long: 'Видеостудия', refs: 'Референсы', action: 'Экшн-видео', swap: 'Замена персонажа', lipsync: 'Lipsync', actor: 'Актёр',
-    krea: 'Изображение по тексту', qwen: 'Редактирование', inpaint: 'Инпейнт', imgedit: 'Редактирование', icons: 'Web-анимация', tgsticker: 'Стикеры Telegram', td: '3D',
+    krea: 'Изображение по тексту', qwen: 'Редактирование', inpaint: 'Инпейнт', imgedit: 'Редактирование', icons: '2D Game Animation', tgsticker: 'Стикеры Telegram', td: '3D',
     voicelab: 'Voice Lab', reflab: 'Студия референсов', refmode: 'Reference Mode', upfile: 'Увеличить', library: 'Библиотека', queue: 'Очередь', models: 'Настройки' };
   const SKIP = ['presets', 'setup'], MAX = 10;
   let tabs = [];
@@ -2342,7 +2345,7 @@ function rhMenuToggle(btn) {
   function paint() {
     const cur = active();
     if (cur && !SKIP.includes(cur) && !tabs.includes(cur)) { tabs.push(cur); while (tabs.length > MAX) tabs.shift(); save(); }
-    const list = tabs.filter(v => $('#view-' + v));
+    const list = tabs.filter(v => v !== 'td' && $('#view-' + v));   // 3D hidden
     bar.hidden = !list.length || (list.length === 1 && list[0] === cur);   // one open section: nothing to switch between
     main.classList.toggle('has-tabs', !bar.hidden);
     const html = list.map(v => `<span class="ot${v === cur ? ' on' : ''}" data-v="${v}"><button type="button" class="ot-go">${title(v).replace(/[<>&"]/g, '')}</button><button type="button" class="ot-x" title="Убрать вкладку">×</button></span>`).join('');
@@ -2991,7 +2994,7 @@ function previewPanel(el, st, opts) {
     run = null;
     if (kind === 'done') {
       [liveImg, liveVid, wait].forEach(x => x.hidden = true);
-      result.src = data.url; result.dataset.dragid = data.id; result.draggable = true; result.hidden = false; result.muted = true; result.play().catch(() => {});
+      result.src = data.url; result.dataset.dragid = data.id; result.draggable = true; result.hidden = false; playDone(result);
       frame.classList.add('done'); $('.hud-t', el).textContent = 'Готово'; $('.hud-s', el).textContent = took;
       status.innerHTML = `Готово за ${took} — видео в библиотеке. Seed: <b style="font-family:var(--mono)">${esc(String(data.seed ?? '—'))}</b> `
         + (data.seed != null ? '<button class="btn" id="keepSeed" type="button" style="padding:4px 10px;font-size:12px">Зафиксировать</button>' : '');
@@ -4433,7 +4436,7 @@ $('.nav[data-view="models"]').addEventListener('click', async () => {
 });
 
 /* ---------- LIBRARY ---------- */
-const MODE_NAME = { td: '3D-модель', rh: 'Облако RunningHub', frame: 'Кадр из видео', montage: 'Монтаж', icons: 'Web-анимация', tgsticker: 'Стикер Telegram', custom: 'Свой workflow', video: 'Видео', lipsync: 'Lipsync', refs: 'Референсы', actor: 'Актёрская игра', swap: 'Замена персонажа', action: 'Экшн', long: 'Видеостудия', krea: 'Изображение по тексту', qwen: 'Правка изображения', upscale: 'Увеличение', relayvsr: 'Увеличение' };
+const MODE_NAME = { td: '3D-модель', rh: 'Облако RunningHub', frame: 'Кадр из видео', montage: 'Монтаж', icons: '2D Game Animation', tgsticker: 'Стикер Telegram', custom: 'Свой workflow', video: 'Видео', lipsync: 'Lipsync', refs: 'Референсы', actor: 'Актёрская игра', swap: 'Замена персонажа', action: 'Экшн', long: 'Видеостудия', krea: 'Изображение по тексту', qwen: 'Правка изображения', upscale: 'Увеличение', relayvsr: 'Увеличение' };
 const LIB = [];
 const IMG_PANELS = [];  // refresh functions of the picture result windows
 let libFilter = 'all', selecting = false, selected = new Set(), openId = null;
@@ -4455,7 +4458,18 @@ $('#restartBtn').onclick = async () => {
   const r = await window.pywebview.api.restart_app();
   if (r && r.ok) toast('Перезапускаем…'); else toast('Не получилось перезапустить: ' + ((r && r.error) || 'неизвестная ошибка') + '. Закройте и откройте программу вручную.');
 };
-$('#supBtn').onclick = () => fetch('/api/support', { method: 'POST' }).then(() => toast('Открываю страницу поддержки в браузере'), () => {});
+$('#supBtn').onclick = () => {   // two ways to donate: some bank cards are refused by the first service
+  let p = $('#supM'); if (!p) { p = document.createElement('div'); p.className = 'modal'; p.id = 'supM'; p.style.zIndex = 60; document.body.append(p); }
+  p.hidden = false;
+  p.innerHTML = '<div class="box" style="padding:20px;max-width:460px"><div class="card-h"><h3>Поддержать проект</h3><button class="btn" data-x type="button">Закрыть</button></div>'
+    + '<div class="hint" style="margin-bottom:14px;line-height:1.5">Спасибо! Выберите удобный способ. Если банк не пропускает карту в одном, попробуйте другой. Страница откроется в браузере, в программе ничего вводить не нужно.</div>'
+    + '<div style="display:grid;gap:10px"><button type="button" class="btn pri big" data-to="cloudtips">CloudTips</button><button type="button" class="btn pri big" data-to="boosty">Boosty</button></div></div>';
+  p.onclick = e => {
+    if (e.target === p || e.target.closest('[data-x]')) { p.hidden = true; return; }
+    const b = e.target.closest('[data-to]'); if (!b) return; p.hidden = true;
+    fetch('/api/support', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ to: b.dataset.to }) }).then(() => toast('Открываю страницу поддержки в браузере'), () => {});
+  };
+};
 $('#repBtn').onclick = async () => {
   const b = $('#repBtn'); b.disabled = true;
   try {
@@ -4530,6 +4544,32 @@ function rhFacts(it) {
 }
 const fileName = it =>`h3_${it.mode}_${it.date.toISOString().slice(0, 16).replace(/[-:T]/g, '')}.${it.ext || 'mp4'}`;
 
+/* ---------- «Звук, когда готово»: a chime when a job ends and the finished video plays once with its sound (heard from another room) ---------- */
+let doneSound = true; try { doneSound = localStorage.getItem('h3-done-sound') !== '0'; } catch {}
+let chimeCtx = null;
+function chime() {
+  if (!doneSound) return;
+  try {
+    chimeCtx = chimeCtx || new AudioContext(); chimeCtx.resume();
+    [660, 880, 1320].forEach((hz, i) => {
+      const o = chimeCtx.createOscillator(), g = chimeCtx.createGain(), t = chimeCtx.currentTime + i * 0.18;
+      o.frequency.value = hz; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.35, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.35);
+      o.connect(g).connect(chimeCtx.destination); o.start(t); o.stop(t + 0.4);
+    });
+  } catch { /* no sound device */ }
+}
+function playDone(v) {   // once with sound, then the usual silent loop; if the window does not allow sound, silent at once
+  const quiet = () => { v.onended = null; v.loop = true; v.muted = true; v.play().catch(() => {}); };
+  if (!doneSound) return quiet();
+  const src = v.src;
+  v.loop = false; v.muted = false; v.onended = quiet; v.pause();
+  setTimeout(() => { if (v.src === src && !v.hidden) v.play().catch(quiet); }, 800);   // after the chime
+}
+{
+  const c = document.getElementById('doneSound');
+  if (c) { c.checked = doneSound; c.onchange = () => { doneSound = c.checked; try { localStorage.setItem('h3-done-sound', doneSound ? '1' : '0'); } catch {} if (doneSound) chime(); }; }
+}
+
 /* ---------- общая очередь заданий ---------- */
 const QUEUE = [];
 const QSTAGE = { queued: 'ждёт своей очереди', load: 'загрузка моделей', encode: 'кодирование', sample: 'генерация', sample2: 'проход 2', upscale: 'апскейл',
@@ -4550,6 +4590,7 @@ function qHandle(m) {
     j.scene = m.scene; j.nscenes = m.scenes;
     j.state = 'running'; j.stage = m.stage; j.step = m.step; j.max = m.max; j.t0 = j.t0 || performance.now();
   } else if (m.type === 'done') {
+    if (j.state !== 'done') chime();
     j.state = 'done'; j.took = j.t0 ? (performance.now() - j.t0) / 1000 : 0; j.itemId = (m.item || (m.items || [])[0] || {}).id;
     (m.items || [m.item]).forEach(it => { if (!LIB.some(x => x.id === it.id)) addToLib(normItem(it), new Date(it.date)); if (it.long && typeof RM !== 'undefined') [RM.long, RM.clip, RM.actionsc, RM.rhactionsc, RM.rhlong, RM.rhclip].forEach(r => { if (r && r.root._partDone) r.root._partDone(normItem(it)); }); });
     if (j.mode === 'upscale' && j.itemId && $('#view-queue').classList.contains('active') && $('#viewer').hidden) setTimeout(() => openViewer(j.itemId), 400);  // show before/after at once
@@ -5222,7 +5263,8 @@ function makeRefMode(cfg) {
   // which scenes start as a NEW SHOT: the ones marked by hand, and automatically every 4th continuation in a row
   // (a long chain of continuations wears the picture out; a new shot is built from the references again, so the quality stays the same)
   const MAX_CHAIN = 3;
-  const freshAt = () => { if (cfg.rh) return $$('.sc', root).map((c, i) => i > 0 && !!$('.sc-fresh', c)?.checked); let run = 0; return $$('.sc', root).map((c, i) => { if (!i) { run = 0; return false; } const hand = !!$('.sc-fresh', c)?.checked; if (hand || run >= MAX_CHAIN) { run = 0; return true; } run++; return false; }); };
+  const NOAUTO = 'h3-noauto-' + cfg.mode; try { root._noAuto = localStorage.getItem(NOAUTO) === '1'; } catch {}   // «Не менять план автоматически»: only the shots marked by hand
+  const freshAt = () => { if (cfg.rh || root._noAuto) return $$('.sc', root).map((c, i) => i > 0 && !!$('.sc-fresh', c)?.checked); let run = 0; return $$('.sc', root).map((c, i) => { if (!i) { run = 0; return false; } const hand = !!$('.sc-fresh', c)?.checked; if (hand || run >= MAX_CHAIN) { run = 0; return true; } run++; return false; }); };
   const TAG_TXT = { sing: 'The character is singing the lyrics to the camera: clearly visible lip-sync to the vocal, expressive face.', dance: 'The character dances to the beat with rhythmic movement.', inst: 'Instrumental section without vocals: the character does not sing or speak, mouth closed.' };
   const LANG_EN = { ru: 'Russian', en: 'English', es: 'Spanish', fr: 'French', de: 'German', it: 'Italian', pt: 'Portuguese', uk: 'Ukrainian', pl: 'Polish', tr: 'Turkish', ja: 'Japanese', ko: 'Korean', zh: 'Chinese', ar: 'Arabic', hi: 'Hindi' };
   const singTxt = c => TAG_TXT.sing + (c._lyr && c._lyr.text ? ` She sings in ${LANG_EN[c._lyr.lang] || c._lyr.langName || c._lyr.lang || 'the song language'}, the exact words: "${c._lyr.text}". Her lips match exactly these words.` : '');
@@ -6240,6 +6282,13 @@ function makeRefMode(cfg) {
         pv.style.margin = '0'; pv.lastChild.textContent = ' Показывать, как получается, во время расчёта';
         const pvRow = mk('row', ''); pvRow.append(pv);
         colR.append(accRow, pvRow);
+      }
+      if (!cfg.rh) {   // chosen before the start: it holds for every scene of the video
+        const naRow = mk('row', '<div class="row-l">Смена плана</div>'), na = document.createElement('label'); na.style.cssText = 'display:flex;gap:6px;align-items:center;font-size:12.5px;cursor:pointer';
+        na.title = 'Без галочки программа сама меняет план после трёх продолжений подряд. С галочкой склейка будет только там, где вы отметили в сцене. На длинном ролике качество может снижаться.';
+        na.innerHTML = '<input type="checkbox" class="lm-noauto"> Не менять план автоматически'; const box = na.firstChild; box.checked = !!root._noAuto;
+        box.onchange = () => { root._noAuto = box.checked; try { localStorage.setItem(NOAUTO, box.checked ? '1' : ''); } catch {} recount(); };
+        naRow.append(na); colL.append(naRow);
       }
       // pictures right after the settings, then the scenes
       $('h3', refsCard).innerHTML = '<span class="n">2</span>Изображения героя и места <span class="hint" style="font-weight:400">(необязательно)</span>';
@@ -7907,8 +7956,8 @@ $('#view-presets').innerHTML = `<div class="pr-steps" id="prSteps"><span class="
     <button class="pr-type" type="button" data-t="video"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="13" height="14" rx="2.5"/><path d="m16 10 5-3v10l-5-3"/><path d="m8.5 10.5 3 1.5-3 1.5z" fill="currentColor"/></svg></span><b>Видео</b><p>Оживить изображение, озвучить, сменить героя, снять сцены</p></button>
     <button class="pr-type" type="button" data-go="refmode"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 5.5a3 3 0 0 1 0 5.5M18 14.5c1.9.7 3 2.4 3 5.5"/></svg></span><b>Reference Mode</b><p>Карточки героев, предметов и мест, чтобы они повторялись в видео</p></button>
     <button class="pr-type" type="button" data-go="montage"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="6" height="14" rx="1.5"/><rect x="9" y="5" width="6" height="14" rx="1.5"/><rect x="16" y="5" width="6" height="14" rx="1.5"/></svg></span><b>Монтаж</b><p>Склеить клипы, звук и музыку в один ролик</p></button>
-    <button class="pr-type" type="button" data-go="icons"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M17.5 14v7M14 17.5h7"/></svg></span><b>Web-анимация</b><p>Персонаж на прозрачном фоне: кадры, спрайт-лист, WEBP, стикер Telegram</p></button>
-    <button class="pr-type" type="button" data-go="td"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5 20.5 7v10L12 21.5 3.5 17V7z"/><path d="M12 12 3.5 7M12 12l8.5-5M12 12v9.5"/></svg></span><b>3D</b><p>3D-модель персонажа из одной картинки: GLB, FBX, OBJ, с просмотром</p></button>
+    <button class="pr-type" type="button" data-go="icons"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M17.5 14v7M14 17.5h7"/></svg></span><b>2D Game Animation</b><p>Персонаж на прозрачном фоне: кадры, спрайт-лист, WEBP, стикер Telegram</p></button>
+    <button class="pr-type" hidden type="button" data-go="td"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5 20.5 7v10L12 21.5 3.5 17V7z"/><path d="M12 12 3.5 7M12 12l8.5-5M12 12v9.5"/></svg></span><b>3D</b><p>3D-модель персонажа из одной картинки: GLB, FBX, OBJ, с просмотром</p></button>
     <button class="pr-type" type="button" data-go="voicelab"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3Z"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8"/></svg></span><b>Voice Lab</b><p>Придумать голос, скопировать чужой, озвучить диалог</p></button>
     <button class="pr-type" type="button" data-go="reflab"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.2"/><path d="M5.5 20a6.5 6.5 0 0 1 13 0"/><path d="M3 4h3M18 4h3M3 20h2"/></svg></span><b>Студия референсов</b><p>Лист референсов героя, предмета или места из одного видео</p></button>
     <button class="pr-type" type="button" data-go="upfile"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg></span><b>Увеличить</b><p>Сделать видео или фото чётче и крупнее</p></button>
@@ -9320,11 +9369,11 @@ function renderAtt() {
   if (window._agUpdX) window._agUpdX();   // keep the clear-field cross in sync
 }
 // a video cannot be shown to the model as a file: several frames are cut out of it and sent as pictures, with the seconds written down
-async function agVideoFrames(file, n = 8) {
+async function agVideoFrames(file, n = 8, limit = 0) {
   const v = document.createElement('video'); v.muted = true; v.preload = 'auto'; v.src = URL.createObjectURL(file);
   const ok = await new Promise(r => { v.onloadedmetadata = () => r(true); v.onerror = () => r(false); });
   if (!ok || !(v.duration > 0)) { URL.revokeObjectURL(v.src); throw new Error('Не получилось открыть видео «' + file.name + '». Попробуйте MP4 (H.264).'); }
-  const dur = Math.min(v.duration, 30), w = Math.min(640, v.videoWidth || 640), h = Math.round(w * (v.videoHeight || 360) / (v.videoWidth || 640));
+  const dur = Math.min(v.duration, 30, limit > 0 ? limit : 30), w = Math.min(640, v.videoWidth || 640), h = Math.round(w * (v.videoHeight || 360) / (v.videoWidth || 640));
   const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'), out = [];
   for (let i = 0; i < n; i++) {
     const t = Math.min(dur - 0.1, Math.max(0.1, dur * (i + 0.5) / n));
@@ -13248,7 +13297,7 @@ window.agPull = async view => {
    a «back» button in the Agent leads to the same page. The finished prompt goes back with the «В …» buttons of the Agent. */
 (() => {
   const NAMES = { video: 'Image-to-Video', lipsync: 'Lipsync', refs: 'Референсы', actor: 'Актёрская игра', swap: 'Замена персонажа', long: 'Видеостудия', action: 'Экшн-видео', actionsc: 'Экшн-видеостудия',
-    krea: 'Изображение по тексту', qwen: 'Редактирование', inpaint: 'Инпейнт', icons: 'Web-анимация', tgsticker: 'Стикер Telegram', rhrefs: 'Референсы · RunningHub', rhaction: 'Экшн-видео · RunningHub', rhactionsc: 'Экшн-видеостудия · RunningHub', rhlong: 'Видеостудия · RunningHub' };
+    krea: 'Изображение по тексту', qwen: 'Редактирование', inpaint: 'Инпейнт', icons: '2D Game Animation', tgsticker: 'Стикер Telegram', rhrefs: 'Референсы · RunningHub', rhaction: 'Экшн-видео · RunningHub', rhactionsc: 'Экшн-видеостудия · RunningHub', rhlong: 'Видеостудия · RunningHub' };
   const PAGE = { video: 'video', lipsync: 'lipsync', refs: 'refs', actor: 'actor', swap: 'swap', long: 'long', action: 'action', actionsc: 'actionsc', inpaint: 'inpaint', rhrefs: 'refs', rhaction: 'action', rhactionsc: 'actionsc', rhlong: 'long', icons: 'icon', tgsticker: 'icon' };
   const targetFor = view => {
     if (view === 'krea') { const g = IMG.krea?.get?.() || {}; return g.batch ? 'plist' : { flux: 'fluxt', qwen: 'qwent', h3img: 'h3t' }[g.engine] || 'krea'; }
@@ -13327,19 +13376,31 @@ window.agPull = async view => {
     const fake = { set textContent(v) { busyText = String(v); if (/^(Агент не|Агент задал|Агент выключен|Напишите)/.test(busyText)) toast(busyText); else label.textContent = busyText.length > 28 ? 'Агент пишет…' : busyText; } };
     const rmc = view === 'lipsync' ? (lRm?.cards() || []) : view === 'video' ? [] : ($(`#view-${view}`)?._rmCards ? $(`#view-${view}`)._rmCards() : []);
     const bar = agBarOf(b); bar.set(0); bar.show(); bar.onStop(() => kit.stop?.());
-    const kit = assistKit({ target: t, field: () => ta, dur: () => durOf(view), progress: bar.set,
-      ctx: () => ({ refmodes: rmc.length ? rmc.map(c => ({ name: RMODE.tok(c.name), type: c.type, what: c.what, features: c.features, voice: !!c.voice })) : undefined }),
-      images: async () => Promise.all(picsOf(view).map(f => fileToDataURL(f))),
+    const motionOf = view === 'icons' && $('#view-icons .ic-wrap')?.dataset.icsrc === 'motion' ? root._motion : null;
+    let vid = null;   // frames of the reference video
+    const before = ta.value, auto = !!motionOf && !before.trim();
+    if (auto) ta.value = 'Перенеси движения из видео на мою картинку';
+    const kit = assistKit({ target: t, field: () => ta, dur: () => vid ? vid.sec : durOf(view), progress: bar.set,
+      ctx: () => ({ model: motionOf ? 'motion' : undefined, refmodes: rmc.length ? rmc.map(c => ({ name: RMODE.tok(c.name), type: c.type, what: c.what, features: c.features, voice: !!c.voice })) : undefined }),
+      images: async () => {
+        const pics = await Promise.all(picsOf(view).map(f => fileToDataURL(f)));
+        if (!motionOf) return pics;
+        const m = await motionOf(), got = await agVideoFrames(m.file, 12, m.limit);
+        vid = { frames: got.frames, sec: Math.min(got.dur, 10, m.limit > 0 ? m.limit : 10) };
+        return [...pics, ...got.frames.map(f => f.url)];
+      },
       extra: async () => {
+        const seen = vid ? `\n\n[Последние ${vid.frames.length} картинок — это кадры видео-образца <Video 1> по порядку, на секундах: ${vid.frames.map(f => f.t.toFixed(2)).join(', ')}. Длина движения ${vid.sec.toFixed(1)} с. ${picsOf(view).length ? 'Картинка перед ними — персонаж пользователя.' : 'Картинки персонажа нет.'}]` : '';
         const snd = view === 'video' && SND[$('#vSound')?.value || ''] ? `
 
 [ЗВУК: ${SND[$('#vSound').value].agent}]` : '';
         const fix = (snd) + (edit ? `\n\n[ПРАВКА ГОТОВОГО ПРОМПТА. Выше текущий промпт. Внеси в него только эти изменения: «${wish}». Всё остальное оставь как есть и верни полный обновлённый промпт целиком, одним блоком.]` : '');
-        if (view !== 'lipsync' || !L.dur0 || !abuf || !AG.status?.speech_ready) return fix;
+        if (view !== 'lipsync' || !L.dur0 || !abuf || !AG.status?.speech_ready) return seen + fix;
         try { const j = await transcribeWav(wavSlice(abuf, L.start, L.end)); return `\n\n[Аудио для клипа: ${L.len().toFixed(1)} с. ` + (j.text ? `Слова из аудио: «${j.text.trim()}»]` : 'Слов в аудио нет.]') + fix; } catch { return fix; }
       } }, b, fake);
-    const prev = ta.value;
+    const prev = before;
     const ok = await kit.run();
+    if (auto && !ok) ta.value = before;
     b.classList.remove('busy'); label.textContent = orig; setTimeout(bar.hide, ok ? 600 : 0);
     if (ok && ta.value !== prev) { (ta._agUndo = ta._agUndo || []).push(prev); ta._agRedo = []; ta.dispatchEvent(new Event('agundo')); }
     if (edit && ok) wishIn.value = '';
@@ -13581,7 +13642,7 @@ function rmSimple(host, o) {
     finally { busy = false; }
   });
 
-/* ---------- карточка «Что нужно для работы» (Web-анимация, стикеры, 3D): список с отметками и одна кнопка, которая всё скачивает и ставит. ---------- */
+/* ---------- карточка «Что нужно для работы» (2D Game Animation, стикеры, 3D): список с отметками и одна кнопка, которая всё скачивает и ставит. ---------- */
 window.needs = (() => {
   const gb = n => n >= 1e9 ? (n / 1073741824).toFixed(1).replace('.', ',') + ' ГБ' : Math.round(n / 1048576) + ' МБ';
   const pages = {};
@@ -13730,9 +13791,9 @@ window.needs = (() => {
         <div class="hint" style="margin-top:6px">Для 2D-игр обычно хватает 6–12 кадров на действие: файлы получаются намного легче. Кадры берутся равномерно по всему движению и попадают в PNG, спрайт-лист и WEBP. Если число задано, список «Брать кадры» не используется.</div>
         <label class="fld" style="margin-top:16px">Название для файлов<input type="text" class="dl-in ic-name" placeholder="например: knight_attack" style="width:280px"></label>
       </div>`;
-    const HELP_IC = '<div class=\"ic-help\"><h3 style=\"margin:0 0 10px;font-size:14px\">Как пользоваться</h3><ol style=\"margin:0;padding-left:20px;display:grid;gap:9px;font-size:13px;line-height:1.45;color:var(--muted)\"><li><b>Источник.</b> «По изображению» — H3 оживит вашу картинку. «Из видео» — H3 не нужен, из готового видео просто удалится фон. «Повтор движений из видео» — персонаж с картинки повторит движения из вашего видео (удары, прыжки), и сразу удалится фон.</li><li><b>Картинка и промпт.</b> Загрузите картинку персонажа. В поле промпта опишите словами, что он делает, и нажмите «Агент»: он напишет готовый промпт для H3. Свой готовый промпт можно вставить как есть.</li><li><b>Длительность и размер.</b> Для зацикленной анимации хватает 3–5 секунд. Размер видео оставьте как есть: больше — дольше и тяжелее.</li><li><b>Вырезка фона.</b> «MatAnyone» — самый чистый край, если фон не однотонный. «RMBG» — быстрее. «Зелёный ключ» — когда персонаж на ровном зелёном фоне. Если по краю остаётся кайма, сдвиньте «Край» к минусу.</li><li><b>Подрезать шов цикла.</b> Оставьте галочку, чтобы анимация зациклилась без скачка. Если движение пропало и осталась статичная картинка, галочку уберите.</li><li><b>Что сохранить.</b> Отметьте PNG-кадры, спрайт-лист и/или WEBP, при желании задайте имя. Нажмите «Сделать анимацию» и подождите: результат появится здесь, а файлы лягут в папку результатов (кнопка «Открыть папку с результатом»).</li></ol></div>', HELP_TG = '<div class=\"ic-help\"><h3 style=\"margin:0 0 10px;font-size:14px\">Как пользоваться</h3><ol style=\"margin:0;padding-left:20px;display:grid;gap:9px;font-size:13px;line-height:1.45;color:var(--muted)\"><li><b>Источник.</b> «По изображению» — H3 оживит вашу картинку. «Из видео» — из готового видео просто удалится фон.</li><li><b>Картинка и промпт.</b> Загрузите персонажа. Опишите словами действие и нажмите «Агент»: он напишет промпт для H3.</li><li><b>Вырезка фона.</b> «MatAnyone» — самый чистый край. «RMBG» — быстрее. «Зелёный ключ» — для ровного зелёного фона.</li><li><b>Результат.</b> Размер 512 px и вес до 256 КБ подбираются сами. Нажмите «Сделать стикер»: готовый WebM появится здесь и в папке результатов (кнопка «Открыть папку с результатом»). Его можно сразу загружать в бота @Stickers.</li></ol></div>';
+    const HELP_IC = '<div class=\"ic-help\"><h3 style=\"margin:0 0 10px;font-size:14px\">Как пользоваться</h3><ol style=\"margin:0;padding-left:20px;display:grid;gap:9px;font-size:13px;line-height:1.45;color:var(--muted)\"><li><b>Источник.</b> «По изображению» — H3 оживит вашу картинку. «Из видео» — H3 не нужен, из готового видео просто удалится фон. «Повтор движений из видео» — персонаж с картинки повторит движения из вашего видео (удары, прыжки), и сразу удалится фон. «Фон у картинки» — только вырезать фон у картинки и получить прозрачный PNG.</li><li><b>Картинка и промпт.</b> Загрузите картинку персонажа. В поле промпта опишите словами, что он делает, и нажмите «Агент»: он напишет готовый промпт для H3. Свой готовый промпт можно вставить как есть.</li><li><b>Длительность и размер.</b> Для зацикленной анимации хватает 3–5 секунд. Размер видео оставьте как есть: больше — дольше и тяжелее.</li><li><b>Вырезка фона.</b> «MatAnyone» — самый чистый край, если фон не однотонный. «RMBG» — быстрее. «Зелёный ключ» — когда персонаж на ровном зелёном фоне. Если по краю остаётся кайма, сдвиньте «Край» к минусу.</li><li><b>Подрезать шов цикла.</b> Оставьте галочку, чтобы анимация зациклилась без скачка. Если движение пропало и осталась статичная картинка, галочку уберите.</li><li><b>Что сохранить.</b> Отметьте PNG-кадры, спрайт-лист и/или WEBP, при желании задайте имя. Нажмите «Сделать анимацию» и подождите: результат появится здесь, а файлы лягут в папку результатов (кнопка «Открыть папку с результатом»).</li></ol></div>', HELP_TG = '<div class=\"ic-help\"><h3 style=\"margin:0 0 10px;font-size:14px\">Как пользоваться</h3><ol style=\"margin:0;padding-left:20px;display:grid;gap:9px;font-size:13px;line-height:1.45;color:var(--muted)\"><li><b>Источник.</b> «По изображению» — H3 оживит вашу картинку. «Из видео» — из готового видео просто удалится фон.</li><li><b>Картинка и промпт.</b> Загрузите персонажа. Опишите словами действие и нажмите «Агент»: он напишет промпт для H3.</li><li><b>Вырезка фона.</b> «MatAnyone» — самый чистый край. «RMBG» — быстрее. «Зелёный ключ» — для ровного зелёного фона.</li><li><b>Результат.</b> Размер 512 px и вес до 256 КБ подбираются сами. Нажмите «Сделать стикер»: готовый WebM появится здесь и в папке результатов (кнопка «Открыть папку с результатом»). Его можно сразу загружать в бота @Stickers.</li></ol></div>';
     root.innerHTML = `
-    <style>.ic-wrap input[type=checkbox]{accent-color:var(--accent);width:17px;height:17px;flex:none}.ic-wrap .seg2{grid-template-columns:repeat(2,1fr);max-width:380px;margin-bottom:14px}.ic-wrap .seg2.seg3{grid-template-columns:repeat(3,1fr);max-width:620px}.ic-wrap [data-blk][hidden],.ic-wrap [data-only][hidden],.ic-wrap .ic-rv[hidden],.ic-wrap .ic-vv[hidden]{display:none!important}.ic-wrap .row{display:flex;gap:14px;flex-wrap:wrap;align-items:center}.ic-wrap .fld{display:grid;gap:6px;font-size:12.5px;color:var(--muted)}.ic-wrap .fld .dl-in{width:auto;min-width:90px}.ic-wrap .mcol{display:grid;gap:8px}.ic-wrap .mcol .chip{display:grid;gap:3px;text-align:left;padding:12px 14px;cursor:pointer}.ic-wrap .mcol .chip small{white-space:normal;line-height:1.4}.ic-wrap .ic-opt{display:grid;gap:2px;padding:10px 12px;border-radius:11px;background:var(--bg-2);border:1px solid var(--line)}.ic-wrap .ic-opt.on{border-color:var(--accent);background:var(--accent-soft)}.ic-wrap .ic-opt>label{display:flex;gap:10px;align-items:center;cursor:pointer;font-size:13.5px}.ic-wrap .ic-opt .hint{margin-left:27px}.ic-wrap .ic-sub{display:flex;gap:14px;flex-wrap:wrap;margin:8px 0 2px 27px;align-items:end}</style>
+    <style>.ic-wrap input[type=checkbox]{accent-color:var(--accent);width:17px;height:17px;flex:none}.ic-wrap .seg2{grid-template-columns:repeat(2,1fr);max-width:380px;margin-bottom:14px}.ic-wrap .seg2.seg3{grid-template-columns:repeat(3,1fr);max-width:620px}.ic-wrap .seg2.seg4{grid-template-columns:repeat(4,1fr);max-width:760px}.ic-wrap .ic-nocut[hidden]{display:none!important}.ic-wrap[data-icsrc="cut"] .ag-open,.ic-wrap[data-icsrc="cut"] .ag-edit-box{display:none!important}.ic-wrap [data-blk][hidden],.ic-wrap [data-only][hidden],.ic-wrap .ic-rv[hidden],.ic-wrap .ic-vv[hidden]{display:none!important}.ic-wrap .row{display:flex;gap:14px;flex-wrap:wrap;align-items:center}.ic-wrap .fld{display:grid;gap:6px;font-size:12.5px;color:var(--muted)}.ic-wrap .fld .dl-in{width:auto;min-width:90px}.ic-wrap .mcol{display:grid;gap:8px}.ic-wrap .mcol .chip{display:grid;gap:3px;text-align:left;padding:12px 14px;cursor:pointer}.ic-wrap .mcol .chip small{white-space:normal;line-height:1.4}.ic-wrap .ic-opt{display:grid;gap:2px;padding:10px 12px;border-radius:11px;background:var(--bg-2);border:1px solid var(--line)}.ic-wrap .ic-opt.on{border-color:var(--accent);background:var(--accent-soft)}.ic-wrap .ic-opt>label{display:flex;gap:10px;align-items:center;cursor:pointer;font-size:13.5px}.ic-wrap .ic-opt .hint{margin-left:27px}.ic-wrap .ic-sub{display:flex;gap:14px;flex-wrap:wrap;margin:8px 0 2px 27px;align-items:end}</style>
     <div class="ic-wrap">
     <div class="head"><div><h1>${cfg.title}</h1><p>${cfg.sub}</p></div></div>
     <div class="seg seg2" style="max-width:520px;margin:-4px 0 16px"><button type="button" data-icsw="icons" class="${tg ? '' : 'on'}">Иконки и персонажи</button><button type="button" data-icsw="tgsticker" class="${tg ? 'on' : ''}">Стикеры для Telegram</button></div>
@@ -13740,8 +13801,8 @@ window.needs = (() => {
     <div class="grid"><div class="col">
       <div class="card">
         <div class="card-h" style="justify-content:flex-end"></div>
-        <div class="seg seg2${tg ? '' : ' seg3'}"><button type="button" class="on" data-src="image">По изображению</button><button type="button" data-src="video">Из видео</button>${tg ? '' : '<button type="button" data-src="motion">Повтор движений из видео</button>'}</div>
-        <div class="note ic-tip" style="margin-top:12px;margin-bottom:14px;display:block;font-size:13.5px;line-height:1.55;color:var(--text);border:2px solid var(--accent);background:var(--accent-soft)">💡 <b>Совет по вырезке фона.</b> Если у персонажа сложные детали (рога, шипы, когти, доспехи) или край получился рваным: ниже, в блоке «Убрать фон», выберите <b>«RMBG»</b> и поставьте <b>«Край» −1</b>. Если после этого край мерцает, вернитесь на <b>«MatAnyone»</b>. Заново делать видео не нужно: откройте вкладку «Из видео», нажмите «Из Библиотеки», выберите готовый ролик и вырежьте фон ещё раз.</div>
+        <div class="seg seg2${tg ? '' : ' seg4'}"><button type="button" class="on" data-src="image">По изображению</button><button type="button" data-src="video">Из видео</button>${tg ? '' : '<button type="button" data-src="motion">Повтор движений из видео</button><button type="button" data-src="cut">Фон у картинки</button>'}</div>
+        <div class="note ic-tip ic-nocut" style="margin-top:12px;margin-bottom:14px;display:block;font-size:13.5px;line-height:1.55;color:var(--text);border:2px solid var(--accent);background:var(--accent-soft)">💡 <b>Совет по вырезке фона.</b> Если у персонажа сложные детали (рога, шипы, когти, доспехи) или край получился рваным: ниже, в блоке «Убрать фон», выберите <b>«RMBG»</b> и поставьте <b>«Край» −1</b>. Если после этого край мерцает, вернитесь на <b>«MatAnyone»</b>. Заново делать видео не нужно: откройте вкладку «Из видео», нажмите «Из Библиотеки», выберите готовый ролик и вырежьте фон ещё раз.</div>
         <div data-blk="image motion">
           <div data-only="motion" hidden style="margin-bottom:14px">
             <div class="row"><button type="button" class="btn ic-rlib">Из Библиотеки</button><label class="btn">Видео с движениями<input type="file" class="ic-rf" accept="video/*" hidden></label><span class="hint ic-rn">Видео не выбрано</span></div>
@@ -13764,6 +13825,7 @@ window.needs = (() => {
                 ${tg ? '' : '<label class="fld" data-only="image" title="Видео делается как обычно, а потом всё движение целиком проигрывается за это время">Ускорить: всё движение за, с<input type="text" inputmode="decimal" class="dl-in ic-fast" placeholder="без ускорения" style="width:150px"></label>'}
                 <label class="fld">Размер видео<select class="dl-in ic-q"><option value="pic" selected>Как у картинки (до 768 px)</option><option value="512">Меньше: 512 px по длинной стороне</option><option value="1024">Больше: до 1024 px</option></select></label>
               </div>
+              ${tg ? '' : '<div data-only="image"><label class="cw-chk" style="cursor:pointer"><input type="checkbox" class="ic-iroom"> <span>Свободное место вокруг персонажа (чтобы прыжок, выпад или взмах меча не вышли за край)</span></label><div class="hint" style="margin-top:6px">Ставьте, если движение широкое: персонаж станет чуть меньше, а вокруг добавится поле того же фона. Для спокойных движений не нужно: картинка останется как есть.</div></div>'}
               ${tg ? '' : '<div class="hint" data-only="image">Нужна анимация на 1 секунду? Впишите <b>1</b> в «Ускорить». Модель всё равно делает минимум 3 секунды, программа ускоряет готовое движение: оно остаётся целым и по кругу. Пусто — как раньше.</div>'}
             </div>
           </div>
@@ -13774,13 +13836,27 @@ window.needs = (() => {
               <div class="hint">Для быстрого способа по зелёному фону выберите «Зелёный».</div>
             </div></details>
         </div>
+        <div data-blk="cut" hidden>
+          <div style="display:grid;grid-template-columns:220px minmax(0,1fr);gap:16px;align-items:start">
+            <label class="drop" style="height:220px">
+              <input type="file" class="ic-cimg" accept="image/*" hidden>
+              <div class="ph ic-ch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg><b>Картинка</b><span>перетащите или нажмите</span></div>
+              <img class="ic-cip" alt="" hidden style="width:100%;height:100%;object-fit:contain">
+            </label>
+            <div style="display:grid;gap:12px;align-content:start">
+              <div class="hint">Фон вырезается нейросетью RMBG, получается прозрачный PNG того же размера: персонажи, предметы, слои фона для параллакса. Видео не делается.</div>
+              <div><div class="row" style="justify-content:space-between"><b style="font-size:13px">Край: <span class="ic-cev">0</span></b><span class="hint">осталась кайма: влево · съедены детали: вправо</span></div>
+                <input type="range" class="ic-cedge" min="-8" max="4" step="1" value="0" style="margin-top:10px"></div>
+            </div>
+          </div>
+        </div>
         <div data-blk="video" hidden>
           <div class="row"><button type="button" class="btn ic-lib">Из Библиотеки</button><label class="btn">С компьютера<input type="file" class="ic-vf" accept="video/*" hidden></label><span class="hint ic-vn">Видео не выбрано</span></div>
           <video class="ic-vv" controls muted loop autoplay playsinline hidden style="display:block;margin-top:10px;max-width:100%;max-height:320px;border-radius:11px;border:1px solid var(--line);background:#000"></video>
           <div class="hint" style="margin-top:8px">Подойдёт любое видео с персонажем: из программы или своё.</div>
         </div>
       </div>
-      <div class="card">
+      <div class="card ic-nocut">
         <div class="card-h"><h3>Убрать фон</h3></div>
         <div class="ic-meth mcol"></div>
         <div style="margin-top:16px"><div class="row" style="justify-content:space-between"><b style="font-size:13px">Край: <span class="ic-ev">−2</span></b><span class="hint">зелёная кайма: влево · съедены детали: вправо</span></div>
@@ -13802,7 +13878,7 @@ window.needs = (() => {
             <div class="ic-adv-g"><div class="row" style="justify-content:space-between"><b style="font-size:13px">Чувствительность по зелёному: <span class="ic-tv">2</span></b><span class="hint">меньше: чище край, но может остаться фон</span></div><input type="range" class="ic-th" min="1" max="20" value="2" style="margin-top:10px"></div>
             <div class="ic-adv-m row"><label class="fld">В вырезку попадает лишнее (r_erode)<input type="number" class="dl-in ic-er" min="0" max="20" value="0" style="width:80px"></label><label class="fld">Отрезает часть героя (r_dilate)<input type="number" class="dl-in ic-di" min="0" max="20" value="0" style="width:80px"></label><span class="hint">меняйте что-то одно: сначала 3, потом 6</span></div>
           </div></details>
-      </div>${outputs}
+      </div><div class="ic-nocut">${outputs}</div>
     </div>
     <div class="preview"><div class="card ic-run">
       <button type="button" class="btn pri big ic-go">${tg ? 'Сделать стикер' : 'Сделать анимацию'}</button>
@@ -13820,7 +13896,7 @@ window.needs = (() => {
       qa('.ic-adv-g').forEach(e => { e.hidden = S.method !== 'green'; }); qa('.ic-adv-m').forEach(e => { e.style.display = S.method === 'matanyone' ? 'flex' : 'none'; });
       paintNote();
     };
-    const needNodes = () => ['LoopCleanup', 'JoinImageWithAlpha', 'RMBG', 'MatAnyone2'].concat(tg ? ['TelegramStickerWebM'] : [], S.src === 'image' ? ['MiniMaxH3ImageToVideo'] : [], S.src === 'motion' ? ['MiniMaxH3ReferenceToVideo', 'VHS_LoadVideo'] : []);
+    const needNodes = () => S.src === 'cut' ? ['RMBG'] : ['LoopCleanup', 'JoinImageWithAlpha', 'RMBG', 'MatAnyone2'].concat(tg ? ['TelegramStickerWebM'] : [], S.src === 'image' ? ['MiniMaxH3ImageToVideo'] : [], S.src === 'motion' ? ['MiniMaxH3ReferenceToVideo', 'VHS_LoadVideo'] : []);
     const needFiles = () => (S.src === 'image' ? S.info?.files || [] : []);
     const missingNow = () => needNodes().some(c => !S.info.nodes[c]) || needFiles().some(f => f.missing);
     // the step-by-step memo for the two third-party nodes: where to download, where to put, what to do after
@@ -13851,6 +13927,13 @@ window.needs = (() => {
       if (!info.comfy) { card.show({ rows: [], message: '<b>ComfyUI не отвечает.</b> Запустите его: без него это не работает.' }); return; }
       if (!info.local) { card.show({ rows: [], message: '<b>Эта страница работает только с локальным ComfyUI</b> (не с облаком RunningHub).' }); return; }
       const n = info.nodes, rows = [], files = needFiles(), lost = files.filter(f => f.missing);
+      if (S.src === 'cut') {   // one picture: only the cut-out node is needed
+        const p = info.packs?.rmbg || { loaded: false, weights: [] };
+        rows.push({ ok: p.loaded, text: 'Нода ComfyUI-RMBG: вырезка фона (сторонняя, автор 1038lab)', item: 'rmbg', memo: memoRMBG(info), hint: 'Кнопка сама скачает всё для этой ноды и поставит библиотеки (несколько минут).' });
+        if (info.managed && info.rmbg_model) rows.push({ ok: false, text: 'Модель вырезки фона RMBG-2.0', hint: 'Нода может скачать её сама при первом запуске, но лучше заранее.', item: 'rmbgmodel', kind: 'file', size: info.rmbg_model });
+        card.show({ rows, managed: info.managed, nodesDir: info.nodes_dir, modelsDir: info.models_dir, auto: !p.loaded, size: info.managed ? info.rmbg_model || 0 : 0, links: [] });
+        return;
+      }
       const fresh = n.JoinImageWithAlpha && (S.src !== 'image' || n.MiniMaxH3ImageToVideo) && (S.src !== 'motion' || n.MiniMaxH3ReferenceToVideo);
       rows.push({ ok: fresh, text: 'ComfyUI свежей версии', hint: needs.oldComfy(info.managed), update: true });
       if (S.src === 'motion') rows.push({ ok: n.VHS_LoadVideo, text: 'Нода ComfyUI-VideoHelperSuite (чтение видео с движениями)', hint: 'Установите её через ComfyUI Manager (поиск «VideoHelperSuite») и перезапустите ComfyUI. Модели те же, что в разделе «Референсы»: если их нет, добавьте этот режим в «Настройках».' });
@@ -13877,15 +13960,26 @@ window.needs = (() => {
       if (s === 'motion' && S.src !== 'motion') { S.loopWas = loop.checked; loop.checked = false; } else if (s !== 'motion' && S.src === 'motion') loop.checked = S.loopWas;
       q('.ic-wrap').dataset.icsrc = s;
       S.src = s; qa('[data-src]').forEach(b => b.classList.toggle('on', b.dataset.src === s));
+      qa('.ic-nocut').forEach(e => { e.hidden = s === 'cut'; });
+      if (!S.busy) q('.ic-go').textContent = s === 'cut' ? 'Убрать фон' : tg ? 'Сделать стикер' : 'Сделать анимацию';
       qa('[data-blk]').forEach(b => { b.hidden = !b.dataset.blk.split(' ').includes(s); }); qa('[data-only]').forEach(b => { b.hidden = b.dataset.only !== s; });
       const pr = q('.ic-prompt'); if (!pr.dataset.ph) pr.dataset.ph = pr.placeholder;
-      pr.placeholder = s === 'motion' ? 'Необязательно: что добавить. Движения берутся из видео, это поле можно оставить пустым' : pr.dataset.ph;
+      pr.placeholder = s === 'motion' ? 'Можно оставить пустым: движения берутся из видео. Или нажмите «Агент»: он посмотрит кадры видео и опишет движения словами' : pr.dataset.ph;
       paintNote(); };
     qa('[data-src]').forEach(b => { b.onclick = () => setSrc(b.dataset.src); });
     const preview = (sel, src) => { const v = q(sel); if (v._url) URL.revokeObjectURL(v._url); v._url = typeof src === 'string' ? '' : URL.createObjectURL(src); v.src = v._url || src; v.hidden = false; v.play().catch(() => {}); };   // the chosen video is shown right away
     q('.ic-img').onchange = e => { const f = e.target.files[0]; if (!f) return; S.img = f; if (S.imgUrl) URL.revokeObjectURL(S.imgUrl); S.imgUrl = URL.createObjectURL(f); const p = q('.ic-ip'); p.src = S.imgUrl; p.hidden = false; q('.ic-dh').hidden = true; if (!q('.ic-name').value) q('.ic-name').value = nm(f); };
     q('.ic-vf').onchange = e => { const f = e.target.files[0]; if (!f) return; S.vfile = f; S.vid = ''; q('.ic-vn').textContent = f.name; preview('.ic-vv', f); if (!q('.ic-name').value) q('.ic-name').value = nm(f); };
     if (!tg) {
+      q('.ic-cimg').onchange = e => { const f = e.target.files[0]; if (!f) return; S.cimg = f; if (S.cimgUrl) URL.revokeObjectURL(S.cimgUrl); S.cimgUrl = URL.createObjectURL(f); const p = q('.ic-cip'); p.src = S.cimgUrl; p.hidden = false; q('.ic-ch').hidden = true; };
+      q('.ic-cedge').oninput = e => { fill(e.target); q('.ic-cev').textContent = String(e.target.value).replace('-', '−'); };
+      // the Agent in «repeat the movements»: it looks at frames of the reference video
+      root._motion = async () => {
+        if (S.src !== 'motion') return null;
+        if (!S.rid && !S.rfile) throw new Error('сначала выберите видео с движениями');
+        const file = S.rfile || new File([await (await fetch(q('.ic-rv').src)).blob()], 'motion.mp4', { type: 'video/mp4' });
+        return { file, limit: parseFloat(q('.ic-mlen').value.replace(',', '.')) || 0 };
+      };
       q('.ic-rv').onloadedmetadata = e => { const d = e.target.duration; if (isFinite(d)) q('.ic-rlen').textContent = `Длина этого видео: ${d.toFixed(2).replace('.', ',')} с. Всё, что идёт после выбранной длины, отрезается.`; };
       q('.ic-rf').onchange = e => { const f = e.target.files[0]; if (!f) return; S.rfile = f; S.rid = ''; q('.ic-rn').textContent = f.name; preview('.ic-rv', f); };
       q('.ic-rlib').onclick = () => pickLib((it, label) => { S.rid = it.id; S.rfile = null; q('.ic-rn').textContent = label; preview('.ic-rv', it.url); });
@@ -13929,8 +14023,25 @@ window.needs = (() => {
       if ((ic.notes || []).length) toast(ic.notes.join(' '));
     };
     const on = s => q(s)?.checked;
+    const cutPicture = async () => {
+      if (!S.cimg) { setSt('Добавьте картинку.'); return; }
+      await loadInfo(); if (!S.info.comfy || !S.info.local) { setSt('ComfyUI не готов, см. подсказку вверху.'); return; }
+      if (missingNow()) { setSt('Ещё не всё установлено: посмотрите карточку «Что нужно для работы» вверху страницы.'); q('.ic-note').scrollIntoView({ block: 'center' }); return; }
+      const file = S.cimg, title = nm(file);
+      S.busy = true; q('.ic-go').disabled = true; q('.ic-open').hidden = true; q('.ic-res').innerHTML = ''; q('.ic-helpbox').hidden = true;
+      try {
+        setSt('Вырезаю фон у картинки. Ход работы виден в очереди.');
+        const fd = new FormData(); fd.append('file', file, file.name); fd.append('edge', q('.ic-cedge').value);
+        const j = await postForm('/api/icons/picture', fd); qAdd(j.prompt_id, 'icons', 'Фон у картинки: ' + title);
+        const ev = await waitEv(j); setSt('Готово. Картинка с прозрачным фоном лежит в Библиотеке.'); show(ev);
+        const it = (ev.items || [])[0];
+        if (it) { const a = document.createElement('a'); a.className = 'btn'; a.href = it.url; a.download = title + '_без_фона.png'; a.textContent = 'Скачать PNG'; a.style.cssText = 'justify-self:start;align-self:start;text-decoration:none'; q('.ic-res').append(a); }
+      } catch (er) { setSt('Не получилось: ' + (er.message || er)); }
+      finally { S.busy = false; q('.ic-go').disabled = false; }
+    };
     q('.ic-go').onclick = async () => {
       if (S.busy) return;
+      if (S.src === 'cut') { cutPicture(); return; }
       if (!tg && !on('.ic-o-png') && !on('.ic-o-sprite') && !on('.ic-o-webp')) { setSt('Отметьте, что сохранить.'); return; }
       if (S.src !== 'video' && !S.img) { setSt('Добавьте картинку.'); return; }
       if (S.src === 'motion' && !S.rid && !S.rfile) { setSt('Выберите видео с движениями.'); return; }
@@ -13943,7 +14054,7 @@ window.needs = (() => {
         setSt(S.src === 'motion' ? 'Идёт: персонаж повторяет движения из видео, потом вырезка фона. Ход работы виден в очереди.' : S.src === 'image' ? 'Идёт: видео из картинки, потом вырезка фона. Ход работы виден в очереди.' : 'Вырезаю фон. Ход работы виден в очереди.');
         const fd = new FormData(); fd.append('src', S.src);
         if (S.src === 'motion') { fd.append('file', S.img, S.img.name); if (S.rid) fd.append('refid', S.rid); else fd.append('ref', S.rfile, S.rfile.name); fd.append('room', on('.ic-room') ? '1' : '0'); fd.append('mlen', q('.ic-mlen').value.trim()); }
-        else if (S.src === 'image') fd.append('file', S.img, S.img.name); else if (S.vid) fd.append('id', S.vid); else fd.append('file', S.vfile, S.vfile.name);
+        else if (S.src === 'image') { fd.append('file', S.img, S.img.name); if (on('.ic-iroom')) fd.append('room', '1'); } else if (S.vid) fd.append('id', S.vid); else fd.append('file', S.vfile, S.vfile.name);
         Object.entries({ prompt: q('.ic-prompt').value.trim(), duration: tg ? '3' : (q('.ic-dur').value || '3'), vsize: q('.ic-q').value, bg: q('.ic-bg').value, cutbg: on('.ic-cutbg') ? '1' : '0',
           method: S.method, edge: q('.ic-edge').value, threshold: q('.ic-th').value, r_erode: q('.ic-er').value, r_dilate: q('.ic-di').value,
           despill: on('.ic-despill') ? '1' : '0', loop: on('.ic-loop') ? '1' : '0', key: q('.ic-key').value, name: q('.ic-name').value.trim(),

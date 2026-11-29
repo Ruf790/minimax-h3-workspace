@@ -145,6 +145,8 @@ class Skills:
             if model == "h3img" and target in ("story", "sheet", "sheet6"):   # a storyboard / sheet for MiniMax H3 Image: its own writing rules too
                 ids.append("minimax-h3-image")
             return [s for s in self.list() if s["id"] in ids]
+        if target == "icon" and model == "motion":   # «repeat the movements of a video»: a short description of the motion, no prompt format
+            return []
         if target == "icon":   # animated icons / Telegram stickers: only the H3 prompt rules; the master prompt of this mode is in system_prompt
             return [s for s in self.list() if s["id"] == "hailuo-h3"]
         text = chat_text.lower()
@@ -709,6 +711,19 @@ def system_prompt(skills_text, target, ctx):
             "shadow behind her. Low fast camera following her. Rain, echoing footsteps.\n\n"
             "overall_soundscape: Heavy rain, shouting crowd, running footsteps.\n\n"
             "non_diegetic_music: A tense driving percussion theme.")
+    elif target == "icon" and ctx.get("model") == "motion":
+        mode_rules = (
+            "Режим приложения: ПОВТОР ДВИЖЕНИЙ ИЗ ВИДЕО (2D-анимация персонажа). Пользователь загрузил картинку своего персонажа (<Picture 1>) и видео-образец "
+            "(<Video 1>). Тебе даны кадры видео по порядку с секундами: внимательно сравни их между собой и опиши ДВИЖЕНИЕ фигуры.\n"
+            "Твой текст добавляется к готовому промпту программы, поэтому пиши ТОЛЬКО описание движения: один связный абзац на английском простыми "
+            "предложениями, без заголовков, без `integrated_multimodal_description`, без `[Shot]`, без описания звука.\n"
+            "- Начни с позы в начале: как стоит фигура, каким боком к камере, где руки и ноги.\n"
+            "- Затем по секундам (`From 00:00.000 …`, `At 00:00.800 …`): какая рука или нога (на экране: ближняя к камере или дальняя) куда движется, "
+            "поворот корпуса, присед, прыжок, направление (to the left / to the right of the screen), в конце — какая поза.\n"
+            "- Если фигура стоит на месте, напиши `stays on the same spot, same size in the frame`.\n"
+            "- Называй фигуру только `the character`. Внешность, одежду и фон из видео и с картинки не описывай.\n"
+            "- Не придумывай движений, которых на кадрах нет. Пожелания пользователя из его сообщения учти.\n"
+            "Ответ: ровно один блок prompt, не длиннее 1200 знаков.")
     elif target == "icon":
         mode_rules = (
             "Режим приложения: АНИМИРОВАННАЯ ИКОНКА или СТИКЕР (MiniMax H3 по одной картинке, потом из видео вырезается фон). Пользователь загружает "
