@@ -4458,18 +4458,7 @@ $('#restartBtn').onclick = async () => {
   const r = await window.pywebview.api.restart_app();
   if (r && r.ok) toast('Перезапускаем…'); else toast('Не получилось перезапустить: ' + ((r && r.error) || 'неизвестная ошибка') + '. Закройте и откройте программу вручную.');
 };
-$('#supBtn').onclick = () => {   // two ways to donate: some bank cards are refused by the first service
-  let p = $('#supM'); if (!p) { p = document.createElement('div'); p.className = 'modal'; p.id = 'supM'; p.style.zIndex = 60; document.body.append(p); }
-  p.hidden = false;
-  p.innerHTML = '<div class="box" style="padding:20px;max-width:460px"><div class="card-h"><h3>Поддержать проект</h3><button class="btn" data-x type="button">Закрыть</button></div>'
-    + '<div class="hint" style="margin-bottom:14px;line-height:1.5">Спасибо! Выберите удобный способ. Если банк не пропускает карту в одном, попробуйте другой. Страница откроется в браузере, в программе ничего вводить не нужно.</div>'
-    + '<div style="display:grid;gap:10px"><button type="button" class="btn pri big" data-to="cloudtips">CloudTips</button><button type="button" class="btn pri big" data-to="boosty">Boosty</button></div></div>';
-  p.onclick = e => {
-    if (e.target === p || e.target.closest('[data-x]')) { p.hidden = true; return; }
-    const b = e.target.closest('[data-to]'); if (!b) return; p.hidden = true;
-    fetch('/api/support', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ to: b.dataset.to }) }).then(() => toast('Открываю страницу поддержки в браузере'), () => {});
-  };
-};
+$('#supBtn').onclick = () => fetch('/api/support', { method: 'POST' }).then(() => toast('Открываю страницу поддержки в браузере'), () => {});
 $('#repBtn').onclick = async () => {
   const b = $('#repBtn'); b.disabled = true;
   try {
@@ -13337,7 +13326,7 @@ window.agPull = async view => {
       pb = document.createElement('div'); pb.className = 'ag-pb'; pb.hidden = true;
       pb.style.cssText = 'display:flex;align-items:center;gap:10px;margin:8px 0;width:100%';
       pb.innerHTML = '<div style="flex:1;height:6px;border-radius:3px;background:var(--line-2);overflow:hidden"><i style="display:block;height:100%;width:0;background:var(--accent);transition:width .35s"></i></div><span class="hint" style="min-width:38px;text-align:right">0%</span><button type="button" class="btn ag-stop">■ Стоп</button>';
-      const h = $('.card-h', card); (h || b).after(pb);
+      const h = $('.card-h', card); (b.closest('#view-icons, #view-tgsticker') ? b : h || b).after(pb);
     }
     return { el: pb, show: () => { pb.hidden = false; }, hide: () => { pb.hidden = true; },
       set: f => { const q = Math.round(Math.max(0, Math.min(1, f)) * 100); $('i', pb).style.width = q + '%'; $('span', pb).textContent = q + '%'; },
@@ -13416,7 +13405,8 @@ window.agPull = async view => {
     const h = $('.card-h', card) || card; if ($('.ag-open', card)) return;
     const b = document.createElement('button'); b.type = 'button'; b.className = 'btn ag-open'; b.dataset.v = v; b.innerHTML = `${navIcon('agent')}<span>Агент</span>`;
     b.title = 'Агент перепишет ваш текст в поле в готовый промпт под этот раздел (без перехода в другой раздел)';
-    const h3 = $('h3', h); if (h3) h3.after(b); else h.prepend(b);
+    const icon = v === 'icons' || v === 'tgsticker';   // here the button stands right under the prompt field
+    const h3 = $('h3', h); if (icon) { b.style.justifySelf = 'start'; f.after(b); } else if (h3) h3.after(b); else h.prepend(b);
     if (SCENES.includes(v) || $('.ag-edit-box', card)) return;   // scenes have their own «что изменить в сцене»
     // under the prompt: «what to change», the Agent rewrites the ready prompt by this wish (voice input comes with every text field)
     const box = document.createElement('div'); box.className = 'ag-edit-box'; box.style.cssText = 'margin:10px 0 0;padding-top:10px;border-top:1px dashed var(--line)';
@@ -13793,7 +13783,7 @@ window.needs = (() => {
       </div>`;
     const HELP_IC = '<div class=\"ic-help\"><h3 style=\"margin:0 0 10px;font-size:14px\">Как пользоваться</h3><ol style=\"margin:0;padding-left:20px;display:grid;gap:9px;font-size:13px;line-height:1.45;color:var(--muted)\"><li><b>Источник.</b> «По изображению» — H3 оживит вашу картинку. «Из видео» — H3 не нужен, из готового видео просто удалится фон. «Повтор движений из видео» — персонаж с картинки повторит движения из вашего видео (удары, прыжки), и сразу удалится фон. «Фон у картинки» — только вырезать фон у картинки и получить прозрачный PNG.</li><li><b>Картинка и промпт.</b> Загрузите картинку персонажа. В поле промпта опишите словами, что он делает, и нажмите «Агент»: он напишет готовый промпт для H3. Свой готовый промпт можно вставить как есть.</li><li><b>Длительность и размер.</b> Для зацикленной анимации хватает 3–5 секунд. Размер видео оставьте как есть: больше — дольше и тяжелее.</li><li><b>Вырезка фона.</b> «MatAnyone» — самый чистый край, если фон не однотонный. «RMBG» — быстрее. «Зелёный ключ» — когда персонаж на ровном зелёном фоне. Если по краю остаётся кайма, сдвиньте «Край» к минусу.</li><li><b>Подрезать шов цикла.</b> Оставьте галочку, чтобы анимация зациклилась без скачка. Если движение пропало и осталась статичная картинка, галочку уберите.</li><li><b>Что сохранить.</b> Отметьте PNG-кадры, спрайт-лист и/или WEBP, при желании задайте имя. Нажмите «Сделать анимацию» и подождите: результат появится здесь, а файлы лягут в папку результатов (кнопка «Открыть папку с результатом»).</li></ol></div>', HELP_TG = '<div class=\"ic-help\"><h3 style=\"margin:0 0 10px;font-size:14px\">Как пользоваться</h3><ol style=\"margin:0;padding-left:20px;display:grid;gap:9px;font-size:13px;line-height:1.45;color:var(--muted)\"><li><b>Источник.</b> «По изображению» — H3 оживит вашу картинку. «Из видео» — из готового видео просто удалится фон.</li><li><b>Картинка и промпт.</b> Загрузите персонажа. Опишите словами действие и нажмите «Агент»: он напишет промпт для H3.</li><li><b>Вырезка фона.</b> «MatAnyone» — самый чистый край. «RMBG» — быстрее. «Зелёный ключ» — для ровного зелёного фона.</li><li><b>Результат.</b> Размер 512 px и вес до 256 КБ подбираются сами. Нажмите «Сделать стикер»: готовый WebM появится здесь и в папке результатов (кнопка «Открыть папку с результатом»). Его можно сразу загружать в бота @Stickers.</li></ol></div>';
     root.innerHTML = `
-    <style>.ic-wrap input[type=checkbox]{accent-color:var(--accent);width:17px;height:17px;flex:none}.ic-wrap .seg2{grid-template-columns:repeat(2,1fr);max-width:380px;margin-bottom:14px}.ic-wrap .seg2.seg3{grid-template-columns:repeat(3,1fr);max-width:620px}.ic-wrap .seg2.seg4{grid-template-columns:repeat(4,1fr);max-width:760px}.ic-wrap .ic-nocut[hidden]{display:none!important}.ic-wrap[data-icsrc="cut"] .ag-open,.ic-wrap[data-icsrc="cut"] .ag-edit-box{display:none!important}.ic-wrap [data-blk][hidden],.ic-wrap [data-only][hidden],.ic-wrap .ic-rv[hidden],.ic-wrap .ic-vv[hidden]{display:none!important}.ic-wrap .row{display:flex;gap:14px;flex-wrap:wrap;align-items:center}.ic-wrap .fld{display:grid;gap:6px;font-size:12.5px;color:var(--muted)}.ic-wrap .fld .dl-in{width:auto;min-width:90px}.ic-wrap .mcol{display:grid;gap:8px}.ic-wrap .mcol .chip{display:grid;gap:3px;text-align:left;padding:12px 14px;cursor:pointer}.ic-wrap .mcol .chip small{white-space:normal;line-height:1.4}.ic-wrap .ic-opt{display:grid;gap:2px;padding:10px 12px;border-radius:11px;background:var(--bg-2);border:1px solid var(--line)}.ic-wrap .ic-opt.on{border-color:var(--accent);background:var(--accent-soft)}.ic-wrap .ic-opt>label{display:flex;gap:10px;align-items:center;cursor:pointer;font-size:13.5px}.ic-wrap .ic-opt .hint{margin-left:27px}.ic-wrap .ic-sub{display:flex;gap:14px;flex-wrap:wrap;margin:8px 0 2px 27px;align-items:end}</style>
+    <style>.ic-wrap input[type=checkbox]{accent-color:var(--accent);width:17px;height:17px;flex:none}.ic-wrap .seg2{grid-template-columns:repeat(2,1fr);max-width:380px;margin-bottom:14px}.ic-wrap .seg2.seg3{grid-template-columns:repeat(3,1fr);max-width:620px}.ic-wrap .seg2.seg4{grid-template-columns:repeat(4,1fr);max-width:760px}.ic-wrap .ic-nocut[hidden]{display:none!important}.ic-wrap .card-h:empty{display:none}.ic-wrap[data-icsrc="cut"] .ag-open,.ic-wrap[data-icsrc="cut"] .ag-edit-box{display:none!important}.ic-wrap [data-blk][hidden],.ic-wrap [data-only][hidden],.ic-wrap .ic-rv[hidden],.ic-wrap .ic-vv[hidden]{display:none!important}.ic-wrap .row{display:flex;gap:14px;flex-wrap:wrap;align-items:center}.ic-wrap .fld{display:grid;gap:6px;font-size:12.5px;color:var(--muted)}.ic-wrap .fld .dl-in{width:auto;min-width:90px}.ic-wrap .mcol{display:grid;gap:8px}.ic-wrap .mcol .chip{display:grid;gap:3px;text-align:left;padding:12px 14px;cursor:pointer}.ic-wrap .mcol .chip small{white-space:normal;line-height:1.4}.ic-wrap .ic-opt{display:grid;gap:2px;padding:10px 12px;border-radius:11px;background:var(--bg-2);border:1px solid var(--line)}.ic-wrap .ic-opt.on{border-color:var(--accent);background:var(--accent-soft)}.ic-wrap .ic-opt>label{display:flex;gap:10px;align-items:center;cursor:pointer;font-size:13.5px}.ic-wrap .ic-opt .hint{margin-left:27px}.ic-wrap .ic-sub{display:flex;gap:14px;flex-wrap:wrap;margin:8px 0 2px 27px;align-items:end}</style>
     <div class="ic-wrap">
     <div class="head"><div><h1>${cfg.title}</h1><p>${cfg.sub}</p></div></div>
     <div class="seg seg2" style="max-width:520px;margin:-4px 0 16px"><button type="button" data-icsw="icons" class="${tg ? '' : 'on'}">Иконки и персонажи</button><button type="button" data-icsw="tgsticker" class="${tg ? 'on' : ''}">Стикеры для Telegram</button></div>
@@ -13820,6 +13810,7 @@ window.needs = (() => {
             </label>
             <div style="display:grid;gap:12px">
               <textarea class="ic-prompt" placeholder="Опишите словами, что делает персонаж, и нажмите «Агент»: он напишет готовый промпт для H3. Или вставьте свой готовый: он уйдёт в модель как есть"></textarea>
+              ${tg ? '' : '<div class="note" data-only="motion" hidden style="display:block"><b>Про кнопку «Агент».</b> Агенту нужна мощная модель, подключённая по API (раздел <b>«LLM»</b>): локальные модели часто описывают движения неверно. Если такой модели у вас нет, <b>оставьте поле промпта пустым</b>: движения берутся из самого видео.</div>'}
               <div class="row">
                 ${tg ? '' : '<label class="fld" data-only="image">Длительность, с<input type="number" class="dl-in ic-dur" min="3" max="10" step="1" value="3" style="width:80px"></label>'}
                 ${tg ? '' : '<label class="fld" data-only="image" title="Видео делается как обычно, а потом всё движение целиком проигрывается за это время">Ускорить: всё движение за, с<input type="text" inputmode="decimal" class="dl-in ic-fast" placeholder="без ускорения" style="width:150px"></label>'}
@@ -13964,7 +13955,7 @@ window.needs = (() => {
       if (!S.busy) q('.ic-go').textContent = s === 'cut' ? 'Убрать фон' : tg ? 'Сделать стикер' : 'Сделать анимацию';
       qa('[data-blk]').forEach(b => { b.hidden = !b.dataset.blk.split(' ').includes(s); }); qa('[data-only]').forEach(b => { b.hidden = b.dataset.only !== s; });
       const pr = q('.ic-prompt'); if (!pr.dataset.ph) pr.dataset.ph = pr.placeholder;
-      pr.placeholder = s === 'motion' ? 'Можно оставить пустым: движения берутся из видео. Или нажмите «Агент»: он посмотрит кадры видео и опишет движения словами' : pr.dataset.ph;
+      pr.placeholder = s === 'motion' ? 'Можно оставить пустым: движения берутся из видео. Агент здесь нужен только с мощной моделью по API' : pr.dataset.ph;
       paintNote(); };
     qa('[data-src]').forEach(b => { b.onclick = () => setSrc(b.dataset.src); });
     const preview = (sel, src) => { const v = q(sel); if (v._url) URL.revokeObjectURL(v._url); v._url = typeof src === 'string' ? '' : URL.createObjectURL(src); v.src = v._url || src; v.hidden = false; v.play().catch(() => {}); };   // the chosen video is shown right away

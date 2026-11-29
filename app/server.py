@@ -142,7 +142,6 @@ def round_size(form, step=32, low=256, high=2048, max_px=2200000):
 
 H3IMG_MAX_PX = 20_000_000   # MiniMax H3 Image works at 4-20 MP: its own size limit is much higher than for the other picture models
 SUPPORT_URL = "https://pay.cloudtips.ru/p/0e4d4824"
-BOOSTY_URL = "https://boosty.to/yulpadina/donate"
 # Immers.Cloud: the author's referral link goes here (a discount for the new user, a bonus for the author). Empty: the plain site is opened.
 RENT_REFERRAL = "https://immers.cloud/signup/r/20240927-7463913-939/"
 RENT_SITE = "https://immers.cloud/"
@@ -1515,13 +1514,9 @@ class App:
         self.save_queue()
         return web.json_response({"ok": True})
 
-    async def h_support(self, req):
-        """Open one of the author's donation pages (fixed addresses, the request only chooses which)."""
-        try:
-            to = (await req.json()).get("to")
-        except Exception:
-            to = ""
-        webbrowser.open(BOOSTY_URL if to == "boosty" else SUPPORT_URL)
+    async def h_support(self, _req):
+        """Open the author's donation page (a fixed address, never taken from the request)."""
+        webbrowser.open(SUPPORT_URL)
         return web.json_response({"ok": True})
 
     DMAD_URL = "https://civitai.com/models/2837571?modelVersionId=3391964"   # the exact version «dmad_larryvrhv4_merge» (a fixed address)
