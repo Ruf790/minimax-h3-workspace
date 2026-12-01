@@ -7,7 +7,9 @@
 AppId={{6B0E3C1E-5D7A-4C64-9A0B-7E2B1C9F4A31}
 AppName={#AppName}
 AppVersion={#AppVersion}
-AppPublisher={#AppName}
+AppPublisher=Yuliya Padina
+AppCopyright=© 2026 Yuliya Padina
+LicenseFile=..\..\LICENSE
 DefaultDirName={localappdata}\Programs\{#AppName}
 DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes
@@ -35,6 +37,8 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 [Files]
 ; the maker's own settings, library and keys live in dist\...\data: never ship or overwrite them
 Source: "dist\MinimaxH3Workspace\*"; DestDir: "{app}"; Excludes: "data,data\*,data_location.txt"; Flags: ignoreversion recursesubdirs createallsubdirs
+
+Source: "..\..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
 
 [Icons]
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"

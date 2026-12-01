@@ -21,7 +21,7 @@ VSVersionInfo(
         StringStruct('OriginalFilename', 'MinimaxH3Workspace.exe'),
         StringStruct('ProductName', 'Minimax H3 Workspace'),
         StringStruct('ProductVersion', '{_v[0]}.{_v[1]}.{_v[2]}'),
-        StringStruct('LegalCopyright', 'Open source'),
+        StringStruct('LegalCopyright', '© 2026 Yuliya Padina'),
       ])
     ]),
     VarFileInfo([VarStruct('Translation', [1033, 1200])])

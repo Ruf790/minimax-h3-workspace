@@ -1,21 +1,34 @@
-MIT License
+﻿Minimax H3 Workspace
+© 2026 Yuliya Padina
+https://github.com/Yuliya1310/minimax-h3-workspace
 
-Copyright (c) 2026 Minimax H3 Workspace contributors
+ЛИЦЕНЗИЯ С СОХРАНЕНИЕМ АВТОРСТВА
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+1. Программой и её кодом можно бесплатно пользоваться, копировать их, изменять и распространять.
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+2. Обязательное условие: в любой копии и переделанной версии должны сохраняться этот файл и заметное указание
+   автора с ссылкой на оригинал, в самой программе и в описании (README):
+   «Автор: Yuliya Padina, https://github.com/Yuliya1310/minimax-h3-workspace».
+   Нельзя удалять или скрывать это указание и выдавать программу за свою. В переделанной версии нужно написать,
+   что она изменена.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+3. Продавать программу или переделанную версию без письменного разрешения автора нельзя. То, что вы создали
+   с помощью программы (видео, картинки, звук), этим пунктом не ограничивается.
+
+4. Чужие части (7-Zip, ComfyUI, модели, узлы, workflow и другие) принадлежат их авторам и остаются под их лицензиями.
+
+5. При нарушении этих условий разрешение прекращается.
+
+6. Программа даётся «как есть», без каких-либо гарантий. Автор не отвечает за ущерб, связанный с её использованием.
+
+-------------------------------------------------------------------------------
+
+ATTRIBUTION LICENSE
+
+You may use, copy, modify and distribute this software free of charge, provided that every copy and modified version
+keeps this file and a visible credit to the author with a link to the original, both inside the program and in its
+README: "Author: Yuliya Padina, https://github.com/Yuliya1310/minimax-h3-workspace". Do not remove or hide the credit
+or present the software as your own; mark modified versions as changed. Selling the software or a modified version
+requires the author's written permission (what you create with it is not restricted by this). Third-party parts keep
+their own licenses. The permission ends if these terms are broken. The software is provided "as is", without warranty
+of any kind; the author is not liable for any damage arising from its use.
