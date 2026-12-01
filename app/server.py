@@ -54,6 +54,8 @@ import updater
 import vmix
 import sheetsage
 import voicelab
+import dlss_setup
+import v2p
 from version import APP_VERSION
 
 
@@ -2586,8 +2588,9 @@ class App:
         out["managed"] = self.config.get("engine") == "managed"
         nd = self.dlss_nodes_dir()
         out["folder"] = bool(nd)
+        out["comfy_dir"] = str(nd.parent) if nd else ""
         pack = nd / "ComfyUI-DLSS5-orex" if nd else None
-        out["pack_dir"] = bool(pack and pack.is_dir())
+        out["pack_dir"] = bool(pack and (pack / "__init__.py").is_file())
         out["runtime_file"] = bool(pack and (pack / "runtime" / "nvngx_dlssnr.dll").is_file())
         return web.json_response(out)
 
@@ -2635,7 +2638,7 @@ class App:
             return "" if pic else None   # ComfyUI does not answer: the usual error will tell
         if not found:
             raise web.HTTPBadRequest(text="В вашем ComfyUI нет узла " + ("«DLSS 5 (OreX)» для картинок" if pic else "«DLSS 5 Video (OreX)»")
-                                          + ". Это сторонний экспериментальный узел, программа его сама не ставит. Поставьте его в ComfyUI и перезапустите ComfyUI.")
+                                          + ". Откройте окно увеличения, вкладку DLSS 5: там установка по шагам. После установки перезапустите ComfyUI.")
         return found
 
     async def h_upscale_file(self, req):
@@ -2890,15 +2893,18 @@ class App:
                 "mode": "qwen", "sub": "Правка изображения (FLUX.2)", "prompt": prompt, "aspect": "",
                 "q": "", "len": 0.0, "res": "", "seed": seed})
         if form.get("kind") == "sheet":
-            panels = 6 if form.get("panels") == "6" else 4
+            panels = {"6": 6, "own": "own"}.get(form.get("panels"), 4)
+            if panels == "own" and not form.get("prompt", "").strip():
+                raise web.HTTPBadRequest(text="Напишите, какой лист вы хотите")
             sheet_mp = wf.H3IMG_MP.get(form.get("size", "16"), 16.0)
             kw = {"mp": sheet_mp} if h3 else {}
+            kw["extras"] = form.get("_extra") or ()   # more photos of the same character
             graph, stages, prompt = (wf.h3img_sheet_graph if h3 else wf.qwen_sheet_graph)(
                 self.model_names, image, seed, headless=form.get("headless", "1") != "0",
                 background=form.get("background", "grey"), marks=form.get("marks", "")[:300], panels=panels, desc=form.get("prompt", "")[:1500], **kw)
             graph = self.tuned(graph, "h3img" if h3 else "qwen")
             sub, res = "Лист персонажа", "%d×%d" % (wf.h3img_size("11:5" if panels == 6 else "16:9", sheet_mp) if h3 else (wf.SHEET6_SIZE if panels == 6 else wf.SHEET_SIZE))
-            prompt = "Лист персонажа" + (" (6 панелей)" if panels == 6 else "") + (": " + (form.get("prompt", "").strip() or form.get("marks", "").strip())[:80] if (form.get("prompt", "").strip() or form.get("marks", "").strip()) else "")
+            prompt = "Лист персонажа" + (" (6 панелей)" if panels == 6 else " (свой)" if panels == "own" else "") + (": " + (form.get("prompt", "").strip() or form.get("marks", "").strip())[:80] if (form.get("prompt", "").strip() or form.get("marks", "").strip()) else "")
         else:
             prompt = form.get("prompt", "").strip()
             if not prompt:
@@ -7270,6 +7276,7 @@ def build_app(comfy_override=None):
         web.post("/api/extra_file", state.h_extra_file_do),
         web.post("/api/comfy/fix-torch", state.h_comfy_fix_torch),
         web.post("/api/comfy/restart", state.h_comfy_restart),
+        *v2p.routes(state, DATA_DIR),
         web.get("/api/settings/comfy-flags", state.h_comfy_flags),
         web.post("/api/settings/comfy-flags", state.h_comfy_flags),
         web.post("/api/open-driver-page", state.h_open_driver),
@@ -7294,6 +7301,7 @@ def build_app(comfy_override=None):
         web.post("/api/rh_images/check", state.h_rh_images_check),
         web.get("/api/dlss_check", state.h_dlss_check),
         web.post("/api/dlss_open", state.h_dlss_open),
+        *dlss_setup.routes(state),
         web.post("/api/upscale", state.h_upscale),
         web.post("/api/upscale_file", state.h_upscale_file),
         web.post("/api/grain", state.h_grain),

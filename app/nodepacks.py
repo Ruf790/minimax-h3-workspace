@@ -82,13 +82,13 @@ def requirement_lines(path):
 
 async def install_libs(key, folder, py, env, say):
     """pip install of the pack's libraries. Returns a note about unimportant libraries that did not install; raises when the pack cannot work."""
-    pack = PACKS[key]
+    pack = PACKS[key] if isinstance(key, str) else key
     code, out = await _run(py, ["-c", "import importlib.metadata as m\nfor n in ('torch','torchvision','torchaudio'):\n    try: print(n+'=='+m.version(n))\n    except Exception: pass"], env, 120)
     pins = [l.strip() for l in out.splitlines() if l.strip().startswith("torch")]
     if code != 0 or not any(p.startswith("torch==") for p in pins):
         raise RuntimeError(f"В этом Python нет PyTorch: {py}. Похоже, это не Python вашего ComfyUI.")
     reqs = requirement_lines(Path(folder) / "requirements.txt")
-    reqs += [x for x in EXTRA_LIBS.get(key, ()) if not (x.startswith("opencv") and any(r.startswith("opencv") for r in reqs))]
+    reqs += [x for x in (EXTRA_LIBS.get(key, ()) if isinstance(key, str) else ()) if not (x.startswith("opencv") and any(r.startswith("opencv") for r in reqs))]
     # PyTorch is already there and must stay as it is
     reqs = [r for r in reqs if not re.match(r"(torch|torchvision|torchaudio)\b(?![-_])", r, re.I)]
     cons = Path(tempfile.gettempdir()) / f"h3s_constraints_{uuid.uuid4().hex[:8]}.txt"

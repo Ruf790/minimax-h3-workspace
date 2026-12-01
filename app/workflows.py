@@ -364,7 +364,8 @@ def swap_graph(m, prompt, width, height, seconds, seed, images, video, extra_lor
     if audio == "lock":   # exact sound of the video encoded into the latent: video is denoised while listening to it
         g["9"] = {"class_type": "MiniMaxH3NativeAudioLock", "inputs": {
             "model": ["1", 0], "av_latent": ["8", 1], "audio_vae": ["6", 0], "audio": ["110", 2]}}
-        g["10"]["inputs"]["model"] = ["9", 0]
+        if g["10"]["class_type"] == "BasicScheduler":   # fixed sigmas (without Pika) take no model: ComfyUI refuses the extra input
+            g["10"]["inputs"]["model"] = ["9", 0]
         latent, snd = ["9", 1], ["9", 2]
     g.update({
         "11": {"class_type": "RandomNoise", "inputs": {"noise_seed": seed}},
@@ -455,9 +456,11 @@ def swap_shots_graph(m, shots, width, height, seed, images, video, extra="", pik
                 stages.update({f"X{k}": "encode", f"Y{k}": "encode", f"W{k}": "encode"})
             g[f"K{k}"] = {"class_type": "MiniMaxH3NativeAudioLock", "inputs": {
                 "model": ["1", 0], "av_latent": [ref, 1], "audio_vae": ["6", 0], "audio": lock_audio}}
-            sch = dict(g["10"]["inputs"]); sch["model"] = [f"K{k}", 0]
-            g[f"H{k}"] = {"class_type": g["10"]["class_type"], "inputs": sch}
-            latent, sigmas = [f"K{k}", 1], [f"H{k}", 0]   # the video keeps the real sound of the shot (snd stays the original)
+            latent = [f"K{k}", 1]   # the video keeps the real sound of the shot (snd stays the original)
+            if g["10"]["class_type"] == "BasicScheduler":
+                sch = dict(g["10"]["inputs"]); sch["model"] = [f"K{k}", 0]
+                g[f"H{k}"] = {"class_type": "BasicScheduler", "inputs": sch}
+                sigmas = [f"H{k}", 0]
             stages[f"K{k}"] = "encode"
         g[f"G{k}"] = {"class_type": "BasicGuider", "inputs": {"model": model, "conditioning": [ref, 0]}}
         g[f"N{k}"] = {"class_type": "RandomNoise", "inputs": {"noise_seed": seed}}
@@ -1547,7 +1550,7 @@ def krea_real_graph(m, prompt, width, height, seed, scale):
     return g, stages
 
 
-def _qwen_base(m, image, megapixels, prompt, seed, size=None, extras=()):
+def _qwen_base(m, image, megapixels, prompt, seed, size=None, extras=(), extra_mp=None):
     """The graph of the "One Image Edit" / "Character Sheet" workflows on plain ComfyUI nodes.
     `size` (width, height) gives an empty canvas of its own; otherwise the result keeps the picture's shape."""
     g = {
@@ -1571,7 +1574,7 @@ def _qwen_base(m, image, megapixels, prompt, seed, size=None, extras=()):
         a, b = f"12{k}", f"13{k}"
         g[a] = {"class_type": "LoadImage", "inputs": {"image": img}}
         g[b] = {"class_type": "ImageScaleToTotalPixels", "inputs": {
-            "upscale_method": "lanczos", "megapixels": megapixels, "resolution_steps": 32, "image": [a, 0]}}
+            "upscale_method": "lanczos", "megapixels": extra_mp or megapixels, "resolution_steps": 32, "image": [a, 0]}}
         g["7"]["inputs"][f"images.image_{k}"] = [b, 0]
     if size:
         g["8"] = {"class_type": "EmptyLatentImage", "inputs": {"width": size[0], "height": size[1], "batch_size": 1}}
@@ -1681,12 +1684,13 @@ def h3img_tags(text):
     return re.sub(r"<image\s*(\d)>", r"<Picture \1>", text)
 
 
-def h3img_sheet_graph(m, image, seed, headless=True, background="grey", marks="", panels=4, mp=None, desc=""):
-    """Character sheet from one picture on MiniMax H3 Image (the same sheet text as for Qwen, tags <Picture 1>).
+def h3img_sheet_graph(m, image, seed, headless=True, background="grey", marks="", panels=4, mp=None, desc="", extras=()):
+    """Character sheet from 1-5 pictures of one character on MiniMax H3 Image (the same sheet text as for Qwen, tags <Picture 1>).
     `mp`: area of the whole sheet in megapixels (the panels share it: a sheet needs 8-16 MP to look clean)."""
-    prompt = h3img_tags(sheet_prompt(headless, background, marks, panels, desc))
+    refs = [image] + list(extras)[:H3IMG_MAX_REFS - 1]
+    prompt = h3img_tags(sheet_prompt(headless, background, marks, panels, desc, len(refs)))
     size = h3img_size("11:5" if panels == 6 else "16:9", mp) if mp else (H3IMG_SHEET6_SIZE if panels == 6 else H3IMG_SHEET_SIZE)
-    g, stages = h3img_edit_graph(m, prompt, [image], 2.0, seed, size)
+    g, stages = h3img_edit_graph(m, prompt, refs, 2.0, seed, size)
     return g, stages, prompt
 
 
@@ -2108,7 +2112,7 @@ def qwen_outpaint_graph(m, prompt, canvas, orig, x, y, size, seed, outpaint_lora
     return g, stages
 
 
-def sheet_prompt(headless=True, background="grey", marks="", panels=4, desc=""):
+def sheet_prompt(headless=True, background="grey", marks="", panels=4, desc="", refs=1):
     """Four panels: full body front (without the head by default), full body back, close-up front, close-up profile.
     Tested on Qwen Image 2.1 with a cartoon character: same style and outfit on all panels."""
     bg = SHEET_BG.get(background, "light grey")
@@ -2126,9 +2130,25 @@ def sheet_prompt(headless=True, background="grey", marks="", panels=4, desc=""):
     else:
         keep = "Keep the same face, hairstyle, " + (marks.strip().rstrip(".,") + ", " if marks.strip() else "") \
             + "clothing, colors, proportions and art style as in <image1> in every panel."
+    who, intro = "<image1>", ""
+    if refs > 1:   # several photos of one character: say what to take from which, else the first picture wins
+        who = "the reference pictures"
+        tags = ", ".join(f"<image{i}>" for i in range(1, refs + 1))
+        intro = (f"The pictures {tags} all show one and the same character from different distances and angles; draw only this one "
+                 "character. Take the face (face shape, eyes, nose, lips, jaw, hairline, skin details) from the picture that shows "
+                 "the face largest and sharpest. Take the body proportions, clothing and shoes from the full-length picture. "
+                 "If there is a side view, use it for the profile views. The face must be the same on every panel that shows a head.\n")
+        keep = keep.replace("<image1>", who)
+    if panels == "own":   # the user's own sheet: their words decide the layout and the clothes, we only keep the likeness
+        return intro + (
+            f"A character reference sheet of the character from {who}, in the same art style as <image1>.\n"
+            f"Layout and contents of the sheet, follow this request exactly: {desc.rstrip('.')}.\n"
+            f"Every figure and every face on the sheet is the same character: keep the face, hairstyle, " + (marks.strip().rstrip(".,") + ", " if marks.strip() else "")
+            + f"and proportions as in {who}. Keep the clothing as in {who} unless the request says otherwise.\n"
+            f"Plain solid {bg} background, soft even lighting, no text, no labels.")
     if panels == 6:
-        return (
-            "A character reference sheet of the character from <image1>, split into six equal tall panels side by side in one "
+        return intro + (
+            "A character reference sheet of the character from " + who + ", split into six equal tall panels side by side in one "
             "row, all at the same scale, in the same art style as <image1>.\n"
             f"Panel one: {first}\n"
             "Panel two: full-body three-quarter view of the same character, turned about forty-five degrees to the left, "
@@ -2139,8 +2159,8 @@ def sheet_prompt(headless=True, background="grey", marks="", panels=4, desc=""):
             "Panel six: close-up head-and-shoulders portrait in three-quarter view, with the same lighting and scale as panel five.\n"
             f"{keep}\n"
             f"Plain solid {bg} background, soft even lighting, no text, no labels.")
-    return (
-        "A character reference sheet of the character from <image1>, split into four equal panels side by side in one "
+    return intro + (
+        "A character reference sheet of the character from " + who + ", split into four equal panels side by side in one "
         "row, all at the same scale, in the same art style as <image1>.\n"
         f"Panel one: {first}\n"
         "Panel two: full-body back view of the same character in the same pose and outfit, seen from behind, head fully visible.\n"
@@ -2150,10 +2170,11 @@ def sheet_prompt(headless=True, background="grey", marks="", panels=4, desc=""):
         f"Plain solid {bg} background, soft even lighting, no text, no labels.")
 
 
-def qwen_sheet_graph(m, image, seed, headless=True, background="grey", marks="", panels=4, desc=""):
-    prompt = sheet_prompt(headless, background, marks, panels, desc)
+def qwen_sheet_graph(m, image, seed, headless=True, background="grey", marks="", panels=4, desc="", extras=()):
+    extras = list(extras)[:2]
+    prompt = sheet_prompt(headless, background, marks, panels, desc, 1 + len(extras))
     size = SHEET6_SIZE if panels == 6 else SHEET_SIZE
-    g, stages = _qwen_base(m, image, size[0] * size[1] / 1048576, prompt, seed, size=size)
+    g, stages = _qwen_base(m, image, size[0] * size[1] / 1048576, prompt, seed, size=size, extras=extras, extra_mp=1.0)
     return g, stages, prompt
 
 
