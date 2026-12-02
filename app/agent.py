@@ -142,6 +142,8 @@ class Skills:
             return [by[i] for i in SCRIPT_SKILLS if i in by]   # the director first: he is the main one
         if target in IMAGE_SKILLS:  # a picture prompt: only its own skill, the video skills would mislead the model
             ids = [IMAGE_SKILLS[target]]
+            if model == "moss":
+                ids = ([IMAGE_SKILLS[target]] if target in ("story", "sheet", "sheet6", "plist") else []) + ["moss-image"]
             if model == "h3img" and target in ("story", "sheet", "sheet6"):   # a storyboard / sheet for MiniMax H3 Image: its own writing rules too
                 ids.append("minimax-h3-image")
             return [s for s in self.list() if s["id"] in ids]
@@ -813,6 +815,29 @@ def system_prompt(skills_text, target, ctx):
             "пользователя, пусть оно и короткое (например «волк в хвойном лесу под луной»): сам выбери стиль, ракурс, свет, цвет и "
             "композицию. Не проси прислать фото или референс, не пиши «пришлите», «я скину», «загрузите», не задавай уточняющих "
             "вопросов. Ответ: одна строка подсказки по формату кадра и блок prompt.")
+    if ctx.get("model") == "moss" and target in IMAGE_SKILLS:
+        mode_rules = (
+            "Модель этого запроса — MOSS-Image. Следуй правилам moss-image. "
+            "Выдай готовый английский промпт в одном блоке prompt. "
+            "Сохраняй точный текст надписей на исходном языке. ")
+        if target == "plist" or (target == "story" and ctx.get("frames")):
+            mode_rules += (
+                "Каждое изображение описывай самостоятельной строкой в формате 1: ..., 2: ... . "
+                "Все строки выдай в одном блоке. Для раскадровки допустимы 2, 3, 4, 6, 8 или 9 кадров. "
+                "Для списка изображений соблюдай количество из запроса.")
+        elif target == "story":
+            mode_rules += "Опиши одну картинку 16:9 с сеткой сцен, указав порядок и содержимое панелей."
+        elif target in ("sheet", "sheet6"):
+            mode_rules += (
+                "Редактор добавляет раскладку к тексту пользователя для стандартного листа. "
+                "Если просят изменить одежду или детали, верни только описание этих изменений. "
+                "Если задана своя раскладка, опиши все запрошенные ракурсы и панели.")
+        elif target in ("qwen", "h3e"):
+            mode_rules += "Начни с конкретного изменения на загруженном фото, затем перечисли, что сохранить."
+        else:
+            mode_rules += "Опиши готовую картинку: вид изображения, объект, композицию, свет и стиль."
+        if target in ("story", "sheet", "sheet6", "qwen", "h3e"):
+            mode_rules += " Используй до четырёх реально приложенных фото. При нескольких фото называй их image 1, image 2 и так далее в порядке загрузки и укажи, что взять из каждого."
     if ctx.get("model") == "h3img" and target in ("story", "sheet", "sheet6"):
         # the user chose MiniMax H3 Image for this storyboard / character sheet: it overrides the model words in the rules above
         mode_rules += (

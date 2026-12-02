@@ -22,6 +22,7 @@ import struct
 import subprocess
 import sys
 import uuid
+import time
 import urllib.parse
 import webbrowser
 from datetime import datetime
@@ -39,9 +40,11 @@ import customwf
 import engine
 import nodepacks
 import extrafiles
+import iconpost
 import errorhelp
 import llmapi
 import monitor
+import mossimg
 import mp4info
 import projects as prj
 import reflab
@@ -521,7 +524,7 @@ class App:
             if hit:
                 found.add(role)
         # modes added after a set-up was made: with your own ComfyUI they switch on by themselves when the files are there
-        self.auto_modes = {m for m in ("krea", "kreareal", "qwen", "flux", "h3img", "upscale", "long") if self.config.get("engine") == "external"
+        self.auto_modes = {m for m in ("krea", "kreareal", "qwen", "flux", "h3img", "moss", "upscale", "long") if self.config.get("engine") == "external"
                            and all(r in found for r in catalog.MODE_ROLES[m])}
         needed = catalog.roles_for(self.modes())
         missing = [entries[r] for r in needed if r in entries and r not in found]
@@ -1118,7 +1121,7 @@ class App:
                   "strength": ov.get(lkey(self.model_names.get(r))), "default": seen.get(lkey(self.model_names.get(r)))}
                  for r in catalog.MODE_ROLES.get(mode, []) + catalog.MODE_OPTIONAL.get(mode, []) if r.endswith("_lora") and r in self.model_names]
         custom = [{"file": x["file"], "strength": float(x.get("strength", 0.8)), "here": self.lora_here(x, mode)} for x in self.unique_loras()]
-        samplers, schedulers = await self.sampler_lists() if mode in ("krea", "flux", "qwen", "h3img") else ([], [])
+        samplers, schedulers = await self.sampler_lists() if mode in ("krea", "flux", "qwen", "h3img", "moss") else ([], [])
         return web.json_response({"samplers": samplers, "schedulers": schedulers, "notes": [{"level": lv, "text": t} for lv, t in notes], "loras": loras, "custom": custom, "tune": (self.config.get("image_tune") or {}).get(mode) or {},
                                   "picked": picked.get(role), "name": self.model_names.get(role)})
 
@@ -1250,6 +1253,7 @@ class App:
             "profile": profile, "recommended": catalog.recommended_profile(hw), "modes": modes,
             "profiles": {k: {"title": v["title"], "about": v["about"], "sizes": sizes[k]} for k, v in catalog.PROFILES.items()},
             "install_dir": install_dir, "need_gb": need_gb,
+            "download_bytes": catalog.COMFY_SIZE + sum(m["size"] for m in plan),
             "found_installs": await asyncio.to_thread(engine.find_installs),
             "app_drive": (Path(sys.executable).drive if getattr(sys, "frozen", False) else ""),
             "plan": [{k: m[k] for k in ("role", "title", "file", "size", "variant")} for m in plan],
@@ -1347,6 +1351,13 @@ class App:
         if self.installer:
             return web.json_response({"error": "Установка уже идёт"}, status=409)
         body = await req.json()
+        if body.get("resume"):
+            if self.config.get("engine") != "managed":
+                return web.json_response({"error": "Нет сохранённой локальной установки"}, status=400)
+            body = {k: self.config.get(k) for k in ("install_dir", "models_dir", "profile", "modes")}
+        add_mode = body.get("add_mode")
+        if add_mode and add_mode not in catalog.MODE_ROLES:
+            return web.json_response({"error": "Неизвестный режим"}, status=400)
         install_dir = str(Path(body.get("install_dir") or engine.default_install_dir()))
         models_dir = (body.get("models_dir") or "").strip() or None
         if models_dir and not Path(models_dir).is_dir():
@@ -1358,11 +1369,17 @@ class App:
         modes = [m for m in (body.get("modes") or self.modes()) if m in catalog.MODE_ROLES] or ["video"]
         if body.get("add_mode"):
             modes = sorted(set(self.modes()) | {body["add_mode"]}, key=list(catalog.MODE_ROLES).index)
+        if self.config.get("setup_done") and self.process and await self.comfy_busy():
+            return web.json_response({"error": "Дождитесь окончания генерации перед установкой моделей."}, status=409)
+        if self.installer:
+            return web.json_response({"error": "Установка уже идёт"}, status=409)
         if self.process:   # files of the old installation must not be in use
             await asyncio.to_thread(self.process.stop)
             self.process = None
+        already_configured = bool(self.config.get("setup_done") and self.config.get("engine") == "managed"
+                                  and self.config.get("install_dir") == install_dir)
         self.config.update(engine="managed", install_dir=install_dir, models_dir=models_dir,
-                           choice=choice, profile=profile, modes=modes, setup_done=False)
+                           choice=choice, profile=profile, modes=modes, setup_done=already_configured)
         self.setup_log = []
         self.installer = engine.Installer(ROOT, self.session, self.setup_emit)
         self.installer.task = asyncio.create_task(self.run_install(install_dir, models_dir))
@@ -1390,7 +1407,11 @@ class App:
                 gb = sum(m["size"] for m in missing) / 1e9
                 await inst.step("models", "progress", label=f"Скачиваем модели: {len(missing)} файлов, {gb:.0f} ГБ")
                 await inst.download_models(root / "ComfyUI" / "models", missing)
-                await self.resolve_models()
+                _, missing = await self.resolve_models()
+                required = set(catalog.roles_for(self.modes(), optional=False)) - {"preview"}
+                not_visible = [m["file"] for m in missing if m["role"] in required]
+                if not_visible:
+                    raise RuntimeError("ComfyUI не видит обязательные файлы: " + ", ".join(not_visible))
             else:
                 await inst.step("models", "done", label="Все модели уже есть")
             self.config.update(setup_done=True)
@@ -2336,6 +2357,33 @@ class App:
         seed = int(form["seed"]) if form.get("seed", "").isdigit() else random.randrange(2 ** 50)
         return form, files, prompt, aspect, quality, seed
 
+    async def fill_new_inputs(self, graph):
+        """The nodes of other authors get new required fields with updates (e.g. continue_if_stopped in DLSS 5). Any plain field that is
+        missing from the graph is filled with the default the user's own ComfyUI reports for its node; fields that are set are never touched."""
+        cache = self.__dict__.setdefault("_oi_cache", {})
+        now = time.time()
+        for node in graph.values():
+            cls = node.get("class_type", "")
+            inputs = node.get("inputs")
+            if not cls or not isinstance(inputs, dict):
+                continue
+            try:
+                if cls not in cache or now - cache[cls][0] > 300:
+                    _, oi = await self.comfy_json("GET", "/object_info/" + urllib.parse.quote(cls), timeout=aiohttp.ClientTimeout(total=10))
+                    cache[cls] = (now, ((oi or {}).get(cls) or {}).get("input", {}).get("required", {}))
+                for name, spec in cache[cls][1].items():
+                    if name in inputs or not isinstance(spec, (list, tuple)) or not spec:
+                        continue
+                    opts = spec[1] if len(spec) > 1 and isinstance(spec[1], dict) else {}
+                    if "default" in opts:
+                        inputs[name] = opts["default"]
+                    elif isinstance(spec[0], list) and spec[0]:
+                        inputs[name] = spec[0][0]
+                    elif spec[0] == "BOOLEAN":
+                        inputs[name] = False
+            except Exception:
+                continue
+
     async def queue(self, graph, stages, meta, last_output=False, titles=None):
         scenes = stages.pop("__scenes__", None)   # which sampler is which scene (long video), for the progress text
         if (meta or {}).get("mode") in ("krea", "qwen") and rhimg.model_of(graph):
@@ -2347,6 +2395,7 @@ class App:
             return await self.queue_cloud(rh, graph, stages, meta)
         await self.stop_llm()  # the agent's model and H3 do not fit in VRAM together
         self.apply_lora_strengths(graph)
+        await self.fill_new_inputs(graph)
         mode_key = (meta or {}).get("mode", "")
         # the animated live preview («see what comes out, stop in time») in the video modes that have none of their own; one switch in Settings
         if mode_key in ("video", "lipsync", "refs", "actor", "swap") and self.config.get("live_preview", True) \
@@ -2355,7 +2404,7 @@ class App:
                 wf.add_preview(graph, await self.preview_opts("long"))
             except Exception as e:
                 self.note_error(f"Живое превью не включилось: {e}")
-        same = mode_key == getattr(self, "last_mode", None) and mode_key in ("krea", "kreareal", "qwen", "flux")
+        same = mode_key == getattr(self, "last_mode", None) and mode_key in ("krea", "kreareal", "qwen", "flux", "moss")
         self.last_mode = mode_key
         # nothing is running or waiting: drop the previous job's models and cache so each job starts clean.
         # Not between pictures of the same mode: the same big models would just be loaded from disk again.
@@ -2400,6 +2449,12 @@ class App:
             how = ("Откройте «Настройки», блок «Движок», и нажмите «Обновить ComfyUI»." if self.config.get("engine") == "managed"
                    else "Закройте программу и ComfyUI, откройте в папке ComfyUI папку update и запустите update_comfyui.bat (только его), затем запустите снова.")
             raise web.HTTPBadRequest(text="MiniMax H3 Image нужен ComfyUI версии 0.45.0 или новее: ваш старше, поэтому нужного узла в нём нет. " + how)
+        if mode == "moss" and not self.rh() and await self.comfy_old():
+            how = ("Откройте «Настройки», блок «Движок», и нажмите «Обновить ComfyUI»." if self.config.get("engine") == "managed"
+                   else "Закройте программу и ComfyUI, откройте в папке ComfyUI папку update и запустите update_comfyui.bat (только его), затем запустите снова.")
+            raise web.HTTPBadRequest(text="MOSS-Image нужен ComfyUI версии 0.45.0 или новее: ваш старше, поэтому нужных узлов в нём нет. " + how)
+        if mode == "moss" and self.rh():
+            raise web.HTTPBadRequest(text="MOSS-Image пока работает только на своём ComfyUI, не на RunningHub.")
         if self.rh():  # models live on RunningHub
             if not self.model_names:
                 self.model_names = {r: catalog.VARIANTS[r][v]["name"] for r, v in self.choice().items()}
@@ -2775,6 +2830,18 @@ class App:
             return await self.queue(graph, stages, {
                 "mode": "krea", "sub": "Изображение (MiniMax H3 Image)", "prompt": prompt, "aspect": aspect, "q": f"{mp:g} МП",
                 "len": 0.0, "res": f"{width}×{height}", "seed": seed, **lab})
+        if engine == "moss":   # MOSS-Image: all the settings of its workflow come from the page
+            await self.need_models("moss")
+            try:
+                o = mossimg.options(form, "t2i")
+            except ValueError as e:
+                raise web.HTTPBadRequest(text=str(e))
+            width, height = round_size(form, step=16, high=4096, max_px=4_200_000) or mossimg.size(aspect, o["mp"])
+            graph, stages = mossimg.t2i_graph(self.model_names, prompt, width, height, seed, o)
+            graph = self.with_loras(graph, "moss")
+            return await self.queue(graph, stages, {
+                "mode": "krea", "model": "moss", "sub": "Изображение (MOSS-Image)", "prompt": prompt, "aspect": aspect, "q": f"{o['mp']:g} МП",
+                "len": 0.0, "res": f"{width}×{height}", "seed": seed, **lab})
         if engine == "qwen":
             await self.need_models("qwen")
             graph, stages = wf.qwen_t2i_graph(self.model_names, prompt, form.get("negative", "").strip()[:600], width, height, seed)
@@ -2798,9 +2865,33 @@ class App:
 
     async def h_generate_qwen(self, req):
         form, image, seed = await self.read_image_form(req)
-        flux = form.get("kind") != "sheet" and form.get("engine") == "flux"
+        flux = form.get("engine") == "flux"
         h3 = form.get("engine") == "h3img" and form.get("kind", "edit") in ("edit", "story", "sheet")   # MiniMax H3 Image: edit / storyboard / character sheet, up to 5 reference pictures
-        await self.need_models("h3img" if h3 else "flux" if flux else "qwen")
+        moss = form.get("engine") == "moss" and form.get("kind", "edit") in ("edit", "sheet", "story")   # MOSS-Image: edit by text, one picture
+        await self.need_models("moss" if moss else "h3img" if h3 else "flux" if flux else "qwen")
+        moss_refs = (form.get("_extra") or [])[:3] if moss else ()
+        if form.get("kind", "edit") in ("edit", "story", "sheet"):
+            engine = "moss" if moss else "h3img" if h3 else "flux" if flux else "qwen"
+            form["prompt"] = wf.image_ref_prompt(form.get("prompt", ""), engine)
+        if moss and form.get("kind", "edit") == "edit":
+            prompt = form.get("prompt", "").strip()
+            if not image:
+                raise web.HTTPBadRequest(text="Загрузите изображение")
+            if not prompt:
+                raise web.HTTPBadRequest(text="Напишите, что изменить на изображении")
+            try:
+                o = mossimg.options(form, "edit")
+            except ValueError as e:
+                raise web.HTTPBadRequest(text=str(e))
+            aspect = form.get("aspect", "")
+            if aspect and aspect not in wf.KREA_SIZES:
+                raise web.HTTPBadRequest(text="Неизвестный формат кадра")
+            size = mossimg.size(aspect, o["mp"]) if aspect else None
+            graph, stages = mossimg.edit_graph(self.model_names, prompt, image, seed, o, size=size, extras=moss_refs)
+            graph = self.with_loras(graph, "moss")
+            return await self.queue(graph, stages, {
+                "mode": "qwen", "model": "moss", "sub": "Правка изображения (MOSS-Image)", "prompt": prompt, "aspect": aspect,
+                "q": f"{o['mp']:g} МП", "len": 0.0, "res": "%d×%d" % size if size else "", "seed": seed})
         if form.get("kind") == "bg":   # one click: the background becomes plain white, the subject stays untouched
             if not image:
                 raise web.HTTPBadRequest(text="Загрузите изображение")
@@ -2840,11 +2931,22 @@ class App:
         if form.get("kind") == "story" and form.get("frames") == "1":
             # storyboard frame by frame (FLUX.2 klein): every frame is its own picture, the sheet is glued from them
             use_qwen = form.get("engine") == "qwen"
-            await self.need_models("h3img" if h3 else "qwen" if use_qwen else "flux")
+            await self.need_models("moss" if moss else "h3img" if h3 else "qwen" if use_qwen else "flux")
             frames = split_frames(form.get("prompt", ""))
             if len(frames) not in wf.FRAME_COLS:
                 raise web.HTTPBadRequest(text=f"Нужно 2, 3, 4, 6, 8 или 9 кадров, а в описании их {len(frames)}. Напишите каждый кадр с новой строки: «1: ...», «2: ...».")
             refs = [x for x in ([image] if image else []) + list(form.get("_extra") or [])]
+            if moss:
+                try:
+                    options = mossimg.story_options(form, bool(refs))
+                except ValueError as exc:
+                    raise web.HTTPBadRequest(text=str(exc)) from exc
+                size = mossimg.size("16:9", options["mp"])
+                graph, stages, titles = mossimg.frames_graph(self.model_names, frames, refs[0] if refs else None, seed, options, size, form.get("line", "white"), extras=refs[1:4])
+                return await self.queue(self.with_loras(graph, "moss"), stages, {
+                    "mode": "qwen", "model": "moss", "sub": "Раскадровка по кадрам",
+                    "prompt": form.get("prompt", "").strip(), "aspect": "16:9",
+                    "q": "", "len": 0.0, "res": "", "seed": seed}, titles=titles)
             build = wf.h3img_frames_graph if h3 else wf.qwen_frames_graph if use_qwen else wf.flux_frames_graph
             graph, stages, titles = build(self.model_names, refs, frames, seed, size=(round_size(form, high=8192, max_px=H3IMG_MAX_PX) or wf.h3img_size("16:9", min(wf.H3IMG_MP.get(form.get("size", "8"), 8.0), 8.0))) if h3 else (round_size(form) or wf.FRAME_SIZE),   # a frame: up to 8 MP (9 frames of 16 MP would take an hour)
                                           line=form.get("line", "white"))
@@ -2852,16 +2954,35 @@ class App:
             return await self.queue(graph, stages, {
                 "mode": "qwen", "sub": "Раскадровка по кадрам", "prompt": form.get("prompt", "").strip(), "aspect": "",
                 "q": "", "len": 0.0, "res": "", "seed": seed}, titles=titles)
-        if not image:
+        if not image and form.get("kind") != "story":
             raise web.HTTPBadRequest(text="Загрузите изображение")
         if form.get("kind") == "story":
             prompt = form.get("prompt", "").strip()
             if not prompt:
                 raise web.HTTPBadRequest(text="Опишите историю по кадрам")
-            refs = [image] + list(form.get("_extra") or [])
+            refs = ([image] if image else []) + list(form.get("_extra") or [])
             sz = round_size(form) or wf.STORY_SIZE
+            if moss:
+                try:
+                    options = mossimg.story_options(form, bool(refs))
+                except ValueError as exc:
+                    raise web.HTTPBadRequest(text=str(exc)) from exc
+                sz = mossimg.size("16:9", options["mp"])
+                if refs:
+                    graph, stages = mossimg.edit_graph(self.model_names, prompt, refs[0], seed, options, size=sz, extras=refs[1:4])
+                else:
+                    graph, stages = mossimg.t2i_graph(self.model_names, prompt, *sz, seed, options)
+                return await self.queue(self.with_loras(graph, "moss"), stages, {
+                    "mode": "qwen", "model": "moss", "sub": "Раскадровка по изображениям",
+                    "prompt": prompt, "aspect": "16:9", "q": "", "len": 0.0,
+                    "res": "%d×%d" % sz, "seed": seed})
             if h3:
                 graph, stages = wf.h3img_story_graph(self.model_names, refs, prompt, seed, round_size(form, high=8192, max_px=H3IMG_MAX_PX) or wf.h3img_size("16:9", wf.H3IMG_MP.get(form.get("size", "16"), 16.0)))
+            elif not refs:
+                if flux:
+                    graph, stages = wf.flux_t2i_graph(self.model_names, prompt, *sz, seed)
+                else:
+                    graph, stages = wf.qwen_t2i_graph(self.model_names, prompt, "", *sz, seed)
             elif flux:
                 graph, stages = wf.flux_story_graph(self.model_names, refs, prompt, seed, sz)
             else:
@@ -2882,7 +3003,7 @@ class App:
             return await self.queue(graph, stages, {
                 "mode": "qwen", "sub": f"Правка (MiniMax H3 Image, картинок: {len(refs)})", "prompt": prompt, "aspect": form.get("aspect", ""),
                 "q": f"{mp:g} МП", "len": 0.0, "res": "%d×%d" % size if size else "", "seed": seed})
-        if flux:
+        if flux and form.get("kind") != "sheet":
             prompt = form.get("prompt", "").strip()
             if not prompt:
                 raise web.HTTPBadRequest(text="Напишите, что изменить на изображении")
@@ -2896,6 +3017,36 @@ class App:
             panels = {"6": 6, "own": "own"}.get(form.get("panels"), 4)
             if panels == "own" and not form.get("prompt", "").strip():
                 raise web.HTTPBadRequest(text="Напишите, какой лист вы хотите")
+            if not image:
+                raise web.HTTPBadRequest(text="Загрузите фото персонажа")
+            if flux or moss:
+                sheet_model = "moss" if moss else "flux"
+                extras = moss_refs if moss else (form.get("_extra") or ())
+                prompt = wf.sheet_prompt(
+                    headless=form.get("headless", "1") != "0", background=form.get("background", "grey"),
+                    marks=form.get("marks", "")[:300], panels=panels, desc=form.get("prompt", "")[:1500],
+                    refs=1 + len(extras))
+                aspect = "11:5" if panels == 6 else "16:9"
+                if moss:
+                    for index in range(1, 5):
+                        prompt = prompt.replace(f"<image{index}>", f"image {index}")
+                    try:
+                        options = mossimg.options(form, "edit")
+                    except ValueError as exc:
+                        raise web.HTTPBadRequest(text=str(exc)) from exc
+                    size = mossimg.size(aspect, options["mp"])
+                    graph, stages = mossimg.edit_graph(self.model_names, prompt, image, seed, options, size=size, extras=extras)
+                else:
+                    for index in range(1, 4):
+                        prompt = prompt.replace(f"<image{index}>", f"image {index}")
+                    size = wf.SHEET6_SIZE if panels == 6 else wf.SHEET_SIZE
+                    graph, stages = wf.flux_edit_graph(self.model_names, prompt, image, 1.0, seed, extras)
+                    graph["13"]["inputs"].update(width=size[0], height=size[1])
+                    graph["14"]["inputs"].update(width=size[0], height=size[1])
+                graph = self.with_loras(graph, sheet_model)
+                return await self.queue(graph, stages, {
+                    "mode": "qwen", "model": sheet_model, "sub": "Лист персонажа", "prompt": prompt,
+                    "aspect": aspect, "q": "", "len": 0.0, "res": "%d×%d" % size, "seed": seed})
             sheet_mp = wf.H3IMG_MP.get(form.get("size", "16"), 16.0)
             kw = {"mp": sheet_mp} if h3 else {}
             kw["extras"] = form.get("_extra") or ()   # more photos of the same character
@@ -2958,8 +3109,8 @@ class App:
         if form.get("accel") == "sla":
             miss = {mm["role"] for mm in self.missing}
             if "sla_lora" in miss or "sla_lora" not in self.model_names:
-                raise web.HTTPBadRequest(text="Для быстрого режима нужен файл Turbo-SLA (около 2 ГБ). Нажмите «Скачать» под переключателем «Ускорение» "
-                                              "или выберите «Обычное».")
+                raise web.HTTPBadRequest(text="Для быстрого режима нужен файл Turbo-SLA (около 2 ГБ). Нажмите «Скачать» под переключателем «Режим генерации» "
+                                              "или выберите «Нормальное качество».")
             fast = self.model_names["sla_lora"]
         graph, stages = wf.video_graph(self.model_names, prompt, width, height, seconds, seed, first, last, self.custom_loras("video"), fast)
         sub = "Зацикленное видео" if loop else "Кадр → кадр" if last else "Изображение → видео" if first else "Текст → видео"
@@ -3130,13 +3281,15 @@ class App:
         return out
 
     # which model a LoRA is made for: the family of the mode it is used in
-    LORA_FAMILY_OF_MODE = {"krea": "krea", "kreareal": "krea", "flux": "flux", "qwen": "qwen", "h3img": "h3img",
+    LORA_FAMILY_OF_MODE = {"krea": "krea", "kreareal": "krea", "flux": "flux", "qwen": "qwen", "h3img": "h3img", "moss": "moss",
                            "video": "h3video", "lipsync": "h3video", "refs": "h3video", "actor": "h3video", "swap": "h3video", "long": "h3video", "action": "h3video"}
 
     @staticmethod
     def lora_family_guess(text):
         """The model a LoRA file is for, by its folder / file name / the model written in the file (None = cannot tell)."""
         t = re.sub(r"[^a-z0-9]+", " ", str(text or "").lower())
+        if re.search(r"moss", t):
+            return "moss"
         if re.search(r"krea", t):
             return "krea"
         if re.search(r"flux", t):
@@ -5004,17 +5157,29 @@ class App:
             tmp.unlink(missing_ok=True)
 
         seconds = min(10.0, max(3.0, float(form.get("duration") or 3)))
-        keep = 0
+        keep, slow = 0, 1.0
         if motion:   # the length of the result is the length of the motion video (or the shorter one typed on the page), up to 10 s
             if not dims[0]:
                 raise web.HTTPBadRequest(text="Не удалось прочитать картинку. Сохраните её в PNG или JPG и загрузите снова.")
+            slow = form.get("slow") if form.get("slow") in ("1.5", "2", "3") else "1"
+            slow = float(slow)
+            if slow > 1:   # a short fast movement is given to the model slower; the finished animation gets its tempo back
+                if not ff:
+                    raise web.HTTPBadRequest(text="Замедлить видео нечем: в программе нет ffmpeg.")
+                import tempfile
+                try:
+                    with tempfile.TemporaryDirectory(prefix="h3s_slow_") as box:
+                        ref = await asyncio.to_thread(iconpost.slow_video, ff, ref, Path(rname).suffix.lower() or ".mp4", slow, box)
+                    rname = "ref.mp4"
+                except Exception:
+                    raise web.HTTPBadRequest(text="Не получилось замедлить видео с движениями. Выберите «без замедления» или другое видео.")
             length = await asyncio.to_thread(self.video_seconds, ff, ref, Path(rname).suffix or ".mp4")
             try:
                 typed = float((form.get("mlen") or "0").replace(",", "."))
             except ValueError:
                 raise web.HTTPBadRequest(text="Длину напишите числом, например 1,3")
             if typed > 0:
-                length = min(typed, length) if length else typed
+                length = min(typed * slow, length) if length else typed * slow
             if length:
                 length = min(10.0, max(0.2, length))
                 seconds = max(3.0, length)   # the model makes at least 3 s; what is longer than the motion is cut off after it
@@ -5074,14 +5239,15 @@ class App:
             if not o["bg"]:
                 o["bg"] = "green"   # a transparent picture needs a flat background for the video
         count = num("count", 0, 0, 200)
-        fast = 0.0   # «по изображению»: the whole movement is squeezed into this many seconds (0: the speed stays as made)
-        if mode == "image" and not motion:
+        fast = 0.0   # the whole movement plays in this many seconds, faster or slower than made (0: the speed stays as made)
+        if mode == "image" or motion:
             try:
                 fast = float((form.get("fast") or "0").replace(",", "."))
             except ValueError:
                 raise web.HTTPBadRequest(text="Время ускорения напишите числом, например 1 или 1,5")
-            fast = min(10.0, max(0.5, fast)) if fast > 0 else 0.0
-        if (count or fast) and want["webp"]:
+            fast = min(30.0, max(0.5, fast)) if fast > 0 else 0.0
+        stay = (mode == "image" or motion) and form.get("stay") == "1"   # end where the movement began
+        if (count or fast or slow > 1 or stay) and want["webp"]:
             o["png"] = True
         graph, stages, need = wf.icons_api_graph(base, o)
         for n in graph.values():   # the saved graph pins video-encoder options ('none' is not accepted by every ComfyUI): leave them out, the node uses its own defaults
@@ -5117,7 +5283,7 @@ class App:
             if alt:
                 graph["105:24"]["inputs"]["vae_name"] = alt
         icons = {"run": run, "name": name, "folder": folder, "step": num("step", 1, 1, 12), "cols": num("cols", 0, 0, 40), "fps": 24.0,
-                 "w": sz[0] if sz else 0, "h": sz[1] if sz else 0, "src": "motion" if motion else mode, "count": count, "loop": o["loop"], "fast": fast, **want}
+                 "w": sz[0] if sz else 0, "h": sz[1] if sz else 0, "src": "motion" if motion else mode, "count": count, "loop": o["loop"], "fast": fast, "slow": slow, "stay": stay, **want}
         sub = {"green": "по зелёному", "rmbg": "RMBG", "matanyone": "MatAnyone"}[method]
         return await self.queue(graph, stages, {"mode": "icons", "sub": "Анимированные иконки · " + sub, "prompt": name, "aspect": "", "q": "",
                                                 "len": keep / wf.FPS if keep else float(o["seconds"]) if mode == "image" else float((item or {}).get("len") or 0),
@@ -5292,14 +5458,24 @@ class App:
             for i, f in enumerate(frames, 1):
                 await fetch(f, frames_dir / f"{name}_{i:04d}.png")
             fps, count, picked = float(ic.get("fps") or 24), int(ic.get("count") or 0), False
-            total, fast = len(frames), float(ic.get("fast") or 0)
-            if total and (count or fast):
+            total, fast, slow = len(frames), float(ic.get("fast") or 0), float(ic.get("slow") or 1)
+            if total and ic.get("stay"):
+                ff = self.ffmpeg()
+                made_png = [frames_dir / f"{name}_{i:04d}.png" for i in range(1, total + 1)]
+                try:
+                    if ff and await asyncio.to_thread(iconpost.same_place, ff, made_png, self.png_size(made_png[0])):
+                        picked = True
+                except Exception as e:
+                    notes.append(f"Не получилось вернуть персонажа на то же место: {e}")
+            if total and (count or fast or slow > 1):
                 # `count`: only this many frames, evenly over the whole movement; `fast`: the whole movement plays in this many seconds
+                # (`slow`: the motion video was slowed down that many times, without `fast` the animation gets the video's tempo back)
                 length = total / fps
-                dur = min(fast, length) if fast else length
-                keep = min(total, count or (max(2, round(dur * fps)) if fast else total))
-                if keep < total or dur < length:
-                    chosen = thin_frames(frames_dir, name, total, keep, bool(ic.get("loop")) or bool(fast))
+                dur = fast or length / slow
+                faster = dur < length - 0.01
+                keep = min(total, count or (max(2, round(dur * fps)) if faster else total))
+                if keep < total or abs(dur - length) > 0.01:
+                    chosen = thin_frames(frames_dir, name, total, keep, bool(ic.get("loop")) or faster)
                     frames = [frames[i] for i in chosen]
                     fps, picked = keep / dur, True
             if ic.get("sprite") and frames:

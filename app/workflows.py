@@ -1679,6 +1679,14 @@ H3IMG_SHEET6_SIZE = (4352, 1984)
 H3IMG_FRAME_SIZE = (3328, 1856)    # one storyboard frame, about 6 MP
 
 
+def image_ref_prompt(text, engine):
+    """Translate editor reference aliases to the selected image model's syntax."""
+    formats = {"h3img": "<Picture {}>", "qwen": "<image{}>", "flux": "image {}", "moss": "image {}"}
+    pattern = r"<(?:picture|image)\s*(\d+)>|@(?:picture|image)\s*(\d+)(?![\w])|(?<![\w@<])(?:picture|image)\s+(\d+)(?![\w>])"
+    return re.sub(pattern, lambda match: formats[engine].format(int(
+        next(value for value in match.groups() if value is not None))), text, flags=re.IGNORECASE)
+
+
 def h3img_tags(text):
     """The prompts written for Qwen call the pictures <image1>, <image2>; MiniMax H3 Image calls them <Picture 1>, <Picture 2>."""
     return re.sub(r"<image\s*(\d)>", r"<Picture \1>", text)

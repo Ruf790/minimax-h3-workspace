@@ -1,0 +1,80 @@
+# Сборка релиза и подпись установщика (SignPath, бесплатно для open-source).
+# Запускается автоматически при публикации тега вида v1.1.13.
+# Перед тегом: подними номер в app/version.py. Установщик, который прикрепится к релизу, будет ПОДПИСАННЫМ.
+
+name: Release (signed)
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-sign:
+    runs-on: windows-latest
+    env:
+      SIGNPATH_CONFIGURED: ${{ secrets.SIGNPATH_API_TOKEN != '' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Verify release version
+        shell: pwsh
+        run: |
+          $version = python -c "from app.version import APP_VERSION; print(APP_VERSION)"
+          if ($env:GITHUB_REF_NAME -ne "v$version") { throw "Git tag must match app/version.py: v$version" }
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Build the app (PyInstaller)
+        run: python -m PyInstaller app/build/h3studio.spec --noconfirm --distpath app/build/dist --workpath app/build/work
+
+      - name: Install Inno Setup
+        run: choco install innosetup --yes --no-progress
+
+      - name: Build the installer (version = git tag)
+        shell: pwsh
+        run: |
+          $ver = "${{ github.ref_name }}" -replace '^v', ''
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /dAppVersion=$ver app/build/h3studio.iss
+
+      - name: Upload the unsigned installer
+        id: upload-unsigned
+        uses: actions/upload-artifact@v7
+        with:
+          name: installer
+          path: app/build/output/Minimax.H3.Workspace-Setup.exe
+          archive: false   # подписывается сам файл .exe, без zip-обёртки
+
+      - name: "Sign with SignPath (после регистрации: secrets SIGNPATH_API_TOKEN и т.д.)"
+        if: ${{ env.SIGNPATH_CONFIGURED == 'true' }}
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ secrets.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ secrets.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ secrets.SIGNPATH_SIGNING_POLICY_SLUG }}
+          github-artifact-id: ${{ steps.upload-unsigned.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: signed
+
+      - name: Verify installer signature
+        if: ${{ env.SIGNPATH_CONFIGURED == 'true' }}
+        shell: pwsh
+        run: |
+          $signature = Get-AuthenticodeSignature -LiteralPath 'signed/Minimax.H3.Workspace-Setup.exe'
+          if ($signature.Status -ne 'Valid') { throw "Invalid Authenticode signature: $($signature.Status)" }
+
+      - name: Publish the release with the signed installer
+        if: ${{ env.SIGNPATH_CONFIGURED == 'true' }}
+        uses: softprops/action-gh-release@v2
+        with:
+          files: signed/Minimax.H3.Workspace-Setup.exe
+          body_path: docs/release-2.7.0.md
+          draft: true

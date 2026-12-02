@@ -170,8 +170,15 @@ class V2P:
     def nodes_dir(self):
         return self.app.dlss_nodes_dir()
 
-    async def models_dir(self):
+    async def discover_nodes(self):
         nodes = self.nodes_dir()
+        if nodes or self.app.config.get("engine") == "managed":
+            return nodes
+        _, nodes = await self.app.comfy_dirs("")
+        return nodes
+
+    async def models_dir(self, nodes=None):
+        nodes = nodes or await self.discover_nodes()
         if self.app.config.get("engine") == "managed":
             return nodes.parent / "models" if nodes else None
         if nodes and (nodes.parent / "models").is_dir():
@@ -180,10 +187,10 @@ class V2P:
 
     async def h_status(self, _req):
         online, info = await self.node_info()
-        nodes = self.nodes_dir()
+        nodes = await self.discover_nodes()
         folder = nodes / FOLDER if nodes else None
         files = bool(folder and (folder / "__init__.py").is_file())
-        mdir = await self.models_dir()
+        mdir = await self.models_dir(nodes)
         models = {}
         for key, m in MODELS.items():
             d = mdir / "VLM" / m["folder"] if mdir else None
@@ -221,7 +228,7 @@ class V2P:
             if not any(c.is_dir() for c in (base / "custom_nodes", base / "ComfyUI" / "custom_nodes")):
                 return web.json_response({"error": "В этой папке нет custom_nodes. Укажите папку вашего ComfyUI.", "need_dir": True}, status=400)
             self.app.config.update(own_comfy_dir=raw)
-        nodes = self.nodes_dir()
+        nodes = await self.discover_nodes()
         if not nodes:
             return web.json_response({"error": "Не нашлась папка custom_nodes вашего ComfyUI. Укажите папку ComfyUI.", "need_dir": True}, status=400)
         if await self.app.comfy_busy():
@@ -415,7 +422,7 @@ class V2P:
             import webbrowser
             webbrowser.open(AUTHOR_URL)
             return web.json_response({"ok": True})
-        d = self.nodes_dir() if what == "node" else await self.models_dir()
+        d = await self.discover_nodes() if what == "node" else await self.models_dir()
         if d and what != "node":
             d = d / "VLM" if (d / "VLM").is_dir() else d
         if not d or not d.is_dir():

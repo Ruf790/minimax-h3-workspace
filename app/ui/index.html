@@ -420,7 +420,7 @@ body.nosb-on #openTabs{left:0}
 .view{display:none;padding:28px clamp(20px,2.2vw,44px) 40px}
 .view.active{display:block;animation:fade .25s ease}
 html.bg-hidden *{animation-play-state:paused!important}
-#view-qwen:not(.solo) .qw-backbar{display:none}#view-qwen.solo .qw-kind{display:none}
+#view-qwen:not(.solo) .qw-backbar{display:none}
 #view-imgedit .pr-grid{margin-top:14px}
 .mdl-pick{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:0 0 14px;padding:9px 14px;border:1px solid var(--line);border-radius:12px;font-size:13px}
 .mdl-pick[hidden]{display:none!important}
@@ -513,6 +513,8 @@ textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft
 #view-rhclip input[type=number],#view-rhclip input.ce-ta,#view-rhclip input.ce-tb,#view-rhclip input.lm-start{width:96px;text-align:center}
 #view-clip select{-webkit-appearance:none;appearance:none;padding-right:32px;cursor:pointer;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%239aa4b2' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 11px center}
 #view-rhclip select{-webkit-appearance:none;appearance:none;padding-right:32px;cursor:pointer;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%239aa4b2' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 11px center}
+select.app-sel{-webkit-appearance:none;appearance:none;width:100%;box-sizing:border-box;background-color:var(--bg-2);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:10px 36px 10px 14px;font:inherit;font-size:13.5px;outline:none;cursor:pointer;transition:.15s;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%239aa4b2' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center}
+select.app-sel:hover{border-color:var(--line-2)}select.app-sel:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}select.app-sel option{background:var(--bg-2);color:var(--text)}
 #view-clip input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=color]):focus,#view-clip select:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
 #view-rhclip input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=color]):focus,#view-rhclip select:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
 #view-clip input::placeholder{color:var(--muted);opacity:.7}
@@ -1961,13 +1963,14 @@ img.pr-media{object-position:center 38%}
             </div>
           </div>
           <div class="fld" data-for="new external">
-            <label>Что вы хотите делать? <span class="hint" id="modeHint">— отметьте только нужное, остальное можно докачать потом в разделе «Настройки»</span></label>
-            <button type="button" class="a-change" id="modeAll" style="margin:6px 0 10px">Выбрать все</button>
+            <label>Шаг 2 — что установить или подключить? <span class="hint" id="modeHint">— отметьте только нужное, остальное можно докачать потом в разделе «Настройки»</span></label>
+            <div class="row" style="display:flex;flex-wrap:wrap;gap:8px"><button type="button" class="btn mini" id="modeRecommended">Рекомендовано для моего ПК</button><button type="button" class="a-change" id="modeAll" style="margin:6px 0 10px">Выбрать всё</button></div>
             <div class="mode-cards" id="modePick">
               <button class="mcard" data-m="video"><i></i><b>Image-to-Video</b><span>Видео по тексту, по изображению, по первому и последнему кадру</span><small></small></button>
               <button class="mcard" data-m="lipsync"><i></i><b>Lipsync</b><span>Персонаж поёт или говорит под ваше аудио</span><small></small></button>
               <button class="mcard" data-m="refs"><i></i><b>Референсы</b><span>Видео по нескольким изображениям, референс-видео и аудио</span><small></small></button>
               <button class="mcard" data-m="actor"><i></i><b>Актёрская игра</b><span>Диалоги и крупные планы: эмоции, голос по образцу</span><small></small></button>
+              <button class="mcard" data-m="swap"><i></i><b>Замена персонажа</b><span>Заменить персонажа в готовом видео</span><small></small></button>
               <button class="mcard" data-m="action"><i></i><b>Экшн-видео</b><span>Бой, погоня, бег, прыжки</span><small></small></button>
               <button class="mcard" data-m="long"><i></i><b>Видеостудия</b><span>Клипы и ролики по сценам: до 15 с на сцену, сцены продолжают друг друга</span><small></small></button>
               <button class="mcard" data-m="krea"><i></i><b>Изображение по тексту</b><span>Krea 2: красивые изображения по описанию (можно в коммерцию)</span><small></small></button>
@@ -1975,11 +1978,12 @@ img.pr-media{object-position:center 38%}
               <button class="mcard" data-m="qwen"><i></i><b>Правка изображения</b><span>Qwen: изменить своё изображение, лист персонажа</span><small></small></button>
               <button class="mcard" data-m="flux"><i></i><b>Правка изображения: можно в коммерцию</b><span>FLUX.2 klein: изменить своё изображение со свободной лицензией (+12 ГБ)</span><small></small></button>
               <button class="mcard" data-m="h3img"><i></i><b>Изображения MiniMax H3 Image</b><span>Изображения по тексту в высоком разрешении (до 16 МП) и по референсам: стиль, герои, место (до 5 изображений). Открытая лицензия, +14 ГБ</span><small></small></button>
+              <button class="mcard" data-m="moss"><i></i><b>Изображения MOSS-Image</b><span>Изображения по тексту и правка по описанию, все настройки качества (CFG, шаги, сэмплер). Лицензия Apache 2.0, можно в коммерцию, +13 ГБ</span><small></small></button>
               <button class="mcard" data-m="upscale"><i></i><b>Увеличение видео и изображений</b><span>Увеличить готовое видео и добавить чёткости (долго, но по желанию)</span><small></small></button>
               <button class="mcard" data-m="relayvsr"><i></i><b>Быстрое увеличение видео (RelayVSR)</b><span>Увеличить готовое видео в 2 раза за минуты. Только видео, до ~15 с</span><small></small></button>
             </div>
             <div class="note" id="modeTotal" style="margin-top:4px"></div>
-            <div class="note" id="modeMore" style="display:block;margin-top:10px"><b>Остальные разделы отмечать не нужно, они тоже будут в программе:</b> Замена персонажа, Промпт по видео, Монтаж, 2D Game Animation, стикеры Telegram, Voice Lab, Студия референсов, Reference Mode, 3D и увеличение DLSS 5. Если разделу нужны свои файлы, он сам покажет это внутри: там кнопка скачивания или инструкция.</div>
+            <div class="note" id="modeMore" style="display:block;margin-top:10px"><b>Эти разделы тоже будут в программе:</b> Промпт по видео, Монтаж, 2D Game Animation, стикеры Telegram, Voice Lab, Студия референсов, Reference Mode, 3D и увеличение DLSS 5. Если разделу нужны свои файлы, он сам покажет это внутри: там кнопка скачивания или инструкция.</div>
           </div>
           <div class="fld" data-for="new">
             <label>Размер набора моделей</label>
@@ -2394,7 +2398,7 @@ function offerNewModes(s) {
   OFFER_SHOWN = true;
   const show = () => {
     if (!$('#confirm').hidden) return setTimeout(show, 3000);  // another question is open: wait
-    const name = { flux: 'Правка изображения: FLUX.2 klein (можно в коммерцию)', h3img: 'Изображения MiniMax H3 Image (по тексту и по референсам)', long: 'Видеостудия (клипы и ролики по сценам)' }[o.mode] || o.mode;
+    const name = { flux: 'Правка изображения: FLUX.2 klein (можно в коммерцию)', h3img: 'Изображения MiniMax H3 Image (по тексту и по референсам)', moss: 'Изображения MOSS-Image (по тексту и правка, можно в коммерцию)', long: 'Видеостудия (клипы и ролики по сценам)' }[o.mode] || o.mode;
     const btn = $('#confirm [data-close]');
     const later = () => fetch('/api/mode/offered', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: o.mode }) });
     btn.addEventListener('click', later, { once: true });
@@ -2489,6 +2493,44 @@ function renderOfflineEngine() {
   $('#mdCmUpd').hidden = false;
   $('#mdCmUpdT').innerHTML = '<b style="color:#ff6b70">ComfyUI не отвечает.</b> Если он перестал запускаться после обновления программы или пишет ошибки, нажмите кнопку ниже: программа обновит ComfyUI и запустит его снова (нужен интернет, несколько минут). Если не поможет, закройте программу и откройте её снова.';
 }
+function renderModeInstall(status) {
+  const pages = { video: 'video', lipsync: 'lipsync', refs: 'refs', actor: 'actor', swap: 'swap',
+    action: 'action', long: 'long', krea: 'krea', qwen: 'qwen', upfile: 'upscale' };
+  for (const [view, mode] of Object.entries(pages)) {
+    const root = $('#view-' + view);
+    if (!root) continue;
+    let note = $('.mode-install-note', root);
+    const gb = status.add_modes?.[mode];
+    if (!status.configured || !['managed', 'external'].includes(status.engine) || gb == null) {
+      if (note) note.hidden = true;
+      continue;
+    }
+    if (!note) {
+      note = document.createElement('div'); note.className = 'card mode-install-note';
+      const head = $('.head', root);
+      if (head) head.after(note); else root.prepend(note);
+    }
+    note.hidden = false;
+    note.innerHTML = `<b>Подключите файлы для этого раздела</b>
+      <p class="hint">Дополнительные файлы — до ${esc(String(gb))} ГБ. Уже доступные модели будут использованы повторно.</p>
+      <button type="button" class="btn pri">${status.engine === 'managed' ? 'Установить раздел' : 'Проверить и добавить раздел'}</button>`;
+    const button = $('button', note);
+    button.onclick = async () => {
+      button.disabled = true;
+      try {
+        if (status.engine === 'managed') {
+          const info = await (await fetch('/api/setup/info')).json(), c = info.config;
+          await postJSON('/api/setup/install', { install_dir: c.install_dir, models_dir: c.models_dir || '', add_mode: mode });
+          goTo('models'); showSetupPane('progress'); setStep(2); resetProgress();
+        } else {
+          await postJSON('/api/mode/add', { mode });
+          await loadStatus(); goTo('models');
+        }
+      } catch (err) { toast(err.message); }
+      finally { button.disabled = false; }
+    };
+  }
+}
 async function loadStatus() {
   try {
     const s = await (await fetch('/api/status')).json();
@@ -2500,6 +2542,7 @@ async function loadStatus() {
     document.body.classList.toggle('fullmgd', full);
     setEngine(s.online);
     showStartProblem(s);
+    renderModeInstall(s);
     if (!s.online) { if (s.engine === 'managed') renderOfflineEngine(); return; }
     setComfyOld(s);
     askSavedQueue();
@@ -2682,7 +2725,7 @@ function paramsCard(el, st, opts) {
   return upd;
 }
 const SZ_ROW = `<div class="row sz-row"><div class="row-l">Свой размер <span class="hint">(необязательно)</span></div>
-  <div class="path on" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="btn sz-p" data-p="0" type="button" title="Обычный размер (около 1 МП): быстро, как эскиз" style="padding:6px 12px;font-size:12.5px">Эскиз</button><button class="btn sz-p" data-p="2k" type="button" title="Сразу 2К: по длинной стороне 2048" style="padding:6px 12px;font-size:12.5px">2К</button><input class="sz-w" inputmode="numeric" placeholder="ширина" style="width:90px"> <span>×</span> <input class="sz-h" inputmode="numeric" placeholder="высота" style="width:90px"> <button class="btn sz-reset" type="button" hidden style="padding:6px 12px;font-size:12.5px">Сбросить</button></div>
+  <div class="path on" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="btn sz-p" data-p="0" type="button" title="Обычный размер (около 1 МП): быстро, подходит для проб" style="padding:6px 12px;font-size:12.5px">Обычный</button><button class="btn sz-p" data-p="2k" type="button" title="Сразу 2К: по длинной стороне 2048" style="padding:6px 12px;font-size:12.5px">Крупный 2K</button><input class="sz-w" inputmode="numeric" placeholder="ширина" style="width:90px"> <span>×</span> <input class="sz-h" inputmode="numeric" placeholder="высота" style="width:90px"> <button class="btn sz-reset" type="button" hidden style="padding:6px 12px;font-size:12.5px">Сбросить</button></div>
   <div class="hint sz-hint">Размер подстраивается под шаг модели, кратно 32: например, 1920×1080 станет 1920×1088. Пусто — размер по формату выше.</div></div>`;
 function szWire(el, st, onChange, getBase) {
   const iw = $('.sz-w', el), ih = $('.sz-h', el), hint = $('.sz-hint', el), rs = $('.sz-reset', el);
@@ -3311,7 +3354,7 @@ const vPrev = previewPanel($('#vPreview'), V, {
   validate: () => RHV.on && rhCheck('video') ? rhCheck('video') : vRm && vRm.check() ? vRm.check() : !$('#vPrompt').value.trim() ? 'Напишите промпт' : '',
   passes: () => [V.accel === 'sla' ? 4 : 8],
   get cloud() { return RHV.on; },
-  goLabel: () => RHV.on ? 'Сгенерировать на RunningHub' : 'Сгенерировать',
+  goLabel: () => RHV.on ? 'Сгенерировать на RunningHub' : V.accel === 'sla' ? 'Сгенерировать черновик' : 'Сгенерировать',
   target: () => $('#dFirst img'),
   real: {
     get url() { return RHV.on ? '/api/generate/rh_video' : '/api/generate/video'; },
@@ -3334,11 +3377,15 @@ const vPrev = previewPanel($('#vPreview'), V, {
   onDone: item => addToLib(item),
 });
 $('#vLoop').onchange = () => { $('#dLast').style.opacity = $('#vLoop').checked ? .4 : ''; vPrev(); };
-const vUpd = paramsCard($('#vParams'), V, { n: 3, duration: true, onChange: () => { vPrev(); vMode(); },
-  extraRow: `<div class="row"><div class="row-l">Ускорение <span class="hint">для слабых видеокарт</span></div>
-    <div class="seg v-accel" style="grid-template-columns:1fr 1fr"><button type="button" data-ac="normal">Обычное<small>как раньше</small></button><button type="button" data-ac="sla">Быстрый черновик<small>в 1,3 раза быстрее, качество ниже</small></button></div>
-    <div class="hint v-achint" hidden></div><div class="hint" style="margin-top:6px">«Быстрый черновик» нужен для проб: это скорость, а не увеличение размера. Для готового ролика выбирайте «Обычное».</div></div>` });
-function vAccUpd() { $$('.v-accel button').forEach(b => b.classList.toggle('on', (b.dataset.ac === 'sla') === (V.accel === 'sla'))); }
+const vUpd = paramsCard($('#vParams'), V, { n: 3, duration: true, onChange: () => { vAccUpd(); vPrev(); vMode(); },
+  extraRow: `<div class="row"><div class="row-l">Режим генерации</div>
+    <div class="seg v-accel" style="grid-template-columns:1fr 1fr"><button type="button" data-ac="normal">✨ Нормальное качество<small>для готового видео · 8 шагов</small></button><button type="button" data-ac="sla">⚡ Быстрый черновик<small>только для пробы · качество хуже</small></button></div>
+    <div class="hint v-achint" hidden></div><div class="hint v-acnow" style="margin-top:6px"></div></div>` });
+$('#vParams .card-h').after($('#vParams .v-accel').closest('.row'));   // the choice of the mode is the first thing in the settings
+function vAccUpd() {
+  $$('.v-accel button').forEach(b => b.classList.toggle('on', (b.dataset.ac === 'sla') === (V.accel === 'sla')));
+  const now = $('.v-acnow'); if (now) now.innerHTML = V.accel === 'sla' ? '<b>Сейчас выбран черновик:</b> картинка будет заметно хуже. Для готового видео нажмите «Нормальное качество».' : 'После запуска программы всегда выбрано «Нормальное качество».';
+}
 async function vAccCheck() {
   const hint = $('.v-achint'); hint.hidden = true; hint.innerHTML = '';
   if (V.accel !== 'sla') return;
@@ -3796,7 +3843,7 @@ function stop() {
 
 /* ---------- SETUP & MODELS view ---------- */
 const GB = b => b < 1e9 ? Math.round(b / 1e6) + ' МБ' : (b / 1e9).toFixed(1).replace(/\.0$/, '') + ' ГБ';
-const MODE_ORDER = ['video', 'lipsync', 'refs', 'actor', 'swap', 'action', 'long', 'krea', 'kreareal', 'qwen', 'flux', 'h3img', 'upscale', 'relayvsr'];
+const MODE_ORDER = ['video', 'lipsync', 'refs', 'actor', 'swap', 'action', 'long', 'krea', 'kreareal', 'qwen', 'flux', 'h3img', 'moss', 'upscale', 'relayvsr'];
 // start with one mode: a full set is ~100 GB, most people need one task to begin with
 let setupInfo = null, setupOpt = 'new', setupProfile = null, setupModes = ['video'];
 const SETUP_STEPS = [['comfy', 'ComfyUI'], ['nodes', 'Ноды'], ['start', 'Запуск ComfyUI'], ['models', 'Модели']];
@@ -3815,8 +3862,9 @@ function showSetupPane(which) {
   $('#setupSteps').hidden = which === 'status';
 }
 
-let setupSeeded = false;
+let setupSeeded = false, setupRequest = 0;
 async function openSetup() {
+  const request = ++setupRequest;
   showSetupPane('choose'); setStep(1);
   if (!setupSeeded) {   // the wizard opens with what is already set up (mode, sections), not with the defaults
     setupSeeded = true;
@@ -3832,7 +3880,11 @@ async function openSetup() {
   const qs = new URLSearchParams({ modes: setupModes.join(',') });
   if ($('#instDir').value) qs.set('install_dir', $('#instDir').value);
   if (setupProfile) qs.set('profile', setupProfile);
-  setupInfo = await (await fetch('/api/setup/info?' + qs)).json();
+  const response = await fetch('/api/setup/info?' + qs);
+  if (!response.ok) throw new Error('Не удалось рассчитать установку');
+  const info = await response.json();
+  if (request !== setupRequest) return;
+  setupInfo = info;
   setupProfile = setupInfo.profile;
   if (setupInfo.installing) { showSetupPane('progress'); setStep(2); replaySetup(setupInfo); return; }
   const hw = setupInfo.hardware, c = setupInfo.config;
@@ -3863,9 +3915,7 @@ async function openSetup() {
     $('#modeAll').textContent = $$('#modePick .mcard').every(x => setupModes.includes(x.dataset.m)) ? 'Снять все (оставить только Image-to-Video)' : 'Выбрать все';
     $('small', c).textContent = `~${P[setupProfile].sizes[c.dataset.m]} ГБ, если ставить только его`;
   });
-  const shared = setupModes.includes('lipsync') && setupModes.includes('refs')
-    ? ' Lipsync и Референсы используют одну и ту же основную модель — вместе они почти не добавляют места.' : '';
-  $('#modeTotal').innerHTML = `<span>Скачается всего: <b>~${P[setupProfile].sizes.selected} ГБ</b> (из них ~19 ГБ — общая часть для любого режима: текстовый энкодер и VAE).${shared}</span>`;
+  $('#modeTotal').innerHTML = `<span>Скачать при чистой установке: <b>${GB(setupInfo.download_bytes)}</b>. Места для установки: <b>~${setupInfo.need_gb} ГБ</b>.${free != null ? ` Свободно ${free} ГБ.` : ''} Общие файлы учитываются один раз.</span>`;
   $('#profilePick').innerHTML = Object.entries(P).map(([k, p]) =>
     `<button data-p="${k}" class="${k === setupProfile ? 'on' : ''}">${p.title}${k === setupInfo.recommended ? ' ★' : ''}<small>~${p.sizes[key]} ГБ</small></button>`).join('');
   $('#profileAbout').textContent = P[setupProfile].about + (setupProfile === setupInfo.recommended ? ' · ★ рекомендуем для вашего компьютера' : '');
@@ -3886,6 +3936,12 @@ $('#modePick').onclick = e => {
   if (!next.length) { toast('Нужен хотя бы один режим'); return; }
   setupModes = next.sort((a, b) => MODE_ORDER.indexOf(a) - MODE_ORDER.indexOf(b)); openSetup();
 };
+$('#modeRecommended').onclick = () => {
+  if (!setupInfo) return;
+  setupProfile = setupInfo.recommended;
+  setupModes = setupProfile === 'lite' ? ['video'] : ['video', 'krea'];
+  openSetup();
+};
 $('#modeAll').onclick = () => {
   const all = $$('#modePick .mcard').map(c => c.dataset.m);
   setupModes = all.every(m => setupModes.includes(m)) ? ['video'] : all.sort((a, b) => MODE_ORDER.indexOf(a) - MODE_ORDER.indexOf(b));
@@ -3904,7 +3960,7 @@ function pickOpt(opt) {
   $$('#wzForm .fld').forEach(f => f.hidden = !f.dataset.for.split(' ').includes(opt));
   $('#wzStart').textContent = opt === 'external' ? 'Подключиться' : 'Установить';
   // with your own ComfyUI nothing is downloaded: the choice only says which sections are in use
-  $('#modePick').classList.toggle('ext', opt === 'external'); $('#modeTotal').hidden = opt === 'external';
+  $('#modePick').classList.toggle('ext', opt === 'external'); $('#modeRecommended').hidden = opt === 'external'; $('#modeTotal').hidden = opt === 'external';
   $('#modeHint').textContent = opt === 'external' ? '— отметьте разделы, которыми будете пользоваться; остальные приложение проверять не будет' : '— отметьте только нужное, остальное можно докачать потом в разделе «Настройки»';
   $('#wzErr').textContent = '';
 }
@@ -4013,8 +4069,9 @@ $('#wzStart').onclick = async () => {
       if (rentedNow) {   // a rented server: say plainly that it IS connected and what the server lacks; no jumping to another page
         const lack = [r.nodes_missing?.length ? `нод: ${r.nodes_missing.join(', ')}` : '', r.missing?.length ? `файлов моделей: ${r.missing.length}` : ''].filter(Boolean).join('; ');
         confirmBox('Сервер подключён ✓', `Приложение подключилось к серверу (ComfyUI ${r.version || ''}), связь работает.` + (lack ? ` Но на самом сервере пока нет — ${lack}. Приложение не устанавливает их на сервер: поставьте на сервере сами (ComfyUI Manager, или выберите шаблон, где всё уже есть). Список того, чего не хватает, виден в «Настройки» → «Модели и движок».` : ' На сервере есть всё нужное.'), 'Понятно', async () => {});
-      } else if (r.nodes_missing?.length) { goTo('models'); toast(`В вашем ComfyUI нет нод: ${r.nodes_missing.join(', ')}. Подробности в разделе «Настройки».`); }
+      } else if (r.nodes_missing?.length || r.missing?.length) { goTo('models'); toast('Подключено. Недостающие модели и узлы показаны в настройках.'); }
     } else {
+      if (!setupInfo.hardware.nvidia) throw new Error('Для встроенного ComfyUI нужна видеокарта NVIDIA. Можно подключить свой сервер или RunningHub.');
       const dup = dupRisk(setupInfo, $('#instDir').value.trim());
       if (dup.length && !setupDupOk) { confirmBox('На компьютере уже есть установка', `Найдено: ${dup.join(', ')}. Если продолжить, ComfyUI и модели скачаются ещё раз (около ${setupInfo.need_gb} ГБ) и будут занимать место дважды. Лучше нажать «Отмена» и выбрать кнопку «Использовать …» в красном окне.`, 'Всё равно установить вторую копию', () => { setupDupOk = true; $('#wzStart').click(); }); $('#wzStart').disabled = false; return; }
       await postJSON('/api/setup/install', { install_dir: $('#instDir').value.trim(), profile: setupProfile, modes: setupModes });
@@ -4082,7 +4139,7 @@ function replaySetup(info) { resetProgress(); (info.log || []).forEach(onSetupEv
 $('#pCancel').onclick = () => { postJSON('/api/setup/cancel'); $('#pLabel').textContent = 'Останавливаем…'; };
 $('#pRetry').onclick = async () => {
   try {
-    await postJSON('/api/setup/install', { install_dir: $('#instDir').value.trim(), profile: setupProfile, modes: setupModes });
+    await postJSON('/api/setup/install', { resume: true });
     resetProgress();
   } catch (e) { $('#pErr').textContent = e.message; }
 };
@@ -4102,7 +4159,7 @@ function renderModels(s) {
   $('#mlist').innerHTML = s.models.map(m => {
     const optional = !m.modes.length;
     const st = m.have ? '<span class="st ok">✓ есть</span>' : optional ? '<span class="st opt">необязательно</span>' : '<span class="st miss">нет</span>';
-    const modes = m.modes.map(x => ({ video: 'Image-to-Video', lipsync: 'Lipsync', refs: 'Референсы', actor: 'Актёрская игра', swap: 'Замена персонажа', action: 'Экшн', long: 'Видеостудия', krea: 'Изображение по тексту', kreareal: 'Изображение: реализм', qwen: 'Правка изображения', flux: 'Правка: FLUX.2', h3img: 'MiniMax H3 Image', upscale: 'Увеличение', relayvsr: 'Быстрое увеличение' })[x]).join(', ') || 'дополнительно';
+    const modes = m.modes.map(x => ({ video: 'Image-to-Video', lipsync: 'Lipsync', refs: 'Референсы', actor: 'Актёрская игра', swap: 'Замена персонажа', action: 'Экшн', long: 'Видеостудия', krea: 'Изображение по тексту', kreareal: 'Изображение: реализм', qwen: 'Правка изображения', flux: 'Правка: FLUX.2', h3img: 'MiniMax H3 Image', moss: 'MOSS-Image', upscale: 'Увеличение', relayvsr: 'Быстрое увеличение' })[x]).join(', ') || 'дополнительно';
     return `<div class="m"><b>${esc(m.name.split('\\').pop())}<small>${esc(m.title)} · ${modes}${s.engine === 'managed' ? '' : `<br>Нужен файл: <span class="mf" title="Нажмите, чтобы скопировать имя">${esc(m.file || '')}</span> · положить в папку ${esc(m.folder || '')} вашего ComfyUI (подойдёт и любая подпапка в ней)${m.marks ? ` · в названии: ${esc(m.marks)}` : ''}`}</small></b><span class="hint">${GB(m.size)}</span>${st}<div class="m-btns" style="grid-column:1/-1;display:${s.engine === 'managed' ? 'none' : 'flex'};gap:8px;flex-wrap:wrap">${s.engine === 'external' && !m.have ? `<button class="btn mini pri" type="button" data-dlnow="${m.role}" title="Скачать этот файл прямо в папку моделей вашего ComfyUI">Скачать сюда (${GB(m.size)})</button>` : ''}<button class="btn mini" type="button" data-dlmodel="${m.role}" title="Открыть страницу скачивания этого файла в браузере">Страница в интернете…</button><button class="btn mini" type="button" data-copyurl="${esc(m.url || '')}" title="Скопировать прямую ссылку, чтобы скачать менеджером загрузок или через другой компьютер">Копировать ссылку</button><button class="btn mini" type="button" data-copyname="${esc(m.file || '')}" title="Скопировать имя файла, чтобы найти его на компьютере или на сайте">Копировать имя</button>${s.engine === 'external' ? `<button class="btn mini" type="button" data-pickmodel="${m.role}" title="${m.have ? 'Заменить на другой файл (например, другую точность модели)' : 'Если файл у вас называется иначе — выберите его вручную'}">${m.have ? (m.picked ? 'Другой файл ✓' : 'Заменить…') : 'Указать файл…'}</button>` : ''}${m.variants && m.variants.length > 1 ? `<button class="btn mini" type="button" data-variant="${m.role}" title="Поставить другую версию этой же модели, например полегче или новее">Другая версия…</button>` : ''}</div></div>`;
   }).join('');
   $('#mdFix').hidden = s.engine !== 'managed' || s.models.every(m => m.have || !m.modes.length);
@@ -4113,7 +4170,7 @@ function renderModels(s) {
   MD_NEED = need.map(m => m.role);
   $('#mdFixExt').hidden = s.engine !== 'external' || !need.length;
   $('#mdFixExt').textContent = `Скачать недостающие (${need.length}, ${GB(need.reduce((a, m) => a + m.size, 0))})`;
-  const MN = { video: 'Image-to-Video', lipsync: 'Lipsync', refs: 'Референсы', actor: 'Актёрская игра', swap: 'Замена персонажа', action: 'Экшн-видео', long: 'Видеостудия', krea: 'Изображение по тексту', kreareal: 'Изображение: реализм', qwen: 'Правка изображения', flux: 'Правка изображения: FLUX.2 (в коммерцию)', h3img: 'Изображения MiniMax H3 Image', upscale: 'Увеличение видео и изображений', relayvsr: 'Быстрое увеличение видео (RelayVSR)' };
+  const MN = { video: 'Image-to-Video', lipsync: 'Lipsync', refs: 'Референсы', actor: 'Актёрская игра', swap: 'Замена персонажа', action: 'Экшн-видео', long: 'Видеостудия', krea: 'Изображение по тексту', kreareal: 'Изображение: реализм', qwen: 'Правка изображения', flux: 'Правка изображения: FLUX.2 (в коммерцию)', h3img: 'Изображения MiniMax H3 Image', moss: 'Изображения MOSS-Image', upscale: 'Увеличение видео и изображений', relayvsr: 'Быстрое увеличение видео (RelayVSR)' };
   $('#mdAdd').innerHTML = s.engine === 'managed' || s.engine === 'external' ? Object.entries(s.add_modes || {}).map(([m, gb]) =>
     `<button class="btn" data-add="${m}">Добавить ${MN[m]} (+${String(gb).replace('.', ',')} ГБ)</button>`).join(' ') : '';
   $$(MODE_ORDER.map(v => `.nav[data-view="${v}"]`).join(',')).forEach(n => {
@@ -4353,7 +4410,6 @@ $('#mdNodes').addEventListener('click', e => {
 function firstRun(on) { document.body.classList.toggle('first-run', !!on); }
 /* The first start: a full-screen choice of two big buttons. «I am a beginner» installs everything by itself (profile by the video card, a
    starter set of sections that fits the disk); «I have my own ComfyUI» goes to the connection form. */
-const WL_SETS = [['video', 'long', 'krea'], ['video', 'long'], ['video']];   // the biggest set that fits the free disk is taken (about 93 / 74 / 48 GB); the rest is added later in «Настройки»
 /* a second copy of ComfyUI and the models (50-90 GB) is made when the install folder differs from the one already on the computer: warn loudly and offer the found folder */
 let setupDupOk = false;   // the user agreed to a second copy
 const normP = p => String(p || '').replace(/[\\/]+$/, '').toLowerCase();
@@ -4383,48 +4439,23 @@ document.addEventListener('click', e => {
   $('#instDir').value = b.dataset.useinst;
   const w = $('#welcome'); if (w && !w.hidden) showWelcome(); else if ($('#instDir').onchange) $('#instDir').onchange();
 });
-async function showWelcome() {
+function showWelcome() {
   const w = $('#welcome'); if (!w) return;
   w.hidden = false;
-  w.innerHTML = '<div class="wl-in"><h1>Добро пожаловать в Minimax H3 Workspace</h1><p class="wl-sub">Выберите, как вам удобнее. Это делается один раз.</p><div class="wl-hw">Проверяю ваш компьютер…</div></div>';
-  const inn = $('.wl-in', w);
-  const infos = [];
-  const curDir = $('#instDir').value.trim();   // set when the folder was changed on this screen
-  try { for (const set of WL_SETS) infos.push(await (await fetch('/api/setup/info?modes=' + set.join(',') + (curDir ? '&install_dir=' + encodeURIComponent(curDir) : ''))).json()); } catch { /* shown below */ }
-  if (!infos.length) { inn.insertAdjacentHTML('beforeend', '<p>Не удалось проверить компьютер. Закройте программу и откройте её снова.</p>'); return; }
-  const base = infos[0], hw = base.hardware, free = hw.disk_free_gb, rec = base.recommended, title = base.profiles[rec].title;
-  const pick = infos.findIndex(i => free == null || i.need_gb + 8 <= free);   // 8 GB of room for temporary files
-  const chosen = pick >= 0 ? pick : infos.length - 1, info = infos[chosen], set = WL_SETS[chosen];
-  const noGpu = !hw.nvidia, tight = free != null && info.need_gb + 8 > free;
-  const names = { video: 'Видео по тексту и изображению', long: 'Видеостудия (длинные ролики по сценам)', action: 'Экшн-видео', krea: 'Изображения по тексту', qwen: 'Правка изображений' };
-  $('.wl-hw', w).className = 'wl-hw' + (noGpu ? ' bad' : '');
-  $('.wl-hw', w).innerHTML = noGpu
-    ? '<b>Видеокарта NVIDIA не найдена.</b> Программа работает с видеокартами NVIDIA. Если у вас слабый компьютер, выберите «У меня уже есть ComfyUI» и подключите облако или арендованный сервер.'
-    : `Ваш компьютер: <b>${esc(hw.gpu)}</b>, видеопамяти <b>${hw.vram_gb} ГБ</b>, оперативной ${hw.ram_gb} ГБ, свободно на диске ${free != null ? free + ' ГБ' : '—'}.<br>Для него мы подберём модели: <b>${esc(title).toUpperCase()}</b>.`;
-  inn.insertAdjacentHTML('beforeend', `<div class="wl-cards">
-    <div class="wl-card main"><h2>Я новичок</h2><p><b>Лёгкая установка: ничего выбирать и вводить не нужно.</b> Программа сделает всё сама, вам остаётся нажать одну кнопку и подождать.</p>
-      <ul><li>Поставит ComfyUI и всё нужное</li><li>Подберёт модели под вашу видеокарту (${esc(title)})</li><li>Поставит разделы: ${set.map(m => names[m]).join('; ')}</li><li>Скачается около <b>${info.need_gb} ГБ</b>, это от получаса до нескольких часов, в зависимости от интернета</li><li>Остальное (экшн, правка изображений, MiniMax H3 Image и другое) можно добавить потом в «Настройках» одной кнопкой</li></ul>
-      <div class="wl-dir"><span>Папка установки: <b>${esc(curDir || base.install_dir || '')}</b>${free != null ? ` (свободно ${free} ГБ)` : ''}</span><button class="btn mini wl-dirbtn" type="button">Изменить папку</button></div>
-      <small class="wl-dirhint">Лучше выбрать диск SSD: на обычном жёстком диске модели грузятся очень медленно.</small>
-      ${installWarnHtml(base, curDir)}
-      ${tight ? `<p style="color:#ff6b70"><b>На диске свободно ${free} ГБ: может не хватить места.</b> Освободите место или нажмите «Изменить папку» и выберите другой диск.</p>` : ''}
-      <button class="wl-go wl-new" type="button" ${noGpu ? 'disabled' : ''}>Установить всё автоматически</button></div>
-    <div class="wl-card"><h2>У меня уже есть ComfyUI</h2><p><b>Для тех, кто работает в ComfyUI и хочет все настройки.</b> Подключимся к вашему ComfyUI (на этом компьютере или арендованному), ничего не скачивая и не ставя.</p>
-      <ul><li>Модели берутся из вашего ComfyUI</li><li>Можно выбирать свои модели и LoRA</li><li>Доступны «Свои workflow»</li></ul>
-      <button class="wl-go wl-own" type="button">Подключить свой ComfyUI</button></div></div>
-    <div class="wl-link"><a class="wl-cloud">Слабый компьютер? Работать в облаке (RunningHub)</a></div>`);
-  const start = async opt => { setupSeeded = true; setupOpt = opt; w.hidden = true; goTo('models'); await openSetup(); };
-  $('.wl-new', w).onclick = async () => {
-    if (!setupDupOk && dupRisk(base, curDir || base.install_dir).length) { confirmBox('На компьютере уже есть установка', `Найдено: ${dupRisk(base, curDir || base.install_dir).join(', ')}. Если продолжить, ComfyUI и модели скачаются ещё раз (около ${info.need_gb} ГБ) и будут занимать место дважды. Лучше нажать «Отмена» и выбрать кнопку «Использовать …» в красном окне.`, 'Всё равно установить вторую копию', () => { setupDupOk = true; $('.wl-new', w).click(); }); $('#cfOk').textContent = 'Всё равно установить вторую копию'; return; }
-    const b = $('.wl-new', w); b.disabled = true; b.textContent = 'Запускаю…';
-    setupModes = set.slice(); setupProfile = rec;
-    try { await start('new'); $('#wzStart').click(); } catch (e) { w.hidden = false; b.disabled = false; b.textContent = 'Установить всё автоматически'; toast(e.message); }
+  w.innerHTML = `<div class="wl-in"><h1>Добро пожаловать в Minimax H3 Workspace</h1>
+    <p class="wl-sub">Шаг 1 — выберите, как подключить ComfyUI.</p>
+    <div class="wl-cards">
+      <div class="wl-card main"><h2>Я новичок</h2><p>Программа установит ComfyUI и подберёт модели. На следующем шаге выберите нужные задачи и проверьте место на диске.</p>
+        <button class="wl-go wl-new" type="button">Выбрать задачи</button></div>
+      <div class="wl-card"><h2>У меня уже есть ComfyUI</h2><p>Подключите запущенный ComfyUI на этом компьютере или на сервере. Программа проверит модели и узлы для выбранных задач.</p>
+        <button class="wl-go wl-own" type="button">Подключить ComfyUI</button></div>
+    </div><div class="wl-link"><button type="button" class="btn wl-cloud">Работать в облаке RunningHub</button></div></div>`;
+  const start = async opt => {
+    setupSeeded = true; setupOpt = opt; w.hidden = true; goTo('models');
+    try { await openSetup(); }
+    catch (err) { w.hidden = false; toast('Не удалось открыть настройки установки: ' + err.message); }
   };
-  $('.wl-dirbtn', w).onclick = async () => {
-    if (!window.pywebview?.api?.pick_folder) { toast('Не удалось открыть выбор папки'); return; }
-    const p = await window.pywebview.api.pick_folder(curDir || base.install_dir || '');
-    if (p) { $('#instDir').value = p; showWelcome(); }
-  };
+  $('.wl-new', w).onclick = () => start('new');
   $('.wl-own', w).onclick = () => start('external');
   $('.wl-cloud', w).onclick = () => start('cloud');
 }
@@ -10312,7 +10343,7 @@ function onAgentSetup(ev) {
 
 // skills
 const SK_MODES = { always: 'Всегда', auto: 'Авто', off: 'Выкл' };
-const AG_SK_IMG = { 'storyboard': 'Раскадровка', 'krea-2': 'Изображение по тексту', 'flux2-klein': 'Изображение: FLUX.2 klein', 'qwen-image-2-1-director-prompt': 'Правка изображения', 'karta-personazha': 'Лист персонажа' };
+const AG_SK_IMG = { 'moss-image': 'MOSS-Image', 'storyboard': 'Раскадровка', 'krea-2': 'Изображение по тексту', 'flux2-klein': 'Изображение: FLUX.2 klein', 'qwen-image-2-1-director-prompt': 'Правка изображения', 'karta-personazha': 'Лист персонажа' };
 function renderSkills(list) {
   $('#skCnt').textContent = `(${list.length})`;
   $('#skList').innerHTML = list.map(s => `<div class="sk" data-id="${esc(s.id)}">
@@ -10669,6 +10700,7 @@ async function memRestore() {
       if ('q' in st && !QUALITY_ALL.some(x => x.id === st.q)) st.q = '720p';   // a broken remembered size must not get through
       if ('aspect' in st && !ASPECTS.some(x => x.id === st.aspect)) st.aspect = '16:9';
       if (prompt && typeof d.prompt === 'string') { prompt.value = d.prompt; prompt.dispatchEvent(new Event('input')); }
+      if (k === 'video') st.accel = 'normal';   // a draft chosen long ago must not stay on after a restart unnoticed
       st._paintLoras?.(); upd();
     });
   };
@@ -11190,12 +11222,12 @@ const RHI = { on: false, cloudOnly: false };
 const rhiOn = () => RHI.on || RHI.cloudOnly;
 const imgUrl = u => rhiOn() ? u + '?cloud=1' : u;
 /* the title in the Library viewer; for pictures it always names the model (older pictures: guessed from their subtitle where that is certain) */
-const IMG_MODEL = { krea: 'Krea 2', qwen: 'Qwen Image 2.1', flux: 'FLUX.2 klein', h3img: 'MiniMax H3 Image' };
+const IMG_MODEL = { krea: 'Krea 2', qwen: 'Qwen Image 2.1', flux: 'FLUX.2 klein', h3img: 'MiniMax H3 Image', moss: 'MOSS-Image' };
 function vwName(it) {
   const mode = MODE_NAME[it.mode] || '', sub = String(it.sub || '');
   if (it.mode !== 'krea' && it.mode !== 'qwen') return `${mode} · ${sub}`;
   const cloud = / · RunningHub/.test(sub), op = sub.replace(/ · RunningHub/, '').replace(/\s*\([^)]*\)/, '').replace(/ · ☁.*$/, '').trim();
-  const key = it.model || (/MiniMax H3/i.test(sub) ? 'h3img' : /FLUX/i.test(sub) ? 'flux' : /Qwen/i.test(sub) ? 'qwen'
+  const key = it.model || (/MOSS-Image/i.test(sub) ? 'moss' : /MiniMax H3/i.test(sub) ? 'h3img' : /FLUX/i.test(sub) ? 'flux' : /Qwen/i.test(sub) ? 'qwen'
     : /^(Изображение|Картинка)( по тексту|: реализм)/.test(sub) ? 'krea' : /^(Правка изображения|Убрать фон|Расширение|Инпейнт)/.test(sub) ? 'qwen' : '');
   const extra = /реализм/.test(op) ? 'реализм' : /^(Изображение|Картинка)/.test(op) || op === mode ? '' : op;
   return [mode, extra, IMG_MODEL[key], cloud ? 'RunningHub' : ''].filter(Boolean).join(' · ');
@@ -11206,6 +11238,62 @@ const IMG_STAGE = {
   sample: ['Рисуем', 0.25], upscale: ['Увеличиваем изображение…', 0.5], sample2: ['Второй проход: добавляем детали', 0.5], decode: ['Собираем изображение…', 0.92], save: ['Сохраняем…', 0.98],
 };
 const IMG = {};
+
+/* MOSS-Image: the settings that change the quality (the same values as its official workflows when left empty) */
+const MOSS_DEF = {
+  t2i: { cfg: 2.5, steps: 25, sampler: 'er_sde', scheduler: 'simple', slg: false, enhance: true },
+  edit: { cfg: 4, steps: 30, sampler: 'euler', scheduler: 'normal', slg: true, lora: 1 },
+};
+const MOSS_NEG = 'nsfw, worst quality, bad anatomy, watermark, jpeg artifact';
+const MOSS_FILES_HINT = 'Положите в папки моделей вашего ComfyUI (с Hugging Face Comfy-Org/MOSS-Image): moss_image_sft_int8_convrot.safetensors (diffusion_models), qwen3.5_9b_w4a8_gptq.safetensors (text_encoders), flux2-vae_small.safetensors (vae) и moss_image_edit_lora_rank_64_bf16.safetensors (loras). Нужен ComfyUI 0.45.0 или новее. Потом обновите раздел «Настройки».';
+function mossBox(kind) {
+  const d = MOSS_DEF[kind], id = 'ms' + kind;
+  return `<div class="ms-box" data-kind="${kind}" hidden style="margin-top:12px">
+    <div class="row"><div class="row-l">Настройки MOSS-Image <span class="hint">пустое поле = как в официальном workflow</span></div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center">
+        <label class="hint">CFG <input type="number" class="dl-in" data-ms="cfg" step="0.1" min="0" max="20" placeholder="${d.cfg}" style="width:80px"></label>
+        <label class="hint">Шаги <input type="number" class="dl-in" data-ms="steps" step="1" min="1" max="100" placeholder="${d.steps}" style="width:80px"></label>
+        <label class="hint">Сэмплер <input class="dl-in" data-ms="sampler" list="${id}Smp" placeholder="${d.sampler}" style="width:150px"></label>
+        <label class="hint">Планировщик <input class="dl-in" data-ms="scheduler" list="${id}Sch" placeholder="${d.scheduler}" style="width:150px"></label>
+        ${kind === 'edit' ? `<label class="hint" title="Насколько сильно работает LoRA правки: меньше — правка слабее, ближе к исходной картинке">Сила правки (LoRA) <input type="number" class="dl-in" data-ms="lora" step="0.05" min="0" max="2" placeholder="${d.lora}" style="width:80px"></label>` : ''}
+        <datalist id="${id}Smp"></datalist><datalist id="${id}Sch"></datalist>
+      </div>
+      <label style="display:flex;gap:8px;align-items:flex-start;margin-top:10px;cursor:pointer"><input type="checkbox" data-ms="slg" ${d.slg ? 'checked' : ''} style="margin-top:3px"><span>Skip Layer Guidance (слой 22) <span class="hint">чётче детали и анатомия, но медленнее</span></span></label>
+      ${kind === 't2i' ? `<label style="display:flex;gap:8px;align-items:flex-start;margin-top:6px;cursor:pointer"><input type="checkbox" data-ms="enhance" ${d.enhance ? 'checked' : ''} style="margin-top:3px"><span>Улучшить промпт <span class="hint">модель сама распишет короткий запрос в подробное английское описание. Выключите, если промпт уже подробный и нужен точно он</span></span></label>` : ''}
+      <div class="row-l" style="margin-top:10px">Негативный промпт <span class="hint">что не должно быть на изображении</span></div>
+      <textarea class="ms-neg" data-ms="negative" rows="2"></textarea>
+      <div class="hint" style="margin-top:6px">CFG: авторы модели советуют 3–6, на коротком промпте больше. Картинка пережжена — уменьшите. Шаги: больше — чище, но дольше (авторы советуют от 50). Сэмплер по совету авторов — euler.</div>
+      <button class="btn mini ms-reset" type="button" style="margin-top:8px" title="Вернуть CFG, шаги, сэмплер, планировщик, негативный промпт и галочки к значениям официального workflow MOSS-Image">Сбросить настройки</button></div>
+  </div>`;
+}
+function mossWire(scope, kind) {
+  const box = $(`.ms-box[data-kind="${kind}"]`, scope), key = 'mossOpts_' + kind, d = MOSS_DEF[kind];
+  const load = () => { let v = {}; try { v = JSON.parse(localStorage.getItem(key) || '{}'); } catch {}
+    $$('[data-ms]', box).forEach(el => { const k = el.dataset.ms;
+      if (el.type === 'checkbox') el.checked = k in v ? !!v[k] : !!d[k];
+      else if (k === 'negative') el.value = k in v ? v[k] : MOSS_NEG;
+      else el.value = v[k] ?? ''; }); };
+  const save = () => { const v = {}; $$('[data-ms]', box).forEach(el => { v[el.dataset.ms] = el.type === 'checkbox' ? el.checked : el.value; }); try { localStorage.setItem(key, JSON.stringify(v)); } catch {} };
+  box.addEventListener('change', save); box.addEventListener('input', save);
+  $('.ms-reset', box).onclick = () => { try { localStorage.removeItem(key); } catch {} load(); };
+  load();
+  box._fill = async () => {   // the samplers and schedulers this ComfyUI has
+    if (box._filled) return;
+    try { const r = await (await fetch('/api/models/compat?role=moss_unet&mode=moss')).json();
+      $(`#ms${kind}Smp`).innerHTML = (r.samplers || []).map(n => `<option value="${esc(n)}">`).join('');
+      $(`#ms${kind}Sch`).innerHTML = (r.schedulers || []).map(n => `<option value="${esc(n)}">`).join('');
+      box._filled = (r.samplers || []).length > 0; } catch {}
+  };
+}
+function mossForm(scope, kind, fd, mp) {
+  const box = $(`.ms-box[data-kind="${kind}"]`, scope);
+  $$('[data-ms]', box).forEach(el => { const k = el.dataset.ms;
+    if (el.type === 'checkbox') fd.append('moss_' + k, el.checked ? '1' : '0');
+    else if (k === 'negative') fd.append('moss_negative', el.value.trim());
+    else if (el.value.trim() !== '') fd.append('moss_' + k, el.value.trim()); });
+  fd.append('moss_mp', mp);
+}
+const mossSize = (aspect, mp) => { const [a, b] = String(aspect).split(':').map(Number), px = mp * 1e6, r16 = v => Math.max(256, Math.round(v / 16) * 16); return [r16(Math.sqrt(px * a / b)), r16(Math.sqrt(px * b / a))]; };
 
 // one result window for both sections: sends the job, follows the progress, shows the picture
 function imgPanel(el, o) {
@@ -11328,12 +11416,16 @@ const imgSeedForm = (S, fd) => { if (S.seedFixed && S.seed) fd.append('seed', S.
 
 /* --- Krea 2: by text --- */
 (() => {
-  const root = $('#view-krea'), S = { aspect: '16:9', style: 'plain', scale: '2k', engine: 'krea', mp: '16' };
+  const root = $('#view-krea'), S = { aspect: '16:9', style: 'plain', scale: '2k', engine: 'krea', mp: '16', mmp: '1' };
   const h3Size = (aspect, mp) => { const [a, b] = String(aspect).split(':').map(Number), px = mp * 1e6, r32 = v => Math.max(32, Math.round(v / 32) * 32); return [r32(Math.sqrt(px * a / b)), r32(Math.sqrt(px * b / a))]; };
   root.innerHTML = `
     <div class="head"><div><h1>Изображение по тексту</h1><p>Опишите изображение словами — модель Krea 2 нарисует его. Загрузить своё изображение здесь нельзя: для этого раздел «Правка изображения»</p></div>
       <div class="mode-pill"><i></i><span>Krea 2 · 1 МП</span></div></div>
     <div class="grid"><div class="col">
+      <div class="card kr-mtabs"><div class="card-h"><h3>Модель</h3></div>
+        <div class="seg kr-eng" style="grid-template-columns:repeat(5,1fr)"><button data-e="krea">Krea 2<small>лучшее качество, в коммерцию</small></button><button data-e="h3img">MiniMax H3 Image<small>до 16 МП</small></button><button data-e="moss">MOSS-Image<small>все настройки, в коммерцию</small></button><button data-e="flux">FLUX.2 klein<small>можно в коммерцию</small></button><button data-e="qwen">Qwen 2.1<small>текст на картинке</small></button></div>
+        <div class="hint kr-enghint" hidden></div>
+        <details style="margin-top:8px"><summary>Лицензии моделей (можно ли в коммерцию)</summary><div class="hint" style="margin-top:6px">Лицензии: <b>Krea 2</b> и <b>FLUX.2 klein</b> можно использовать в коммерции (Krea 2 — если годовой доход компании меньше 1 млн $). <b>MiniMax H3 Image</b> — открытая лицензия сообщества: коммерческое использование допускается при годовом доходе до 1 млн $ и без хостинга для других, не во всех странах (не действует в США, ЕС, Великобритании и Южной Корее); в коммерческом продукте нужно указывать название «MiniMax-H3-Image». <b>MOSS-Image</b> — лицензия Apache 2.0, можно в коммерции. <b>Qwen 2.1</b> только для творчества, не для коммерции.</div></details></div>
       <div class="card"><div class="card-h"><h3><span class="n">1</span>Промпт</h3><span class="counter kr-count">0 символов</span></div>
         <div class="seg kr-bm" style="grid-template-columns:1fr 1fr;margin-bottom:8px"><button type="button" data-b="0" class="on">Один промпт</button><button type="button" data-b="1">Список промптов<small>серия изображений</small></button></div>
         <textarea class="kr-prompt" placeholder="Опишите изображение: кто или что в кадре, где, какой свет, какой стиль (фото, иллюстрация, постер)…"></textarea>
@@ -11347,11 +11439,7 @@ const imgSeedForm = (S, fd) => { if (S.seedFixed && S.seed) fd.append('seed', S.
           <div class="status kr-bstatus" style="margin-top:6px"></div>
         </div>
         <div class="ta-foot"><span class="hint">Лучше писать подробно, одним абзацем. Кнопка «Агент» над полем умеет писать такие промпты</span></div></div>
-      <div class="card"><div class="card-h"><h3><span class="n">2</span>Параметры</h3></div>
-        <div class="row"><div class="row-l">Модель</div>
-          <div class="seg kr-eng" style="grid-template-columns:repeat(2,1fr)"><button data-e="krea">Krea 2<small>лучшее качество, можно в коммерцию</small></button><button data-e="h3img">MiniMax H3 Image<small>очень высокое разрешение, до 16 МП, открытая лицензия</small></button><button data-e="flux">FLUX.2 klein<small>можно в коммерцию</small></button><button data-e="qwen">Qwen 2.1<small>текст на изображении, не для коммерции</small></button></div>
-          <div class="hint kr-enghint" hidden></div>
-          <div class="hint" style="margin-top:6px">Лицензии: <b>Krea 2</b> и <b>FLUX.2 klein</b> можно использовать в коммерции (Krea 2 — если годовой доход компании меньше 1 млн $). <b>MiniMax H3 Image</b> — открытая лицензия сообщества: коммерческое использование допускается при годовом доходе до 1 млн $ и без хостинга для других, не во всех странах (не действует в США, ЕС, Великобритании и Южной Корее); в коммерческом продукте нужно указывать название «MiniMax-H3-Image». <b>Qwen 2.1</b> только для творчества, не для коммерции.</div></div>
+      <div class="card"><div class="card-h"><h3><span class="n">2</span>Размер и настройки модели</h3></div>
         <div class="row kr-h3mp" hidden><div class="row-l">Размер результата <span class="hint">4 МП — нижний предел модели: картинка получается с зерном. Чисто от 8 МП, лучше всего 16 МП</span></div>
           <div class="seg" style="grid-template-columns:repeat(3,1fr)"><button data-mp="4">4 МП<small>быстро, но с зерном (для проб)</small></button><button data-mp="8">8 МП<small>чище, ~1 минута</small></button><button data-mp="16">16 МП<small>лучшее качество, ~2 минуты</small></button></div>
           <div class="hint" style="margin-top:6px">Пишите промпт подробно и по-английски: кнопка «Агент» над полем умеет писать такой промпт. Негативный промпт у модели не работает.</div></div>
@@ -11362,25 +11450,27 @@ const imgSeedForm = (S, fd) => { if (S.seedFixed && S.seed) fd.append('seed', S.
           <div class="hint kr-realhint" hidden></div></div>
         <div class="row kr-scale" hidden><div class="row-l">Размер результата</div>
           <div class="seg" style="grid-template-columns:1fr 1fr"><button data-sc="2k">Около 2K<small>быстрее</small></button><button data-sc="4k">4K<small>дольше и нужно больше видеопамяти</small></button></div></div>
+        <div class="row"><div class="row-l">Разрешение <span class="hint kr-reshint"></span></div><select class="kr-res app-sel"></select></div>
         <div class="row"><div class="row-l">Формат <span class="resv"></span></div><div class="chips kr-asp"></div></div>
-        ${SZ_ROW}
+        <div class="kr-szd" hidden style="margin-top:4px"><style>.kr-szd .sz-p,.kr-szd .row-l{display:none}</style>${SZ_ROW}</div>
+        ${mossBox('t2i')}
         ${imgSeedBox()}</div>
     </div><div class="preview kr-prev"></div></div>`;
   gridResize($('.grid', root));
   $('.kr-asp', root).innerHTML = IMG_ASPECTS.map(([id, name, w, h]) => { const k = 18 / Math.max(w, h);
     return `<button class="chip" data-a="${id}"><i class="ar" style="width:${w * k}px;height:${h * k}px"></i>${name}${name !== id ? ` <small>${id}</small>` : ''}</button>`; }).join('');
   const krForm = text => { const fd = new FormData(); fd.append('prompt', text);
-    fd.append('aspect', S.aspect); fd.append('style', S.engine === 'krea' ? S.style : 'plain'); fd.append('scale', S.scale); fd.append('engine', S.engine); fd.append('mp', S.mp); if (S.cw && S.ch) { fd.append('width', S.cw); fd.append('height', S.ch); } if (S.engine === 'qwen') fd.append('negative', $('.kr-negtxt', root).value.trim()); imgSeedForm(S, fd); return fd; };
+    fd.append('aspect', S.aspect); fd.append('style', S.engine === 'krea' ? S.style : 'plain'); fd.append('scale', S.scale); fd.append('engine', S.engine); fd.append('mp', S.mp); if (S.cw && S.ch) { fd.append('width', S.cw); fd.append('height', S.ch); } if (S.engine === 'qwen') fd.append('negative', $('.kr-negtxt', root).value.trim()); if (S.engine === 'moss') mossForm(root, 't2i', fd, S.mmp); imgSeedForm(S, fd); return fd; };
   const P = imgPanel($('.kr-prev', root), {
-    assist: { key: 'img-krea', target: () => ({ krea: 'krea', flux: 'fluxt', qwen: 'qwent', h3img: 'h3t' })[S.engine] || 'krea', field: () => $('.kr-prompt', root) },
+    assist: { key: 'img-krea', target: () => ({ krea: 'krea', flux: 'fluxt', qwen: 'qwent', h3img: 'h3t' })[S.engine] || 'krea', field: () => $('.kr-prompt', root), ctx: () => ({ model: S.engine }) },
     mode: 'krea', url: '/api/generate/krea', promptText: () => $('.kr-prompt', root).value.trim(),
     validate: () => $('.kr-prompt', root).value.trim() ? '' : 'Напишите промпт',
-    form: () => { const fd = new FormData(); fd.append('prompt', $('.kr-prompt', root).value.trim()); fd.append('aspect', S.aspect); fd.append('style', S.engine === 'krea' ? S.style : 'plain'); fd.append('scale', S.scale); fd.append('engine', S.engine); fd.append('mp', S.mp); if (S.cw && S.ch) { fd.append('width', S.cw); fd.append('height', S.ch); } if (S.engine === 'qwen') fd.append('negative', $('.kr-negtxt', root).value.trim()); imgSeedForm(S, fd); return fd; },
+    form: () => { const fd = new FormData(); fd.append('prompt', $('.kr-prompt', root).value.trim()); fd.append('aspect', S.aspect); fd.append('style', S.engine === 'krea' ? S.style : 'plain'); fd.append('scale', S.scale); fd.append('engine', S.engine); fd.append('mp', S.mp); if (S.cw && S.ch) { fd.append('width', S.cw); fd.append('height', S.ch); } if (S.engine === 'qwen') fd.append('negative', $('.kr-negtxt', root).value.trim()); if (S.engine === 'moss') mossForm(root, 't2i', fd, S.mmp); imgSeedForm(S, fd); return fd; },
     two: () => S.engine === 'krea' && S.style === 'real',
   });
   const upd = () => {
     $$('.kr-asp .chip', root).forEach(c => c.classList.toggle('on', c.dataset.a === S.aspect));
-    const [w, h] = S.cw && S.ch ? [S.cw, S.ch] : S.engine === 'h3img' ? h3Size(S.aspect, +S.mp) : IMG_SIZES[S.aspect], k = S.style === 'real' && S.engine === 'krea' ? (S.scale === '4k' ? 2.5 : 1.5) : 1;
+    const [w, h] = S.cw && S.ch ? [S.cw, S.ch] : S.engine === 'h3img' ? h3Size(S.aspect, +S.mp) : S.engine === 'moss' ? mossSize(S.aspect, +S.mmp) : IMG_SIZES[S.aspect], k = S.style === 'real' && S.engine === 'krea' ? (S.scale === '4k' ? 2.5 : 1.5) : 1;
     $('.resv', root).textContent = `${Math.round(w * k)}×${Math.round(h * k)}`; P.ratio(w, h);
     $$('[data-st]', root).forEach(b => b.classList.toggle('on', b.dataset.st === S.style));
     $$('[data-sc]', root).forEach(b => b.classList.toggle('on', b.dataset.sc === S.scale));
@@ -11388,22 +11478,34 @@ const imgSeedForm = (S, fd) => { if (S.seedFixed && S.seed) fd.append('seed', S.
     $$('.kr-eng button', root).forEach(b => b.classList.toggle('on', b.dataset.e === S.engine));
     $('.kr-stylerow', root).hidden = S.engine !== 'krea'; $('.kr-neg', root).hidden = S.engine !== 'qwen';
     $('.kr-h3mp', root).hidden = S.engine !== 'h3img'; $$('[data-mp]', root).forEach(b => b.classList.toggle('on', b.dataset.mp === S.mp));
-    $('.mode-pill span', root).textContent = { krea: 'Krea 2 · 1 МП', flux: 'FLUX.2 klein · 1 МП', qwen: 'Qwen Image 2.1 · 1 МП', h3img: `MiniMax H3 Image · ${S.mp} МП` }[S.engine];
+    $('.kr-h3mp', root).hidden = true; $('.kr-scale', root).hidden = true;   // replaced by the «Разрешение» list
+    const RES = S.engine === 'h3img' ? [['mp:4', '4 МП · около 2,5K · для проб, с зерном'], ['mp:8', '8 МП · около 4K · чище'], ['mp:16', '16 МП · около 5K · лучшее качество']]
+      : S.engine === 'moss' ? [['mm:1', '1 МП · около 1K (быстро, рекомендуется)'], ['mm:1.5', '1,5 МП (рекомендуется)'], ['mm:2', '2 МП · около 1,5K (рекомендуется)'], ['mm:4', '4 МП · около 2K (предел модели, долго)']]
+      : S.engine === 'krea' && S.style === 'real' ? [['sc:2k', '2K · около 2 МП'], ['sc:4k', '4K · дольше, больше видеопамяти']]
+      : [['one', '1K · около 1 МП (для этой модели надёжнее всего)']];
+    const cur = S.cw && S.ch || S.customOpen ? 'custom' : S.engine === 'h3img' ? 'mp:' + S.mp : S.engine === 'moss' ? 'mm:' + S.mmp : S.engine === 'krea' && S.style === 'real' ? 'sc:' + S.scale : 'one';
+    const sel = $('.kr-res', root);
+    $('.kr-szd', root).hidden = cur !== 'custom';
+    sel.innerHTML = RES.concat([['custom', 'Свой размер…']]).map(([v, t]) => `<option value="${v}">${t}</option>`).join(''); sel.value = cur;
+    $('.kr-reshint', root).textContent = S.engine === 'krea' && S.style !== 'real' ? '(больше 1K: включите стиль «Реализм» или «Увеличить» в Библиотеке)' : '';
+    $('.mode-pill span', root).textContent = { krea: 'Krea 2 · 1 МП', flux: 'FLUX.2 klein · 1 МП', qwen: 'Qwen Image 2.1 · 1 МП', h3img: `MiniMax H3 Image · ${S.mp} МП`, moss: `MOSS-Image · ${String(S.mmp).replace('.', ',')} МП` }[S.engine];
+    { const mb = $('.ms-box', root); mb.hidden = S.engine !== 'moss'; if (!mb.hidden) mb._fill?.(); }
     const pick = $('.mdl-pick', root.closest('.view') || root);   // the «Модель / Выбрать свою…» row follows the chosen model
-    const pr = { krea: 'krea_unet', flux: 'flux_unet', qwen: 'qwen_unet', h3img: 'h3img_unet' }[S.engine];
+    const pr = { krea: 'krea_unet', flux: 'flux_unet', qwen: 'qwen_unet', h3img: 'h3img_unet', moss: 'moss_unet' }[S.engine];
     if (pick && pr && pick.dataset.role !== pr) { pick.dataset.role = pr; pick.dataset.mode = S.engine; $('.pm', pick) && ($('.pm', pick).hidden = true); window.mdlRefreshAll?.(); }
   };
   async function krEngCheck() {
     const hint = $('.kr-enghint', root); hint.hidden = true;
     if (S.engine === 'krea') return;
-    const role = S.engine === 'flux' ? 'flux' : S.engine === 'h3img' ? 'h3img' : 'qwen';
+    const role = S.engine === 'flux' ? 'flux' : S.engine === 'h3img' ? 'h3img' : S.engine === 'moss' ? 'moss' : 'qwen';
     try {
       const st = await (await fetch('/api/status')).json();
       const miss = (st.models || []).filter(m => m.role.startsWith(role) && !m.have);
       if (!(st.modes || []).includes(role) || miss.length) {
         hint.hidden = false;
         hint.textContent = st.engine === 'managed'
-          ? `Для этой модели нужны ещё файлы. Откройте «Настройки» и нажмите «Добавить ${role === 'flux' ? 'Правка изображения: FLUX.2' : role === 'h3img' ? 'Изображения MiniMax H3 Image' : 'Правка изображения'}».`
+          ? `Для этой модели нужны ещё файлы. Откройте «Настройки» и нажмите «Добавить ${role === 'flux' ? 'Правка изображения: FLUX.2' : role === 'h3img' ? 'Изображения MiniMax H3 Image' : role === 'moss' ? 'Изображения MOSS-Image' : 'Правка изображения'}».`
+          : role === 'moss' ? MOSS_FILES_HINT
           : role === 'h3img'
             ? 'Положите в папки моделей вашего ComfyUI: minimax_h3_image_pruned_int8_convrot.safetensors или minimax_h3_image_pruned_w4a8.safetensors (diffusion_models) и minimax_h3_image_vae_fp16.safetensors (vae); текстовый энкодер тот же, что у видео. Потом обновите раздел «Настройки».'
           : role === 'flux'
@@ -11433,6 +11535,13 @@ const imgSeedForm = (S, fd) => { if (S.seedFixed && S.seed) fd.append('seed', S.
   });
   $('.kr-asp', root).onclick = e => { const c = e.target.closest('.chip'); if (c) { S.aspect = c.dataset.a; S.cw = S.ch = 0; $('.sz-w', root).value = $('.sz-h', root).value = ''; $('.sz-reset', root).hidden = true; upd(); } };
   szWire(root, S, () => upd(), () => IMG_SIZES[S.aspect]);
+  $('.kr-res', root).onchange = e => {
+    const v = e.target.value, d = $('.kr-szd', root);
+    if (v === 'custom') { S.customOpen = true; upd(); $('.sz-w', root).focus(); return; }
+    S.customOpen = false; S.cw = S.ch = 0; $('.sz-w', root).value = $('.sz-h', root).value = ''; $('.sz-reset', root).hidden = true;
+    if (v.startsWith('mp:')) S.mp = v.slice(3); else if (v.startsWith('mm:')) S.mmp = v.slice(3); else if (v.startsWith('sc:')) S.scale = v.slice(3);
+    upd();
+  };
   $('.kr-prompt', root).oninput = e => $('.kr-count', root).textContent = e.target.value.length + ' символов';
 
   /* --- list of prompts: a series of pictures, one queue job per prompt --- */
@@ -11485,8 +11594,8 @@ const imgSeedForm = (S, fd) => { if (S.seedFixed && S.seed) fd.append('seed', S.
     st.innerHTML = `В очереди ${ok} ${pl(ok)}. Они появятся в Библиотеке по мере готовности; следить за ходом можно в разделе «Очередь».`; go.disabled = false;
   };
   const fillList = text => { kbMode(true); $('.kr-prompt', root).value = text; $('.kr-prompt', root).oninput({ target: $('.kr-prompt', root) }); K.removed.clear(); kbRender(); };
-  imgSeedWire(root, S); upd();
-  IMG.krea = { get: () => ({ engine: S.engine, batch: K.batch }), fillList, fill: it => { if (it.engine) S.engine = it.engine; else if (/^(Картинка|Изображение) \(FLUX/.test(it.sub || '')) S.engine = 'flux'; else if (/^(Картинка|Изображение) \(Qwen/.test(it.sub || '')) S.engine = 'qwen'; else S.engine = 'krea'; $('.kr-prompt', root).value = it.prompt || ''; $('.kr-prompt', root).oninput({ target: $('.kr-prompt', root) }); if (IMG_SIZES[it.aspect]) S.aspect = it.aspect; upd(); } };
+  mossWire(root, 't2i'); imgSeedWire(root, S); upd();
+  IMG.krea = { get: () => ({ engine: S.engine, batch: K.batch }), fillList, fill: it => { if (it.engine) S.engine = it.engine; else if (/^(Картинка|Изображение) \(FLUX/.test(it.sub || '')) S.engine = 'flux'; else if (/^(Картинка|Изображение) \(Qwen/.test(it.sub || '')) S.engine = 'qwen'; else if (/MOSS-Image/.test(it.sub || '')) S.engine = 'moss'; else S.engine = 'krea'; $('.kr-prompt', root).value = it.prompt || ''; $('.kr-prompt', root).oninput({ target: $('.kr-prompt', root) }); if (IMG_SIZES[it.aspect]) S.aspect = it.aspect; upd(); } };
 })();
 
 /* --- Qwen Image 2.1: edit a picture, character sheet --- */
@@ -11497,7 +11606,10 @@ const imgSeedForm = (S, fd) => { if (S.seedFixed && S.seed) fd.append('seed', S.
     <div class="head"><div><h1>Редактирование изображений</h1><p>Правьте готовые изображения: изменить по описанию, закрасить место (инпейнт), убрать фон, расширить картинку, собрать лист персонажа</p></div>
       <div class="mode-pill"><i></i><span>Qwen Image 2.1</span></div></div>
     <div class="grid"><div class="col">
-      <div class="card"><div class="card-h"><h3><span class="n">1</span>Изображение</h3><button class="btn mini" id="qwClrAll" type="button" title="Убрать изображения и текст. Пока вы не нажмёте, всё сохраняется, даже если программа закроется">Очистить процесс</button></div>
+      <div class="card qw-mtabs"><div class="card-h"><h3>Модель</h3></div>
+        <div class="seg qw-eng" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr))"><button data-e="qwen">Qwen 2.1<small>не для коммерции</small></button><button data-e="flux">FLUX.2 klein<small>можно в коммерцию</small></button><button data-e="h3img" class="qw-h3btn">MiniMax H3 Image<small>до 5 референсов, до 16 МП</small></button><button data-e="moss" class="qw-mossbtn">MOSS-Image<small>до 4 изображений</small></button></div>
+        <div class="hint qw-fluxhint" hidden></div></div>
+      <div class="card"><div class="card-h"><h3><span class="n">1</span>Изображение</h3><button class="btn mini" id="qwClrAll" type="button" title="Очистить черновик текущей задачи">Очистить процесс</button></div>
         <div class="qw-slots">
           <label class="drop" id="qwDrop"><input type="file" accept="image/*"><div class="ph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="1.6"/><path d="m21 15-5-5L5 21"/></svg><b>Ваше изображение</b><span>перетащите или нажмите</span></div><span class="tag" hidden>Исходная</span><button class="x" type="button">✕</button></label>
           <label class="drop qw-s2" id="qwDrop2" title="Ещё одно изображение (референс, по желанию)"><input type="file" accept="image/*"><div class="ph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></div><span class="tag" hidden>2</span><button class="x" type="button">✕</button></label>
@@ -11514,8 +11626,6 @@ const imgSeedForm = (S, fd) => { if (S.seedFixed && S.seed) fd.append('seed', S.
             <div class="row qw-lnrow" style="margin-top:10px"><div class="row-l">Линия между кадрами</div>
               <div class="seg qw-ln" style="grid-template-columns:repeat(3,1fr)"><button data-ln="white">Тонкая белая</button><button data-ln="black">Тонкая чёрная</button><button data-ln="none">Без линии</button></div></div>
             <div class="hint" style="margin-top:6px">Кадры пишите по одному в строке: «1: ...», «2: ...» (2, 3, 4, 6, 8 или 9 кадров). Каждый кадр сохраняется отдельно в Библиотеку в полном размере. FLUX.2 рисует кадр за секунды, Qwen 2.1 заметно дольше (минуты на кадр).</div></div>
-          <div class="row" style="margin-bottom:12px"><div class="row-l">Модель</div><div class="seg qw-eng" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))"><button data-e="qwen">Qwen 2.1<small>для творчества, не для коммерции</small></button><button data-e="flux">FLUX.2 klein<small>можно в коммерцию</small></button><button data-e="h3img" class="qw-h3btn">MiniMax H3 Image<small>до 5 референсов, высокое разрешение, открытая лицензия</small></button></div>
-            <div class="hint qw-fluxhint" hidden></div></div>
           <div class="qw-ptxt">
           <textarea class="qw-prompt" placeholder="Что изменить и что оставить. Например: Этот человек сидит в кафе у окна и пьёт кофе. Лицо, причёска и одежда как на изображении."></textarea>
           <div class="ta-foot"><span class="hint">Скажите и что поменять, и что оставить прежним — так результат точнее</span></div>
@@ -11525,10 +11635,12 @@ const imgSeedForm = (S, fd) => { if (S.seedFixed && S.seed) fd.append('seed', S.
             <label class="btn qw-bpick" style="display:inline-block;cursor:pointer">Выбрать изображения…<input class="qw-bfiles" type="file" accept="image/*" multiple hidden></label>
             <button class="btn pri qw-bgo" type="button" disabled style="margin-left:8px">Запустить серию</button>
             <div class="hint qw-bstat" style="margin-top:8px"></div></div>
+          <div class="row qw-resrow" style="margin-top:12px"><div class="row-l">Разрешение <span class="hint qw-reshint"></span></div><select class="qw-res app-sel"></select></div>
+          <div class="qw-szwrap" hidden style="margin-top:8px"><style>.qw-szwrap .sz-p,.qw-szwrap .row-l{display:none}</style>${SZ_ROW}</div>
           <div class="row qw-editonly qw-asprow" style="margin-top:12px"><div class="row-l">Формат кадра <span class="hint qw-asphint">по умолчанию как у вашего изображения</span></div><div class="chips qw-asp"></div></div>
-          <div class="qw-szwrap" style="margin-top:12px">${SZ_ROW}</div>
           <div class="row qw-h3sizerow" hidden style="margin-top:12px"><div class="row-l">Размер результата <span class="hint">4 МП — нижний предел модели, с зерном; чисто от 8 МП</span></div><div class="seg qw-h3size" style="grid-template-columns:repeat(3,1fr)"><button data-hs="4">4 МП<small>быстро, с зерном (для проб)</small></button><button data-hs="8">8 МП<small>чище, дольше</small></button><button data-hs="16">16 МП<small>лучшее качество, долго</small></button></div>
             <div class="hint" style="margin-top:6px">Все изображения подаются как <b>&lt;Picture 1&gt;</b>…<b>&lt;Picture 5&gt;</b>. Первое задаёт форму результата (или выберите формат кадра ниже). Например: 1 — стиль, 2 и 3 — герои: «Draw the characters from &lt;Picture 2&gt; and &lt;Picture 3&gt; in the style of &lt;Picture 1&gt;, in a snowy street». Негативный промпт не работает. Промпт удобно писать в «Агенте» (цель «MiniMax H3 Image: правка»).</div></div>
+          ${mossBox('edit')}
           <div class="row qw-editonly qw-sizerow" style="margin-top:12px"><div class="row-l">Размер результата</div><div class="seg qw-size" style="grid-template-columns:1fr 1fr"><button data-s="1">Обычный<small>~1 МП, быстро</small></button><button data-s="2">Крупный<small>~2 МП, дольше</small></button></div></div></div>
         <div class="qw-sheet" style="margin-top:14px" hidden>
           <div class="note"><span>Нужен персонаж на изображении (лучше в полный рост, но портрет тоже подойдёт). Потом лист можно взять как референс в других разделах.</span></div>
@@ -11548,20 +11660,84 @@ const imgSeedForm = (S, fd) => { if (S.seedFixed && S.seed) fd.append('seed', S.
   szWire($('.qw-szwrap', root), S, () => upd(), () => IMG_SIZES[S.aspect] || [1376, 768]);
   wireDrop(drop2, () => {}); wireDrop(drop3, () => {}); wireDrop(drop4, () => {}); wireDrop(drop5, () => {});
   wireSlotSwap([drop, drop2, drop3, drop4, drop5]);
-  $('#qwClrAll', root).onclick = () => {
-    clearSlots([drop, drop2, drop3, drop4, drop5]); $('.qw-prompt', root).value = '';
-    WIP.del('qwen'); toast('Очищено');
+  const slots = [drop, drop2, drop3, drop4, drop5], drafts = {};
+  let batchFiles = [];
+  const defaultState = { ...S };
+  const promptField = () => $('.qw-prompt', root);
+  // The server translates numbered references into the selected model's notation.
+  const imagePromptForRequest = text => text.replace(/(?<![\p{L}\p{N}_@<])(image|picture)_(\d+)(?![\p{L}\p{N}_>])/giu, '$1 $2');
+  const mossFields = () => $$('.ms-box [data-ms]', root);
+  let defaultMoss = {}, restoringDraft = false, draftRevision = 0;
+  const capture = () => ({
+    S: Object.fromEntries(Object.entries(S).filter(([, value]) => typeof value !== 'function')),
+    prompt: promptField().value,
+    wish: $('.ag-edit-in', root)?.value || '',
+    undo: [...(promptField()._agUndo || [])], redo: [...(promptField()._agRedo || [])],
+    moss: Object.fromEntries(mossFields().map(el => [el.dataset.ms, el.type === 'checkbox' ? el.checked : el.value])),
+    files: slots.map(slot => slot._file || null),
+    batch: [...batchFiles],
+  });
+  const slotUrls = new WeakMap();
+  function restoreDraft(kind, draft = {}) {
+    restoringDraft = true;
+    try {
+      for (const key of Object.keys(S)) if (typeof S[key] !== 'function') delete S[key];
+      Object.assign(S, defaultState, draft.S, { kind });
+      const field = promptField();
+      field.value = draft.prompt || '';
+      field._agUndo = [...(draft.undo || [])]; field._agRedo = [...(draft.redo || [])];
+      field.dispatchEvent(new Event('agundo'));
+      const wish = $('.ag-edit-in', root); if (wish) wish.value = draft.wish || '';
+      slots.forEach((slot, index) => {
+        const file = draft.files?.[index];
+        const currentImage = $('img', slot);
+        if (slot._file && currentImage?.src) slotUrls.set(slot._file, currentImage.src);
+        if (file && !slotUrls.has(file)) slotUrls.set(file, URL.createObjectURL(file));
+        $('input[type=file]', slot).value = '';
+        slotSet(slot, file, file && slotUrls.get(file));
+      });
+      mossFields().forEach(el => {
+        const value = draft.moss?.[el.dataset.ms] ?? defaultMoss[el.dataset.ms];
+        if (el.type === 'checkbox') el.checked = !!value;
+        else el.value = value ?? '';
+      });
+      $('.sz-w', root).value = S.cw || ''; $('.sz-h', root).value = S.ch || '';
+      $('.sz-reset', root).hidden = !(S.cw && S.ch);
+      $('[data-seedin]', root).value = S.seed || '';
+      $('[data-seedrow]', root).hidden = !S.seedFixed;
+      $$('[data-sf]', root).forEach(button => button.classList.toggle('on', (button.dataset.sf === '1') === !!S.seedFixed));
+      batchFiles = [...(draft.batch || [])];
+      $('.qw-bfiles', root).value = '';
+      $('.qw-bgo', root).disabled = !batchFiles.length;
+      $('.qw-bstat', root).textContent = batchFiles.length ? `Выбрано изображений: ${batchFiles.length}` : '';
+      upd();
+    } finally { restoringDraft = false; }
+  }
+  const saveQw = () => {
+    if (restoringDraft) return;
+    draftRevision++;
+    drafts[S.kind] = capture();
+    const state = { active: S.kind, drafts: { ...drafts } };
+    WIP.save('qwen', () => state);
   };
-  /* keep the work: pictures, texts and settings survive a restart (also a crash or a power cut) */
-  const saveQw = () => WIP.save('qwen', () => ({
-    S: { kind: S.kind, size: S.size, aspect: S.aspect, aspectOut: S.aspectOut, headless: S.headless, bg: S.bg, panels: S.panels, engine: S.engine, frames: S.frames, line: S.line },
-    prompt: $('.qw-prompt', root).value, files: [drop._file || null, drop2._file || null, drop3._file || null, drop4._file || null, drop5._file || null] }));
-  ['click', 'input', 'change', 'drop', 'dragend'].forEach(ev => root.addEventListener(ev, e => { if (!e.target.closest('#qwClrAll')) saveQw(); }));
+  const switchTask = kind => {
+    if (kind === S.kind) return;
+    drafts[S.kind] = capture();
+    restoreDraft(kind, drafts[kind]);
+    saveQw();
+  };
+  $('#qwClrAll', root).onclick = () => {
+    restoreDraft(S.kind);
+    saveQw(); toast('Текущий процесс очищен');
+  };
+  ['click', 'input', 'change', 'drop', 'dragend'].forEach(ev => root.addEventListener(ev, e => {
+    if (!e.target.closest('#qwClrAll')) queueMicrotask(saveQw);
+  }));
   const P = imgPanel($('.qw-prev', root), {
-    assist: { key: 'img-edit', target: () => S.kind === 'outpaint' ? 'outpaint' : S.engine === 'h3img' ? 'h3e' : 'qwen', field: () => $('.qw-prompt', root), enabled: () => S.kind === 'edit' || S.kind === 'outpaint' || S.kind === 'sheet' },
+    assist: { key: 'img-edit', target: () => S.kind === 'outpaint' ? 'outpaint' : S.kind === 'story' ? 'story' : S.kind === 'sheet' && S.engine === 'moss' ? (S.panels === 6 ? 'sheet6' : 'sheet') : S.engine === 'h3img' ? 'h3e' : 'qwen', field: () => $('.qw-prompt', root), ctx: () => ({ model: S.engine, frames: S.kind === 'story' && S.frames }), images: () => S.engine === 'moss' ? Promise.all([drop, drop2, drop3, drop4].map(slot => slot._file).filter(Boolean).map(file => fileToDataURL(file))) : [], enabled: () => S.kind === 'edit' || S.kind === 'outpaint' || S.kind === 'sheet' || (S.kind === 'story' && S.engine === 'moss') },
     mode: 'qwen', url: '/api/generate/qwen',
     promptText: () => S.kind === 'sheet' ? 'Лист персонажа' + ($('.qw-prompt', root).value.trim() ? ': ' + $('.qw-prompt', root).value.trim().slice(0, 80) : '') : S.kind === 'bg' ? 'Убрать фон' : $('.qw-prompt', root).value.trim(),
-    validate: () => !drop._file && !(S.kind === 'story' && S.frames) ? 'Загрузите изображение'
+    validate: () => !drop._file && S.kind !== 'story' ? 'Загрузите изображение'
       : S.kind === 'outpaint' && !S.aspectOut ? 'Выберите, до какого формата расширить'
       : S.kind === 'edit' && !$('.qw-prompt', root).value.trim() ? 'Напишите, что изменить на изображении'
       : S.kind === 'story' && !$('.qw-prompt', root).value.trim() ? 'Опишите историю по кадрам'
@@ -11572,17 +11748,18 @@ const imgSeedForm = (S, fd) => { if (S.seedFixed && S.seed) fd.append('seed', S.
         const c = outCanvas();
         fd.append('image', c.file); fd.append('orig', c.orig);
         fd.append('width', c.w); fd.append('height', c.h); fd.append('x', c.x); fd.append('y', c.y); fd.append('ow', c.ow); fd.append('oh', c.oh);
-        fd.append('prompt', $('.qw-prompt', root).value.trim());
+        fd.append('prompt', imagePromptForRequest($('.qw-prompt', root).value.trim()));
         imgSeedForm(S, fd); return fd;
       }
       if (drop._file) fd.append('image', drop._file);
       if (S.kind === 'bg') { fd.append('size', S.size); imgSeedForm(S, fd); return fd; }
-      if (S.kind === 'story') { fd.append('frames', S.frames ? '1' : '0'); fd.append('line', S.line); } fd.append('engine', S.kind === 'sheet' ? (S.engine === 'h3img' ? 'h3img' : 'qwen') : S.engine);
+      if (S.kind === 'story') { fd.append('frames', S.frames ? '1' : '0'); fd.append('line', S.line); } fd.append('engine', S.engine);
       if (S.kind !== 'sheet' && S.cw && S.ch) { fd.append('width', S.cw); fd.append('height', S.ch); }
-      if (S.kind !== 'sheet') { if (drop2._file) fd.append('image2', drop2._file); if (drop3._file) fd.append('image3', drop3._file); if (S.engine === 'h3img') { if (drop4._file) fd.append('image4', drop4._file); if (drop5._file) fd.append('image5', drop5._file); } }
-      if (S.kind === 'sheet') { [drop2, drop3, ...(S.engine === 'h3img' ? [drop4, drop5] : [])].forEach((z, i) => { if (z._file) fd.append('image' + (i + 2), z._file); }); }   // more photos of the same character
-      if (S.kind === 'sheet') { fd.append('panels', S.panels); fd.append('headless', S.headless ? '1' : '0'); fd.append('background', S.bg); fd.append('prompt', $('.qw-prompt', root).value.trim()); }
-      else if (S.kind !== 'bg') { fd.append('prompt', $('.qw-prompt', root).value.trim()); fd.append('size', S.engine === 'h3img' ? (S.kind === 'edit' ? S.h3mp : S.h3mps) : S.size); fd.append('aspect', S.aspect); }
+      const extraSlots = [drop2, drop3, drop4, drop5].slice(0, S.engine === 'h3img' ? 4 : S.engine === 'moss' ? 3 : 2);
+      extraSlots.forEach((slot, i) => { if (slot._file) fd.append('image' + (i + 2), slot._file); });
+      if (S.kind === 'sheet') { fd.append('panels', S.panels); fd.append('headless', S.headless ? '1' : '0'); fd.append('background', S.bg); fd.append('prompt', imagePromptForRequest($('.qw-prompt', root).value.trim())); }
+      else if (S.kind !== 'bg') { fd.append('prompt', imagePromptForRequest($('.qw-prompt', root).value.trim())); fd.append('size', S.engine === 'h3img' ? (S.kind === 'edit' ? S.h3mp : S.h3mps) : S.size); fd.append('aspect', S.aspect); }
+      if (S.engine === 'moss' && ['edit', 'sheet', 'story'].includes(S.kind)) mossForm(root, 'edit', fd, S.mmp || '1');
       if (S.kind === 'sheet' && S.engine === 'h3img') fd.append('size', S.h3mps);
       imgSeedForm(S, fd); return fd;
     },
@@ -11621,27 +11798,33 @@ const imgSeedForm = (S, fd) => { if (S.seedFixed && S.seed) fd.append('seed', S.
     $$('.qw-kind button', root).forEach(b => b.classList.toggle('on', b.dataset.k === S.kind));
     $('.qw-edit', root).hidden = S.kind === 'sheet'; $('.qw-sheet', root).hidden = S.kind !== 'sheet';
     if (!['edit', 'story', 'sheet'].includes(S.kind) && S.engine === 'h3img') S.engine = 'qwen';   // MiniMax H3 Image works in «Править по описанию», «Раскадровка» and «Лист персонажа»
-    const h3 = S.engine === 'h3img';
-    $('.qw-h3btn', root).hidden = !(S.kind === 'edit' || S.kind === 'story');
+    if (!['edit', 'sheet', 'story'].includes(S.kind) && S.engine === 'moss') S.engine = 'qwen';   // MOSS-Image: «Править по описанию» only
+    const h3 = S.engine === 'h3img', moss = S.engine === 'moss';
+    $('.qw-h3btn', root).hidden = !(S.kind === 'edit' || S.kind === 'story' || S.kind === 'sheet');
+    $('.qw-mossbtn', root).hidden = !['edit', 'sheet', 'story'].includes(S.kind);
+    { const mb = $('.ms-box', root); mb.hidden = !moss; if (moss) mb._fill?.(); }
     $$('.qw-sheng button', root).forEach(b => b.classList.toggle('on', (b.dataset.e === 'h3img') === (S.engine === 'h3img')));
     $$('.qw-s2, .qw-s3', root).forEach(x => x.hidden = isBg || isOut); $('.qw-slots', root).classList.toggle('one', isBg || isOut); $('.qw-morehint', root).hidden = isBg || isOut;
-    $$('.qw-s4, .qw-s5', root).forEach(x => x.hidden = !(h3 && (S.kind === 'edit' || S.kind === 'story' || S.kind === 'sheet')));
+    $('.qw-s4', root).hidden = !(h3 || moss); $('.qw-s5', root).hidden = !h3;
     $('.qw-h3sizerow', root).hidden = !(h3 && (S.kind === 'edit' || S.kind === 'story')); $('.qw-h3sheetsize', root).hidden = !(h3 && S.kind === 'sheet');
     const mpNow = S.kind === 'edit' ? S.h3mp : S.h3mps;
     $$('.qw-h3size button', root).forEach(b => b.classList.toggle('on', b.dataset.hs === mpNow));
     const mpHint = $('.qw-h3sizerow .row-l .hint', root); if (mpHint) mpHint.textContent = S.kind === 'story' ? (S.frames ? 'каждый кадр отдельно: размер кадра, но не больше 8 МП' : 'это размер ВСЕГО листа: кадры делят его, поэтому берите 16 МП') : '4 МП — нижний предел модели, с зерном; чисто от 8 МП';
-    $('.mode-pill span', root).textContent = h3 ? `MiniMax H3 Image · ${mpNow} МП` : S.engine === 'flux' ? 'FLUX.2 klein' : 'Qwen Image 2.1';
-    { const pick = $('.mdl-pick', root.closest('.view') || root), pr = { flux: 'flux_unet', qwen: 'qwen_unet', h3img: 'h3img_unet' }[S.engine];   // «Модели и LoRA» follows the chosen model
+    $('.mode-pill span', root).textContent = h3 ? `MiniMax H3 Image · ${mpNow} МП` : moss ? `MOSS-Image · ${String(S.mmp || '1').replace('.', ',')} МП` : S.engine === 'flux' ? 'FLUX.2 klein' : 'Qwen Image 2.1';
+    { const pick = $('.mdl-pick', root.closest('.view') || root), pr = { flux: 'flux_unet', qwen: 'qwen_unet', h3img: 'h3img_unet', moss: 'moss_unet' }[S.engine];   // «Модели и LoRA» follows the chosen model
       if (pick && pr && pick.dataset.role !== pr) { pick.dataset.role = pr; pick.dataset.mode = S.engine; $('.pm', pick) && ($('.pm', pick).hidden = true); window.mdlRefreshAll?.(); } }
-    $('.qw-morehint', root).innerHTML = S.kind === 'sheet'
+    $('.qw-morehint', root).innerHTML = moss && ['sheet', 'story'].includes(S.kind) ? 'До 4 изображений. Первое — главный референс. В раскадровке укажите роль дополнительных фото; для листа добавьте другие виды того же персонажа.' : S.kind === 'sheet'
       ? `Достаточно одного фото. Чтобы персонаж был похож больше, добавьте ещё фото <b>того же человека</b>: лицо крупно, в полный рост, профиль (всего до ${h3 ? 5 : 3}). Порядок любой. На всех фото лучше одна и та же одежда и причёска.`
       : h3 && S.kind === 'story'
       ? 'Раскадровка на MiniMax H3 Image: до 5 изображений, в тексте они называются <b>&lt;Picture 1&gt;</b>, <b>&lt;Picture 2&gt;</b>… (например, 1-е — герой или лист персонажа, 2-е — локация). Каждый кадр рисуется крупно (~4 МП), это долго: для проб ставьте меньше кадров или свой размер ниже.'
+      : moss && S.kind === 'edit'
+      ? 'Первое фото — исходное, ещё до трёх — референсы. Называйте их image 1, image 2 и так далее по порядку загруженных фото. Например: «Put the jacket from image 2 on the person in image 1. Keep the face, pose and background from image 1».'
       : h3 && S.kind === 'edit'
       ? 'MiniMax H3 Image: до 5 изображений. <b>&lt;Picture 1&gt;</b> — то, что меняем (или главный образец), остальные — стиль, герой, предмет, место. Каждое называйте в тексте по номеру.'
       : S.kind === 'story'
       ? 'Раскадровка: 1-е изображение — герой (или лист персонажа), 2-я — локация, 3-я — по желанию. В тексте они называются <b>&lt;image1&gt;</b>, <b>&lt;image2&gt;</b>, <b>&lt;image3&gt;</b> (для FLUX.2: «image 1», «image 2»).'
       : 'Референсы (по желанию): 1-е изображение — то, что меняем, 2-я и 3-я — например, герой, предмет или одежда. В тексте они называются <b>&lt;image2&gt;</b>, <b>&lt;image3&gt;</b> (для FLUX.2: «image 2», «image 3»).';
+    if (S.kind === 'story') $('.qw-morehint', root).insertAdjacentText('afterbegin', 'Изображения необязательны. Для раскадровки по тексту оставьте слоты пустыми. ');
     $('.qw-storyopts', root).hidden = S.kind !== 'story';
     $('.qw-lnrow', root).hidden = !S.frames;
     $$('.qw-fr button', root).forEach(b => b.classList.toggle('on', (b.dataset.fr === '1') === S.frames));
@@ -11652,14 +11835,19 @@ const imgSeedForm = (S, fd) => { if (S.seedFixed && S.seed) fd.append('seed', S.
       if (!pt._homeParent) { pt._homeParent = pt.parentNode; pt._homeNext = pt.nextSibling; }
       if (box && !box._home) { box._homeParent = box.parentNode; box._homeNext = box.nextSibling; box._home = true; }
       const sheet = S.kind === 'sheet', sh = $('.qw-sheet', root), own = S.panels === 'own';
+      const mossBox = $('.ms-box', root);
+      if (!mossBox._homeParent) { mossBox._homeParent = mossBox.parentNode; mossBox._homeNext = mossBox.nextSibling; }
+      if (sheet && mossBox.parentNode !== sh) sh.append(mossBox);
+      if (!sheet && mossBox.parentNode === sh) mossBox._homeParent.insertBefore(mossBox, mossBox._homeNext);
       if (sheet) { if (pt.parentNode !== sh) $('.qw-pnrow', sh).after(pt); if (box && box.previousSibling !== pt) pt.after(box); }
-      else { if (pt.parentNode === sh) pt._homeParent.insertBefore(pt, pt._homeNext && pt._homeNext.parentNode === pt._homeParent ? pt._homeNext : null); if (box && box._homeParent && box.parentNode === sh) box._homeParent.append(box); }
+      else { if (pt.parentNode === sh) pt._homeParent.insertBefore(pt, pt._homeNext && pt._homeNext.parentNode === pt._homeParent ? pt._homeNext : null); if (box && box.previousSibling !== pt) pt.after(box); }   // «Внести изменения» stays right under the prompt
+      if (box) box.hidden = pt.hidden;
       let lb = $('.qw-plabel', pt); if (!lb) { lb = document.createElement('div'); lb.className = 'row-l qw-plabel'; lb.style.cssText = 'margin:0 0 6px'; pt.prepend(lb); }
       lb.hidden = !sheet; lb.textContent = own ? 'Напишите, какой лист вы хотите' : 'Одежда и детали (можно не писать)';
       const ft = $('.ta-foot .hint', pt); if (ft) ft.textContent = sheet ? (own ? 'Напишите, сколько фигур и лиц, какие ракурсы и эмоции. Одежду можно написать здесь же. Можно по-русски и нажать «Агент».' : 'Пусто: всё как на фото.') : 'Скажите и что поменять, и что оставить прежним — так результат точнее';
     }; root._qwLayout();
     $('.qw-batch', root).hidden = !(S.kind === 'edit' || isBg);
-    $('.qw-eng', root).closest('.row').hidden = isBg || isOut;   // these two run on Qwen 2.1 only
+    $('.qw-mtabs', root).hidden = isBg || isOut;  $('.qw-sheng', root).closest('.row').hidden = true;   // these two run on Qwen 2.1 only
     $('.qw-asprow', root).hidden = S.kind === 'story' || isBg || (S.engine === 'flux' && !isOut);
     $('.qw-asphint', root).textContent = isOut ? 'картинка останется целиком, края дорисуются до этого формата' : 'по умолчанию как у вашего изображения';
     $('.qw-size', root).closest('.row').hidden = isOut || h3;   // outpaint draws at the canvas size, «Размер результата» does not apply; H3 Image has its own size row
@@ -11672,12 +11860,28 @@ const imgSeedForm = (S, fd) => { if (S.seedFixed && S.seed) fd.append('seed', S.
     $$('.qw-bg button', root).forEach(b => b.classList.toggle('on', b.dataset.b === S.bg));
     $$('.qw-eng button', root).forEach(b => b.classList.toggle('on', b.dataset.e === S.engine));
     $$('.qw-pn button', root).forEach(b => b.classList.toggle('on', b.dataset.p === String(S.panels)));
+    { const oldSz = $('.qw-size', root).closest('.row'), oldH3 = $('.qw-h3sizerow', root);   // the two old size rows are replaced by one list
+      const showRes = S.kind === 'sheet' ? h3 : (!oldSz.hidden || !oldH3.hidden) && S.kind !== 'outpaint';
+      $('.qw-h3sheetsize', root).hidden = true;   // replaced by the list; in the sheet the list stands where the old size row was
+      const rr0 = $('.qw-resrow', root), shb = $('.qw-sheet', root);
+      if (S.kind === 'sheet') { if (rr0.parentNode !== shb) $('.qw-head', shb).closest('.row').before(rr0); } else if (rr0.parentNode === shb) $('.qw-asprow', root).before(rr0);
+      oldSz.hidden = true; oldH3.hidden = true;
+      const key = S.kind === 'edit' ? 'h3mp' : 'h3mps', canCustom = S.kind !== 'bg' && S.kind !== 'sheet';
+      const RES = h3 ? [['mp:4', '4 МП · около 2,5K · для проб, с зерном'], ['mp:8', '8 МП · около 4K · чище'], ['mp:16', '16 МП · около 5K · лучшее качество']]
+        : moss ? [['mm:1', '1 МП (как в workflow, быстро)'], ['mm:1.5', '1,5 МП'], ['mm:2', '2 МП (дольше)']]
+        : [['s:1', '1K · около 1 МП (быстро)'], ['s:2', '2K · около 2 МП (дольше)']];
+      const custOk = canCustom && !moss, isC = custOk && !!(S.customOpen || (S.cw && S.ch)), sel = $('.qw-res', root);
+      sel.innerHTML = RES.concat(custOk ? [['custom', 'Свой размер…']] : []).map(([v, t]) => `<option value="${v}">${t}</option>`).join('');
+      sel.value = isC ? 'custom' : h3 ? 'mp:' + S[key] : moss ? 'mm:' + (S.mmp || '1') : 's:' + S.size;
+      const showR = showRes || (moss && ['edit', 'sheet', 'story'].includes(S.kind));
+      $('.qw-resrow', root).hidden = !showR; $('.qw-szwrap', root).hidden = !(showR && isC);
+      $('.qw-reshint', root).textContent = S.kind === 'sheet' && h3 ? '(лист — одна картинка, панели делят её размер: берите 16 МП)' : h3 && mpHint ? '(' + mpHint.textContent + ')' : '';
+    }
     if (S.kind === 'sheet') S.panels === 6 ? P.ratio(2112, 960) : P.ratio(1920, 1088);
     else if (S.kind === 'story') P.ratio(1920, 1088);
     if (S.kind !== 'sheet' && S.cw && S.ch) P.ratio(S.cw, S.ch);
   };
   /* series: the same prompt and settings for many pictures, one queued job per picture */
-  let batchFiles = [];
   $('.qw-bfiles', root).onchange = e => {
     batchFiles = [...e.target.files].filter(f => f.type.startsWith('image/')).slice(0, 60);
     $('.qw-bgo', root).disabled = !batchFiles.length;
@@ -11695,8 +11899,10 @@ const imgSeedForm = (S, fd) => { if (S.seedFixed && S.seed) fd.append('seed', S.
         fd.append('engine', S.engine);
         if (S.cw && S.ch) { fd.append('width', S.cw); fd.append('height', S.ch); }
         if (drop2._file) fd.append('image2', drop2._file); if (drop3._file) fd.append('image3', drop3._file);
-        fd.append('prompt', prompt); fd.append('size', S.engine === 'h3img' ? S.h3mp : S.size); fd.append('aspect', S.aspect);
-        if (S.engine === 'h3img') { if (drop4._file) fd.append('image4', drop4._file); if (drop5._file) fd.append('image5', drop5._file); }
+        fd.append('prompt', imagePromptForRequest(prompt)); fd.append('size', S.engine === 'h3img' ? S.h3mp : S.size); fd.append('aspect', S.aspect);
+        if (S.engine === 'moss') mossForm(root, 'edit', fd, S.mmp || '1');
+        if (['h3img', 'moss'].includes(S.engine) && drop4._file) fd.append('image4', drop4._file);
+        if (S.engine === 'h3img' && drop5._file) fd.append('image5', drop5._file);
       }
       imgSeedForm(S, fd);
       try {
@@ -11708,7 +11914,7 @@ const imgSeedForm = (S, fd) => { if (S.seedFixed && S.seed) fd.append('seed', S.
       } catch (err) { st.textContent = `Остановились на ${done + 1}-м изображении (${f.name}): ${err.message}. Поставлено: ${done}.`; btn.disabled = false; return; }
     }
     st.textContent = `Готово: в очередь поставлено ${done} из ${batchFiles.length}. Ход работы смотрите в разделе «Очередь», результаты придут в Библиотеку.`;
-    batchFiles = []; $('.qw-bfiles', root).value = ''; btn.disabled = true;
+    batchFiles = []; $('.qw-bfiles', root).value = ''; btn.disabled = true; saveQw();
   };
   root.addEventListener('click', e => {
     const fr = e.target.closest('.qw-fr button'), ln = e.target.closest('.qw-ln button');
@@ -11719,19 +11925,28 @@ const imgSeedForm = (S, fd) => { if (S.seedFixed && S.seed) fd.append('seed', S.
     const she = e.target.closest('.qw-sheng button'); if (she) { S.engine = she.dataset.e; upd(); qwFluxCheck(); return; }
     const k = e.target.closest('.qw-kind button'), s = e.target.closest('.qw-size button'), h = e.target.closest('.qw-head button'), b = e.target.closest('.qw-bg button'), pn = e.target.closest('.qw-pn button'), en = e.target.closest('.qw-eng button');
     if (en) { S.engine = en.dataset.e; upd(); qwFluxCheck(); return; }
-    if (pn) S.panels = pn.dataset.p === 'own' ? 'own' : +pn.dataset.p; else if (k) S.kind = k.dataset.k; else if (s) S.size = s.dataset.s; else if (h) S.headless = h.dataset.h === '1'; else if (b) S.bg = b.dataset.b; else return;
+    if (pn) S.panels = pn.dataset.p === 'own' ? 'own' : +pn.dataset.p; else if (k) { switchTask(k.dataset.k); qwFluxCheck(); return; } else if (s) S.size = s.dataset.s; else if (h) S.headless = h.dataset.h === '1'; else if (b) S.bg = b.dataset.b; else return;
     upd();
   });
+  $('.qw-res', root).onchange = e => {
+    const v = e.target.value;
+    if (v === 'custom') { S.customOpen = true; upd(); $('.sz-w', root).focus(); return; }
+    S.customOpen = false; S.cw = S.ch = 0; $('.sz-w', root).value = $('.sz-h', root).value = ''; $('.sz-reset', root).hidden = true;
+    if (v.startsWith('mp:')) { if (S.kind === 'edit') S.h3mp = v.slice(3); else S.h3mps = v.slice(3); } else if (v.startsWith('mm:')) S.mmp = v.slice(3); else if (v.startsWith('s:')) S.size = v.slice(2);
+    upd();
+  };
   async function qwFluxCheck() {
     const hint = $('.qw-fluxhint', root); hint.hidden = true;
-    if (S.engine !== 'flux' && S.engine !== 'h3img') return;
-    const role = S.engine === 'h3img' ? 'h3img' : 'flux';
+    if (S.engine !== 'flux' && S.engine !== 'h3img' && S.engine !== 'moss') return;
+    const role = S.engine;
     try {
       const st = await (await fetch('/api/status')).json();
       const miss = (st.models || []).filter(m => m.role.startsWith(role) && !m.have);
       if (!(st.modes || []).includes(role) || miss.length) {
         hint.hidden = false;
-        hint.textContent = role === 'h3img'
+        hint.textContent = role === 'moss'
+          ? (st.engine === 'managed' ? 'Для этой модели нужны ещё файлы (около 13 ГБ). Откройте «Настройки» и нажмите «Добавить Изображения MOSS-Image».' : MOSS_FILES_HINT)
+          : role === 'h3img'
           ? (st.engine === 'managed' ? 'Для этой модели нужны ещё файлы (около 14 ГБ). Откройте «Настройки» и нажмите «Добавить Изображения MiniMax H3 Image».'
             : 'Положите в папки моделей вашего ComfyUI: minimax_h3_image_pruned_int8_convrot.safetensors или minimax_h3_image_pruned_w4a8.safetensors (diffusion_models) и minimax_h3_image_vae_fp16.safetensors (vae); текстовый энкодер тот же, что у видео. Потом обновите раздел «Настройки».')
           : st.engine === 'managed'
@@ -11740,15 +11955,39 @@ const imgSeedForm = (S, fd) => { if (S.seedFixed && S.seed) fd.append('seed', S.
       }
     } catch {}
   }
-  imgSeedWire(root, S); upd();
-  (async () => {   // restore the unfinished work of the last session
-    const st = await WIP.get('qwen'); if (!st) return;
-    Object.assign(S, st.S || {});
-    if (st.prompt) $('.qw-prompt', root).value = st.prompt;
-    [drop, drop2, drop3, drop4, drop5].forEach((z, i) => fileInto(z, (st.files || [])[i]));
-    upd();
+  mossWire(root, 'edit'); imgSeedWire(root, S);
+  defaultMoss = capture().moss;
+  upd();
+  (async () => {
+    const revision = draftRevision;
+    const stored = await WIP.get('qwen');
+    if (!stored || draftRevision !== revision) return;
+    if (stored.drafts) {
+      Object.assign(drafts, stored.drafts);
+      const kind = stored.active || 'edit';
+      restoreDraft(kind, drafts[kind]);
+    } else {
+      const kind = stored.S?.kind || 'edit';
+      drafts[kind] = stored;
+      restoreDraft(kind, stored);
+    }
   })();
-  IMG.qwen = { get: () => ({ kind: S.kind, engine: S.engine, panels: S.panels }), fill: it => { if (it.engine) S.engine = it.engine; if (it.frames !== undefined) S.frames = !!it.frames; if (String(it.sub || '').startsWith('Раскадровка по кадрам')) S.frames = true; else if (String(it.sub || '').startsWith('Раскадровка')) S.frames = false; if (it.kind === 'story' || String(it.sub || '').startsWith('Раскадровка')) { S.kind = 'story'; $('.qw-prompt', root).value = it.prompt || ''; } else if (it.sub === 'Лист персонажа') S.kind = 'sheet'; else if (it.sub === 'Убрать фон') S.kind = 'bg'; else if (String(it.sub || '').startsWith('Расширение')) { S.kind = 'outpaint'; $('.qw-prompt', root).value = it.prompt || ''; } else { S.kind = 'edit'; $('.qw-prompt', root).value = it.prompt || ''; } upd(); } };
+  IMG.qwen = {
+    get: () => ({ kind: S.kind, engine: S.engine, panels: S.panels, frames: S.frames }),
+    fill: it => {
+      const sub = String(it.sub || '');
+      const isStory = it.kind === 'story' || sub.startsWith('Раскадровка');
+      const kind = isStory ? 'story' : sub === 'Лист персонажа' ? 'sheet' : sub === 'Убрать фон' ? 'bg'
+        : sub.startsWith('Расширение') ? 'outpaint' : 'edit';
+      switchTask(kind);
+      if (it.engine) S.engine = it.engine;
+      if (it.frames !== undefined) S.frames = !!it.frames;
+      if (sub.startsWith('Раскадровка')) S.frames = sub.startsWith('Раскадровка по кадрам');
+      if (kind !== 'sheet' && kind !== 'bg') promptField().value = it.prompt || '';
+      upd();
+      saveQw();
+    },
+  };
 })();
 
 /* --- Inpaint: redraw only the painted (masked) area, the rest stays pixel-identical (Qwen Image 2.1) --- */
@@ -12173,7 +12412,12 @@ if (API) {
   connectEvents(); loadStatus(); loadCloud(); pollSystem();
   fetch('/api/status').then(r => r.json()).then(s => {
     firstRun(!s.configured);
-    if (!s.configured) { setNavLocked(true); goTo('models'); if (!s.installing) showWelcome(); return; }
+    if (!s.configured) {
+      setNavLocked(true); goTo('models');
+      if (s.engine === 'managed' || s.installing) openSetup().catch(err => toast(err.message));
+      else showWelcome();
+      return;
+    }
     setTimeout(() => goTo('presets'), 700);   // the program always opens on the start page
   });
   fetch('/api/library').then(r => r.json()).then(items => { items.forEach(it => LIB.push(normItem(it))); renderLib(); });
@@ -13007,7 +13251,7 @@ applyZoom();
 
 // An own main model in the mode itself: pick a file ComfyUI sees; the app says whether it fits the rest of the mode (speed-up LoRAs, format, video card)
 (() => {
-  const MNAME = { krea: 'Krea 2', flux: 'FLUX.2 klein', qwen: 'Qwen Image 2.1', h3img: 'MiniMax H3 Image', video: 'Image to Video', lipsync: 'Липсинга', refs: 'Референсов', actor: 'Актёра', swap: 'Замены персонажа', long: 'Видеостудии и клипа', action: 'Экшн-видео' };
+  const MNAME = { krea: 'Krea 2', flux: 'FLUX.2 klein', qwen: 'Qwen Image 2.1', h3img: 'MiniMax H3 Image', moss: 'MOSS-Image', video: 'Image to Video', lipsync: 'Липсинга', refs: 'Референсов', actor: 'Актёра', swap: 'Замены персонажа', long: 'Видеостудии и клипа', action: 'Экшн-видео' };
   const MAIN = { video: 'fast_unet', lipsync: 'lipsync_unet', refs: 'lipsync_unet', actor: 'lipsync_unet', swap: 'lipsync_unet', long: 'lipsync_unet', clip: 'lipsync_unet', actionsc: 'lipsync_unet', action: 'action_unet', krea: 'krea_unet', qwen: 'qwen_unet' };
   // the recommended settings of every picture model (the same values the program's workflows use): creation and editing differ a little
   const tuneDefaults = box => {
@@ -13158,7 +13402,7 @@ applyZoom();
     { id: 'bg', title: 'Убрать фон', text: 'Объект остаётся на месте, фон становится чисто белым.', need: 'изображение' },
     { id: 'outpaint', title: 'Расширение', text: 'Достроить изображение до нужного формата: программа дорисует края.', need: 'изображение + новый формат' },
     { id: 'sheet', title: 'Лист персонажа', text: 'Из одного изображения героя получается лист из 4 или 6 видов с разных сторон.', need: 'изображение героя' },
-    { id: 'story', title: 'Раскадровка', text: 'История в кадрах по изображениям героя и места.', need: 'изображения героя и места' }];
+    { id: 'story', title: 'Раскадровка', text: 'История в кадрах по описанию. Можно приложить изображения героя и места.', need: 'описание, изображения по желанию' }];
   root.innerHTML = `<div class="pr-head"><h1>Редактирование изображений</h1><p>Выберите, что хотите сделать с изображением. Всё нужное программа подготовит сама.</p></div>
     <div class="pr-grid">${CARDS.map(c => `<div class="pr-card" role="button" tabindex="0" data-e="${c.id}"><div class="pr-pic">${navIcon('qwen')}<img class="pr-media" src="/ui/previews/edit-${c.id}.jpg" alt="" onerror="this.remove()"></div>
       <div class="pr-body"><b>${c.title}</b><p>${c.text}</p><div class="pr-tags"><span>Изображение</span><span>нужно: ${c.need}</span></div></div></div>`).join('')}</div>`;
@@ -13166,12 +13410,19 @@ applyZoom();
   const plain = () => { if (!q.classList.contains('solo')) return; q.classList.remove('solo'); h1.textContent = t0; sub.textContent = s0; if (step) step.innerHTML = '<span class="n">2</span>Что делаем'; };
   const open = id => {
     if (id === 'inpaint') { goTo('inpaint'); return; }
-    const c = CARDS.find(x => x.id === id);
     q._hub = true; goTo('qwen');
+    q.classList.add('solo');
     $(`.qw-kind button[data-k="${id}"]`, q)?.click();
-    q.classList.add('solo'); h1.textContent = c.title; sub.textContent = c.text;
-    if (step) step.innerHTML = `<span class="n">2</span>${c.title}`;
   };
+  q.addEventListener('click', e => {
+    const task = e.target.closest('.qw-kind button');
+    if (!task || !q.classList.contains('solo')) return;
+    const card = CARDS.find(c => c.id === task.dataset.k);
+    if (!card) return;
+    h1.textContent = card.title;
+    sub.textContent = card.text;
+    if (step) step.innerHTML = `<span class="n">2</span>${card.title}`;
+  });
   window.openImgEdit = open;   // the Agent opens the same single-task page as the cards do
   root.onclick = e => { const c = e.target.closest('.pr-card'); if (c) open(c.dataset.e); };
   root.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { const c = e.target.closest('.pr-card'); if (c) { e.preventDefault(); open(c.dataset.e); } } };
@@ -13349,7 +13600,7 @@ window.agPull = async view => {
   const PAGE = { video: 'video', lipsync: 'lipsync', refs: 'refs', actor: 'actor', swap: 'swap', long: 'long', action: 'action', actionsc: 'actionsc', inpaint: 'inpaint', rhrefs: 'refs', rhaction: 'action', rhactionsc: 'actionsc', rhlong: 'long', icons: 'icon', tgsticker: 'icon' };
   const targetFor = view => {
     if (view === 'krea') { const g = IMG.krea?.get?.() || {}; return g.batch ? 'plist' : { flux: 'fluxt', qwen: 'qwent', h3img: 'h3t' }[g.engine] || 'krea'; }
-    if (view === 'qwen') { const g = IMG.qwen?.get?.() || {}; return g.kind === 'outpaint' ? 'outpaint' : g.kind === 'story' ? 'story' : g.kind === 'sheet' && g.panels !== 'own' ? 'sheet' : g.engine === 'h3img' ? 'h3e' : 'qwen'; }
+    if (view === 'qwen') { const g = IMG.qwen?.get?.() || {}; return g.kind === 'outpaint' ? 'outpaint' : g.kind === 'story' ? 'story' : g.kind === 'sheet' && (g.panels !== 'own' || g.engine === 'moss') ? (g.panels === 6 ? 'sheet6' : 'sheet') : g.engine === 'h3img' ? 'h3e' : 'qwen'; }
     return PAGE[view];
   };
   const back = document.createElement('button');
@@ -13372,7 +13623,10 @@ window.agPull = async view => {
     if (view === 'video') return ['#dFirst', '#dLast'].map(slot).filter(Boolean);
     if (view === 'inpaint') return [slot('#ipDrop')].filter(Boolean);
     if (view === 'icons' || view === 'tgsticker') return ($('#view-' + view)?._pic?.() ? [$('#view-' + view)._pic()] : []);
-    if (view === 'qwen') return ['#qwDrop', '#qwDrop2', '#qwDrop3', '#qwDrop4', '#qwDrop5'].map(slot).filter(Boolean);
+    if (view === 'qwen') {
+      const selectors = IMG.qwen?.get?.()?.engine === 'moss' ? ['#qwDrop', '#qwDrop2', '#qwDrop3', '#qwDrop4'] : ['#qwDrop', '#qwDrop2', '#qwDrop3', '#qwDrop4', '#qwDrop5'];
+      return selectors.map(slot).filter(Boolean);
+    }
     if (typeof RM !== 'undefined' && RM[PAGE[view] || view]) return window.agSlotFilesOf(PAGE[view] || view) || [];
     return [];
   };
@@ -13429,7 +13683,7 @@ window.agPull = async view => {
     const before = ta.value, auto = !!motionOf && !before.trim();
     if (auto) ta.value = 'Перенеси движения из видео на мою картинку';
     const kit = assistKit({ target: t, field: () => ta, dur: () => vid ? vid.sec : durOf(view), progress: bar.set,
-      ctx: () => ({ model: motionOf ? 'motion' : undefined, refmodes: rmc.length ? rmc.map(c => ({ name: RMODE.tok(c.name), type: c.type, what: c.what, features: c.features, voice: !!c.voice })) : undefined }),
+      ctx: () => ({ model: motionOf ? 'motion' : IMG[view]?.get?.()?.engine, frames: view === 'qwen' && IMG.qwen.get().kind === 'story' && IMG.qwen.get().frames, refmodes: rmc.length ? rmc.map(c => ({ name: RMODE.tok(c.name), type: c.type, what: c.what, features: c.features, voice: !!c.voice })) : undefined }),
       images: async () => {
         const pics = await Promise.all(picsOf(view).map(f => fileToDataURL(f)));
         if (!motionOf) return pics;
@@ -13842,7 +14096,7 @@ window.needs = (() => {
       </div>`;
     const HELP_IC = '<div class=\"ic-help\"><h3 style=\"margin:0 0 10px;font-size:14px\">Как пользоваться</h3><ol style=\"margin:0;padding-left:20px;display:grid;gap:9px;font-size:13px;line-height:1.45;color:var(--muted)\"><li><b>Источник.</b> «По изображению» — H3 оживит вашу картинку. «Из видео» — H3 не нужен, из готового видео просто удалится фон. «Повтор движений из видео» — персонаж с картинки повторит движения из вашего видео (удары, прыжки), и сразу удалится фон. «Фон у картинки» — только вырезать фон у картинки и получить прозрачный PNG.</li><li><b>Картинка и промпт.</b> Загрузите картинку персонажа. В поле промпта опишите словами, что он делает, и нажмите «Агент»: он напишет готовый промпт для H3. Свой готовый промпт можно вставить как есть.</li><li><b>Длительность и размер.</b> Для зацикленной анимации хватает 3–5 секунд. Размер видео оставьте как есть: больше — дольше и тяжелее.</li><li><b>Вырезка фона.</b> «MatAnyone» — самый чистый край, если фон не однотонный. «RMBG» — быстрее. «Зелёный ключ» — когда персонаж на ровном зелёном фоне. Если по краю остаётся кайма, сдвиньте «Край» к минусу.</li><li><b>Подрезать шов цикла.</b> Оставьте галочку, чтобы анимация зациклилась без скачка. Если движение пропало и осталась статичная картинка, галочку уберите.</li><li><b>Что сохранить.</b> Отметьте PNG-кадры, спрайт-лист и/или WEBP, при желании задайте имя. Нажмите «Сделать анимацию» и подождите: результат появится здесь, а файлы лягут в папку результатов (кнопка «Открыть папку с результатом»).</li></ol></div>', HELP_TG = '<div class=\"ic-help\"><h3 style=\"margin:0 0 10px;font-size:14px\">Как пользоваться</h3><ol style=\"margin:0;padding-left:20px;display:grid;gap:9px;font-size:13px;line-height:1.45;color:var(--muted)\"><li><b>Источник.</b> «По изображению» — H3 оживит вашу картинку. «Из видео» — из готового видео просто удалится фон.</li><li><b>Картинка и промпт.</b> Загрузите персонажа. Опишите словами действие и нажмите «Агент»: он напишет промпт для H3.</li><li><b>Вырезка фона.</b> «MatAnyone» — самый чистый край. «RMBG» — быстрее. «Зелёный ключ» — для ровного зелёного фона.</li><li><b>Результат.</b> Размер 512 px и вес до 256 КБ подбираются сами. Нажмите «Сделать стикер»: готовый WebM появится здесь и в папке результатов (кнопка «Открыть папку с результатом»). Его можно сразу загружать в бота @Stickers.</li></ol></div>';
     root.innerHTML = `
-    <style>.ic-wrap input[type=checkbox]{accent-color:var(--accent);width:17px;height:17px;flex:none}.ic-wrap .seg2{grid-template-columns:repeat(2,1fr);max-width:380px;margin-bottom:14px}.ic-wrap .seg2.seg3{grid-template-columns:repeat(3,1fr);max-width:620px}.ic-wrap .seg2.seg4{grid-template-columns:repeat(4,1fr);max-width:760px}.ic-wrap .ic-nocut[hidden]{display:none!important}.ic-wrap .card-h:empty{display:none}.ic-wrap[data-icsrc="cut"] .ag-open,.ic-wrap[data-icsrc="cut"] .ag-edit-box{display:none!important}.ic-wrap [data-blk][hidden],.ic-wrap [data-only][hidden],.ic-wrap .ic-rv[hidden],.ic-wrap .ic-vv[hidden]{display:none!important}.ic-wrap .row{display:flex;gap:14px;flex-wrap:wrap;align-items:center}.ic-wrap .fld{display:grid;gap:6px;font-size:12.5px;color:var(--muted)}.ic-wrap .fld .dl-in{width:auto;min-width:90px}.ic-wrap .mcol{display:grid;gap:8px}.ic-wrap .mcol .chip{display:grid;gap:3px;text-align:left;padding:12px 14px;cursor:pointer}.ic-wrap .mcol .chip small{white-space:normal;line-height:1.4}.ic-wrap .ic-opt{display:grid;gap:2px;padding:10px 12px;border-radius:11px;background:var(--bg-2);border:1px solid var(--line)}.ic-wrap .ic-opt.on{border-color:var(--accent);background:var(--accent-soft)}.ic-wrap .ic-opt>label{display:flex;gap:10px;align-items:center;cursor:pointer;font-size:13.5px}.ic-wrap .ic-opt .hint{margin-left:27px}.ic-wrap .ic-sub{display:flex;gap:14px;flex-wrap:wrap;margin:8px 0 2px 27px;align-items:end}</style>
+    <style>.ic-wrap input[type=checkbox]{accent-color:var(--accent);width:17px;height:17px;flex:none}.ic-wrap .seg2{grid-template-columns:repeat(2,1fr);max-width:380px;margin-bottom:14px}.ic-wrap .seg2.seg3{grid-template-columns:repeat(3,1fr);max-width:620px}.ic-wrap .seg2.seg4{grid-template-columns:repeat(4,1fr);max-width:760px}.ic-wrap .ic-nocut[hidden]{display:none!important}.ic-wrap .card-h:empty{display:none}.ic-wrap .ic-stop[hidden],.ic-wrap .ic-live[hidden]{display:none!important}.ic-wrap .ic-stop{margin-top:10px}.ic-wrap .ic-mbox{display:flex;flex-wrap:wrap;gap:14px;margin-top:10px;align-items:flex-start}.ic-wrap .ic-mvid{flex:1 1 260px;min-width:0;display:grid}.ic-wrap .ic-mvid video{width:100%;max-height:340px;object-fit:contain;border-radius:11px;border:1px solid var(--line);background:#000}.ic-wrap .ic-mempty{display:grid;place-content:center;text-align:center;gap:4px;min-height:250px;padding:12px;border-radius:11px;border:1px dashed var(--line-2);color:var(--muted);font-size:13px}.ic-wrap .ic-mvid video:not([hidden])+.ic-mempty{display:none}.ic-wrap .ic-mctl{flex:0 1 300px;display:grid;gap:12px;align-content:start}.ic-wrap .ic-seg{grid-template-columns:repeat(4,1fr);margin:0}.ic-wrap .ic-two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.ic-wrap .ic-two .dl-in{width:100%;min-width:0}.ic-wrap .ic-tg{display:flex;gap:8px;align-items:center;justify-content:center;cursor:pointer}.ic-wrap .ic-tg input{display:none}.ic-wrap .ic-tg.on span::before{content:"✓ "}.ic-wrap [data-only][hidden]{display:none!important}.ic-wrap .ic-live{display:block;width:100%;max-height:420px;object-fit:contain;margin-top:10px;border-radius:12px;border:1px solid var(--line);background:#000}.ic-wrap[data-icsrc="cut"] .ag-open,.ic-wrap[data-icsrc="cut"] .ag-edit-box{display:none!important}.ic-wrap [data-blk][hidden],.ic-wrap [data-only][hidden],.ic-wrap .ic-rv[hidden],.ic-wrap .ic-vv[hidden]{display:none!important}.ic-wrap .row{display:flex;gap:14px;flex-wrap:wrap;align-items:center}.ic-wrap .fld{display:grid;gap:6px;font-size:12.5px;color:var(--muted)}.ic-wrap .fld .dl-in{width:auto;min-width:90px}.ic-wrap .mcol{display:grid;gap:8px}.ic-wrap .mcol .chip{display:grid;gap:3px;text-align:left;padding:12px 14px;cursor:pointer}.ic-wrap .mcol .chip small{white-space:normal;line-height:1.4}.ic-wrap .ic-opt{display:grid;gap:2px;padding:10px 12px;border-radius:11px;background:var(--bg-2);border:1px solid var(--line)}.ic-wrap .ic-opt.on{border-color:var(--accent);background:var(--accent-soft)}.ic-wrap .ic-opt>label{display:flex;gap:10px;align-items:center;cursor:pointer;font-size:13.5px}.ic-wrap .ic-opt .hint{margin-left:27px}.ic-wrap .ic-sub{display:flex;gap:14px;flex-wrap:wrap;margin:8px 0 2px 27px;align-items:end}</style>
     <div class="ic-wrap">
     <div class="head"><div><h1>${cfg.title}</h1><p>${cfg.sub}</p></div></div>
     <div class="seg seg2" style="max-width:520px;margin:-4px 0 16px"><button type="button" data-icsw="icons" class="${tg ? '' : 'on'}">Иконки и персонажи</button><button type="button" data-icsw="tgsticker" class="${tg ? 'on' : ''}">Стикеры для Telegram</button></div>
@@ -13855,11 +14109,21 @@ window.needs = (() => {
         <div data-blk="image motion">
           <div data-only="motion" hidden style="margin-bottom:14px">
             <div class="row"><button type="button" class="btn ic-rlib">Из Библиотеки</button><label class="btn">Видео с движениями<input type="file" class="ic-rf" accept="video/*" hidden></label><span class="hint ic-rn">Видео не выбрано</span></div>
-            <video class="ic-rv" controls muted loop autoplay playsinline hidden style="display:block;margin-top:10px;max-width:100%;max-height:320px;border-radius:11px;border:1px solid var(--line);background:#000"></video>
-            <div class="hint" style="margin-top:8px">Из видео берутся только движения: персонаж, одежда и фон берутся с вашей картинки. Лучше всего: короткое видео 3–5 секунд (до 10), один персонаж виден целиком, камера не двигается. Картинка: персонаж в похожей позе и с тем же разворотом, что в начале видео, на зелёном фоне.</div>
-            <label class="fld" style="margin-top:10px">Длина движения, с (пусто = как у видео)<input type="text" inputmode="decimal" class="dl-in ic-mlen" placeholder="например: 1,3" style="width:140px"></label>
-            <div class="hint ic-rlen" style="margin-top:6px">Всё, что идёт после этой длины, отрезается. Можно с долями секунды.</div>
-            <label class="cw-chk" style="cursor:pointer;margin-top:10px"><input type="checkbox" class="ic-room" checked> <span>Свободное место вокруг персонажа (чтобы прыжок или удар не вышли за край)</span></label>
+            <div class="ic-mbox">
+              <div class="ic-mvid"><video class="ic-rv" controls muted loop autoplay playsinline hidden></video><div class="ic-mempty">Здесь будет ваше видео<br><span class="hint">3–5 секунд, один человек виден целиком, камера не двигается</span></div></div>
+              <div class="ic-mctl">
+                <div class="fld" title="Для быстрых движений (прыжок, удар): модель получает их медленнее, а готовая анимация сама возвращается к скорости вашего ролика">Замедлить для модели
+                  <div class="seg ic-seg" data-for="ic-slow"><button type="button" class="on" data-v="1">Нет</button><button type="button" data-v="1.5">×1,5</button><button type="button" data-v="2">×2</button><button type="button" data-v="3">×3</button></div><input type="hidden" class="ic-slow" value="1"></div>
+                <div class="ic-two">
+                  <label class="fld" title="Взять только начало видео: всё, что идёт после этой длины, отрезается. Можно с долями секунды">Взять из видео, с<input type="text" inputmode="decimal" class="dl-in ic-mlen" placeholder="всё"></label>
+                  <label class="fld" title="Сколько длится готовая анимация: меньше число, и она быстрее, больше, и медленнее">Анимация длится, с<input type="text" inputmode="decimal" class="dl-in ic-mfast" placeholder="как видео"></label>
+                </div>
+                <label class="chip ic-tg" title="В конце персонаж стоит там же и того же размера, что в начале. Ставьте, если он заканчивает стоя, как начинал"><input type="checkbox" class="ic-mstay"><span>Вернуть на то же место</span></label>
+                <label class="chip ic-tg on" title="Вокруг персонажа добавится поле, чтобы прыжок или удар не вышли за край"><input type="checkbox" class="ic-room" checked><span>Место вокруг для прыжка</span></label>
+                <div class="hint ic-rlen">Наведите мышь на настройку, чтобы прочитать, что она делает.</div>
+              </div>
+            </div>
+            <div class="hint" style="margin-top:8px">Из видео берутся только движения. Персонаж и фон берутся с вашей картинки: поставьте его в похожую позу, как в начале видео, на зелёном фоне.</div>
           </div>
           <div style="display:grid;grid-template-columns:170px minmax(0,1fr);gap:16px;align-items:start">
             <label class="drop ic-drop" style="height:170px">
@@ -13872,12 +14136,12 @@ window.needs = (() => {
               ${tg ? '' : '<div class="note" data-only="motion" hidden style="display:block"><b>Про кнопку «Агент».</b> Агенту нужна мощная модель, подключённая по API (раздел <b>«LLM»</b>): локальные модели часто описывают движения неверно. Если такой модели у вас нет, <b>оставьте поле промпта пустым</b>: движения берутся из самого видео.</div>'}
               <div class="row">
                 ${tg ? '' : '<label class="fld" data-only="image">Длительность, с<input type="number" class="dl-in ic-dur" min="3" max="10" step="1" value="3" style="width:80px"></label>'}
-                ${tg ? '' : '<label class="fld" data-only="image" title="Видео делается как обычно, а потом всё движение целиком проигрывается за это время">Ускорить: всё движение за, с<input type="text" inputmode="decimal" class="dl-in ic-fast" placeholder="без ускорения" style="width:150px"></label>'}
+                ${tg ? '' : '<label class="fld" data-only="image" title="Модель делает минимум 3 секунды, а потом всё движение целиком проигрывается за это время: меньше число, и оно быстрее, больше, и медленнее">Анимация длится, с<input type="text" inputmode="decimal" class="dl-in ic-fast" placeholder="как есть" style="width:150px"></label>'}
                 <label class="fld">Размер видео<select class="dl-in ic-q"><option value="pic" selected>Как у картинки (до 768 px)</option><option value="128">Самый маленький: 128 px по длинной стороне</option><option value="256">Маленький: 256 px по длинной стороне</option><option value="384">Меньше: 384 px по длинной стороне</option><option value="512">Меньше: 512 px по длинной стороне</option><option value="1024">Больше: до 1024 px</option></select></label>
               </div>
               ${tg ? '' : '<div data-only="image"><label class="cw-chk" style="cursor:pointer"><input type="checkbox" class="ic-iroom"> <span>Свободное место вокруг персонажа (чтобы прыжок, выпад или взмах меча не вышли за край)</span></label><div class="hint" style="margin-top:6px">Ставьте, если движение широкое: персонаж станет чуть меньше, а вокруг добавится поле того же фона. Для спокойных движений не нужно: картинка останется как есть.</div></div>'}
-              ${tg ? '' : '<div class="hint" data-only="image">Нужна анимация на 1 секунду? Впишите <b>1</b> в «Ускорить». Модель всё равно делает минимум 3 секунды, программа ускоряет готовое движение: оно остаётся целым и по кругу. Пусто — как раньше.</div>'}
-            </div>
+                   ${tg ? '' : '<label class="chip ic-tg" data-only="image" style="justify-self:start" title="В конце персонаж стоит там же и того же размера, что в начале. Ставьте, если он заканчивает стоя, как начинал"><input type="checkbox" class="ic-stay"><span>Вернуть на то же место</span></label>'}
+       </div>
           </div>
           <details style="margin-top:14px"><summary class="hint" style="cursor:pointer">Фон под персонажем (до видео)</summary>
             <div style="display:grid;gap:10px;margin-top:10px">
@@ -13932,6 +14196,14 @@ window.needs = (() => {
     </div>
     <div class="preview"><div class="card ic-run">
       <button type="button" class="btn pri big ic-go">${tg ? 'Сделать стикер' : 'Сделать анимацию'}</button>
+      <div class="pbox ic-prog" hidden>
+        <div class="pbox-top"><span class="pbox-l"></span><b class="pbox-p">0%</b></div>
+        <div class="pbox-bar"><i></i></div>
+        <div class="pbox-badges"></div>
+        <div class="pbox-chip ok"><span class="pbox-dot"></span><span class="pbox-t"></span></div>
+      </div>
+      <img class="ic-live" alt="Предпросмотр" hidden>
+      <button type="button" class="stop ic-stop" hidden><i></i>Остановить генерацию</button>
       <div class="hint ic-st" style="margin-top:10px"></div>
       <div class="ic-helpbox" style="margin-top:16px">${tg ? HELP_TG : HELP_IC}</div>
       <button type="button" class="btn ic-open" hidden style="width:100%;margin-top:10px">Открыть папку с результатом</button>
@@ -14017,6 +14289,8 @@ window.needs = (() => {
       pr.placeholder = s === 'motion' ? 'Можно оставить пустым: движения берутся из видео. Агент здесь нужен только с мощной моделью по API' : pr.dataset.ph;
       paintNote(); };
     qa('[data-src]').forEach(b => { b.onclick = () => setSrc(b.dataset.src); });
+    qa('.ic-seg button').forEach(b => { b.onclick = () => { const g = b.parentElement; q('.' + g.dataset.for).value = b.dataset.v; $$('button', g).forEach(x => x.classList.toggle('on', x === b)); }; });
+    qa('.ic-tg input').forEach(c => c.addEventListener('change', () => c.parentElement.classList.toggle('on', c.checked)));
     const preview = (sel, src) => { const v = q(sel); if (v._url) URL.revokeObjectURL(v._url); v._url = typeof src === 'string' ? '' : URL.createObjectURL(src); v.src = v._url || src; v.hidden = false; v.play().catch(() => {}); };   // the chosen video is shown right away
     q('.ic-img').onchange = e => { const f = e.target.files[0]; if (!f) return; S.img = f; if (S.imgUrl) URL.revokeObjectURL(S.imgUrl); S.imgUrl = URL.createObjectURL(f); const p = q('.ic-ip'); p.src = S.imgUrl; p.hidden = false; q('.ic-dh').hidden = true; if (!q('.ic-name').value) q('.ic-name').value = nm(f); };
     q('.ic-vf').onchange = e => { const f = e.target.files[0]; if (!f) return; S.vfile = f; S.vid = ''; q('.ic-vn').textContent = f.name; preview('.ic-vv', f); if (!q('.ic-name').value) q('.ic-name').value = nm(f); };
@@ -14073,21 +14347,47 @@ window.needs = (() => {
       if ((ic.notes || []).length) toast(ic.notes.join(' '));
     };
     const on = s => q(s)?.checked;
+    // the window of the running job on the right: big bar, live preview, stop button (the small floating plate hides itself while it is shown)
+    const goLabel = () => S.src === 'cut' ? 'Убрать фон' : tg ? 'Сделать стикер' : 'Сделать анимацию';
+    const busyOn = () => { S.busy = true; const g = q('.ic-go'); g.disabled = true; g.textContent = 'Идёт генерация…'; };
+    const busyOff = () => { S.busy = false; const g = q('.ic-go'); g.disabled = false; g.textContent = goLabel(); };
+    const track = id => {
+      const box = q('.ic-prog'), live = q('.ic-live'), stop = q('.ic-stop'), key = 'ic-' + cfg.view, t0 = performance.now();
+      const paint = () => {
+        const j = QUEUE.find(x => x.id === id); if (!j || !['queued', 'running'].includes(j.state)) return;
+        const v = jobView(j), lvl = j.stopping ? 'ok' : v.lvl;
+        box.hidden = false; box.className = 'pbox ic-prog ' + lvl;
+        $('.pbox-l', box).textContent = v.label.charAt(0).toUpperCase() + v.label.slice(1);
+        $('.pbox-p', box).textContent = Math.round(v.p * 100) + '%'; $('.pbox-bar i', box).style.width = (v.p * 100) + '%';
+        $('.pbox-badges', box).innerHTML = `<span>Прошло ${fmtTime((performance.now() - t0) / 1000)}</span>`;
+        $('.pbox-chip', box).className = 'pbox-chip ' + lvl; $('.pbox-t', box).textContent = j.stopping ? 'Останавливаем… ComfyUI заканчивает текущий шаг' : v.txt;
+        dockRender();
+      };
+      stop.hidden = false; stop.disabled = false;
+      stop.onclick = () => { stop.disabled = true; const j = QUEUE.find(x => x.id === id); if (j) j.stopping = true; paint(); fetch('/api/interrupt', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt_id: id }) }); };
+      previewHandlers.set(key, blob => {
+        if (QUEUE.find(x => x.id === id)?.state !== 'running') return;
+        URL.revokeObjectURL(live.dataset.url || ''); live.dataset.url = live.src = URL.createObjectURL(blob); live.hidden = false;
+      });
+      paint(); const tick = setInterval(paint, 1000);
+      return () => { clearInterval(tick); previewHandlers.delete(key); box.hidden = true; stop.hidden = true; live.hidden = true; dockRender(); };
+    };
     const cutPicture = async () => {
       if (!S.cimg) { setSt('Добавьте картинку.'); return; }
       await loadInfo(); if (!S.info.comfy || !S.info.local) { setSt('ComfyUI не готов, см. подсказку вверху.'); return; }
       if (missingNow()) { setSt('Ещё не всё установлено: посмотрите карточку «Что нужно для работы» вверху страницы.'); q('.ic-note').scrollIntoView({ block: 'center' }); return; }
       const file = S.cimg, title = nm(file);
-      S.busy = true; q('.ic-go').disabled = true; q('.ic-open').hidden = true; q('.ic-res').innerHTML = ''; q('.ic-helpbox').hidden = true;
+      busyOn(); q('.ic-open').hidden = true; q('.ic-res').innerHTML = ''; q('.ic-helpbox').hidden = true;
+      let untrack;
       try {
-        setSt('Вырезаю фон у картинки. Ход работы виден в очереди.');
+        setSt('Вырезаю фон у картинки.');
         const fd = new FormData(); fd.append('file', file, file.name); fd.append('edge', q('.ic-cedge').value);
-        const j = await postForm('/api/icons/picture', fd); qAdd(j.prompt_id, 'icons', 'Фон у картинки: ' + title);
+        const j = await postForm('/api/icons/picture', fd); qAdd(j.prompt_id, 'icons', 'Фон у картинки: ' + title); untrack = track(j.prompt_id);
         const ev = await waitEv(j); setSt('Готово. Картинка с прозрачным фоном лежит в Библиотеке.'); show(ev);
         const it = (ev.items || [])[0];
         if (it) { const a = document.createElement('a'); a.className = 'btn'; a.href = it.url; a.download = title + '_без_фона.png'; a.textContent = 'Скачать PNG'; a.style.cssText = 'justify-self:start;align-self:start;text-decoration:none'; q('.ic-res').append(a); }
       } catch (er) { setSt('Не получилось: ' + (er.message || er)); }
-      finally { S.busy = false; q('.ic-go').disabled = false; }
+      finally { untrack?.(); busyOff(); }
     };
     q('.ic-go').onclick = async () => {
       if (S.busy) return;
@@ -14099,9 +14399,10 @@ window.needs = (() => {
       if (S.src === 'video' && !S.vid && !S.vfile) { setSt('Выберите видео.'); return; }
       await loadInfo(); if (!S.info.comfy || !S.info.local) { setSt('ComfyUI не готов, см. подсказку вверху.'); return; }
       if (missingNow()) { setSt('Ещё не всё установлено: посмотрите карточку «Что нужно для работы» вверху страницы.'); q('.ic-note').scrollIntoView({ block: 'center' }); return; }
-      S.busy = true; q('.ic-go').disabled = true; q('.ic-open').hidden = true; q('.ic-res').innerHTML = ''; q('.ic-helpbox').hidden = true;
+      busyOn(); q('.ic-open').hidden = true; q('.ic-res').innerHTML = ''; q('.ic-helpbox').hidden = true;
+      let untrack;
       try {
-        setSt(S.src === 'motion' ? 'Идёт: персонаж повторяет движения из видео, потом вырезка фона. Ход работы виден в очереди.' : S.src === 'image' ? 'Идёт: видео из картинки, потом вырезка фона. Ход работы виден в очереди.' : 'Вырезаю фон. Ход работы виден в очереди.');
+        setSt(S.src === 'motion' ? 'Персонаж повторяет движения из видео, потом вырезка фона.' : S.src === 'image' ? 'Делаю видео из картинки, потом вырезаю фон.' : 'Вырезаю фон.');
         const fd = new FormData(); fd.append('src', S.src);
         if (S.src === 'motion') { fd.append('file', S.img, S.img.name); if (S.rid) fd.append('refid', S.rid); else fd.append('ref', S.rfile, S.rfile.name); fd.append('room', on('.ic-room') ? '1' : '0'); fd.append('mlen', q('.ic-mlen').value.trim()); }
         else if (S.src === 'image') { fd.append('file', S.img, S.img.name); if (on('.ic-iroom')) fd.append('room', '1'); } else if (S.vid) fd.append('id', S.vid); else fd.append('file', S.vfile, S.vfile.name);
@@ -14109,11 +14410,11 @@ window.needs = (() => {
           method: S.method, edge: q('.ic-edge').value, threshold: q('.ic-th').value, r_erode: q('.ic-er').value, r_dilate: q('.ic-di').value,
           despill: on('.ic-despill') ? '1' : '0', loop: on('.ic-loop') ? '1' : '0', key: q('.ic-key').value, name: q('.ic-name').value.trim(),
           size: tg ? '0' : q('.ic-size').value, png: !tg && on('.ic-o-png') ? '1' : '0', sprite: !tg && on('.ic-o-sprite') ? '1' : '0', webp: !tg && on('.ic-o-webp') ? '1' : '0',
-          telegram: tg ? '1' : '0', cols: tg ? '0' : (q('.ic-cols').value || '0'), step: tg ? '1' : q('.ic-step').value, count: tg ? '0' : (q('.ic-count').value || '0'), fast: tg ? '' : q('.ic-fast').value.trim() }).forEach(([a, b]) => fd.append(a, b));
-        const j = await postForm('/api/icons/run', fd); qAdd(j.prompt_id, 'icons', (tg ? 'Стикер Telegram: ' : 'Анимация: ') + (q('.ic-name').value.trim() || 'без названия'));
+          telegram: tg ? '1' : '0', cols: tg ? '0' : (q('.ic-cols').value || '0'), step: tg ? '1' : q('.ic-step').value, count: tg ? '0' : (q('.ic-count').value || '0'), fast: tg ? '' : q(S.src === 'motion' ? '.ic-mfast' : '.ic-fast').value.trim(), slow: !tg && S.src === 'motion' ? q('.ic-slow').value : '1', stay: !tg && on(S.src === 'motion' ? '.ic-mstay' : '.ic-stay') ? '1' : '0' }).forEach(([a, b]) => fd.append(a, b));
+        const j = await postForm('/api/icons/run', fd); qAdd(j.prompt_id, 'icons', (tg ? 'Стикер Telegram: ' : 'Анимация: ') + (q('.ic-name').value.trim() || 'без названия')); untrack = track(j.prompt_id);
         const ev = await waitEv(j); setSt('Готово. Файлы лежат в папке результатов и в Библиотеке.'); show(ev);
       } catch (er) { setSt('Не получилось: ' + (er.message || er)); }
-      finally { S.busy = false; q('.ic-go').disabled = false; }
+      finally { untrack?.(); busyOff(); }
     };
     paintMeth(); if (!tg) q('.ic-o-sprite').dispatchEvent(new Event('change'));
     $('.nav[data-view="' + cfg.view + '"]').addEventListener('click', loadInfo);
@@ -14417,7 +14718,7 @@ window.needs = (() => {
         <div class="note v-state" style="display:block;font-size:16px;font-weight:700;border:2px solid var(--accent)">Проверяю…</div>
         <div class="v-fbody">
         <div class="row" style="margin-top:12px"><div class="row-l">Модель</div><div class="seg" data-k="model" style="grid-template-columns:1fr 1fr"><button type="button" data-v="std">Рекомендуемая<small>9 ГБ, нужно около 10 ГБ видеопамяти</small></button><button type="button" data-v="light">Облегчённая<small>4 ГБ, для слабых карт, менее точно</small></button></div></div>
-        <div class="path on v-dirrow" style="margin-top:10px" hidden><input class="v-dir" spellcheck="false" placeholder="Папка вашего ComfyUI, например D:\\ComfyUI_windows_portable"></div>
+        <div class="path on v-dirrow" style="margin-top:10px"><input class="v-dir" spellcheck="false" placeholder="Папка вашего ComfyUI, например D:\\ComfyUI_windows_portable"></div>
         <div class="v-mrow" style="margin-bottom:12px" hidden><div class="row-l">Куда положить модель</div>
           <div class="path on"><input class="v-mdir" spellcheck="false" placeholder="Например G:\\ModelHub\\Models\\VLM"><button type="button" class="btn v-browse">Обзор…</button></div>
           <div class="hint v-mpath" style="margin-top:6px;word-break:break-all"></div></div>
@@ -14477,9 +14778,10 @@ window.needs = (() => {
     q('.v-mrow').hidden = !own;
     q('.v-mpath').textContent = !m ? '' : ready && m.path && !move ? 'Модель лежит: ' + m.path : move ? `Сейчас модель лежит: ${m.path}. Будет перенесена: ${want}` : want ? 'Модель будет лежать: ' + want : '';
     q('.v-mdir').disabled = q('.v-browse').disabled = run;
-    let now = 'Проверяю…';
+    let now = st ? 'Проверяю…' : 'Не удалось проверить ComfyUI. Укажите папку или нажмите «Проверить снова».';
     if (st) {
       if (st.installing || run) now = '⏳ Идёт установка. Ничего нажимать не нужно, ждите.';
+      else if (!st.folder) now = 'Не найдена папка ComfyUI. Укажите её ниже и нажмите «Установить всё».';
       else if (!nodeOk || !ready) now = 'Что делать: нажмите «' + (nodeOk ? 'Скачать модель' : 'Установить всё') + '».';
       else if (!st.online) now = 'Что делать: запустите ComfyUI. Программа сама это увидит.';
       else if (!st.node) now = 'Что делать: закройте окно ComfyUI и запустите его снова. Программа сама это увидит.';
@@ -14510,7 +14812,7 @@ window.needs = (() => {
     btn.textContent = st?.installing || run ? 'Идёт установка…' : move && nodeOk ? 'Перенести модель в эту папку' : nodeOk ? (m?.got_gb > 0 ? 'Докачать модель' : 'Скачать модель') : 'Установить всё';
     if (st) {
       q('.v-paths').textContent = [st.folder && 'Узел: ' + st.folder, st.models_folder && 'Модели: ' + st.models_folder].filter(Boolean).join('  ·  ');
-      if (!st.managed && !st.folder) q('.v-dirrow').hidden = false;
+      q('.v-dirrow').hidden = !!st.managed;
     }
     if (run && d.moving) s2 = q('.v-s2').textContent = '⏳ 2. Переношу модель в выбранную папку, подождите…';
     fold(!!st && st.node && ready && !run && !move);
@@ -14525,7 +14827,7 @@ window.needs = (() => {
     q('.v-go').disabled = !!why || !!job; q('.v-go').style.opacity = why || job ? '.5' : ''; q('.v-why').textContent = why; q('.v-stop').hidden = !job;
   };
   const load = async () => {
-    try { st = await (await fetch('/api/v2p/status')).json(); } catch { st = null; }
+    try { const r = await fetch('/api/v2p/status', { signal: AbortSignal.timeout(25000) }); if (!r.ok) throw new Error(); st = await r.json(); } catch { st = null; }
     paint();
     clearTimeout(poll);
     const active = root.classList.contains('active'), done = st && st.node && st.online && !st.installing;
@@ -14554,6 +14856,8 @@ window.needs = (() => {
   };
   const stop = text => { job = ''; q('.v-mbar').hidden = true; q('.v-run').textContent = text; load(); };
   const wait = ms => new Promise(r => setTimeout(r, ms));
+  /* «only movements»: the node's own rules still ask to describe the look and the place, so the model often does; this order goes with the wishes, which win over the clip */
+  const MOTION_ONLY = "Begin [Shot 1] with 'the subject shown in <Picture 1>'. Never mention clothes, masks, faces, bare feet, colours, the room, background or objects of the clip. Write only body movements in order and the camera.";
   let kept = [[0, 0]], saveT = 0;   // the parts of the prompts on screen; they are saved in the program's data folder
   const save = () => {
     clearTimeout(saveT);
@@ -14583,7 +14887,7 @@ window.needs = (() => {
       for (let i = 0; i < parts.length; i++) {
         const fd = new FormData();
         if (uploaded) fd.append('uploaded', uploaded); else fd.append('video', clip);
-        Object.entries(opts).forEach(([k, v]) => fd.append(k, v)); fd.append('notes', notes); fd.append('start', parts[i][0]); fd.append('end', parts[i][1]);
+        Object.entries(opts).forEach(([k, v]) => fd.append(k, v)); fd.append('notes', opts.mode === 'motion' ? (MOTION_ONLY + ' ' + notes).trim() : notes); fd.append('start', parts[i][0]); fd.append('end', parts[i][1]);
         const r = await post('/api/v2p/run', fd); uploaded = r.video;
         if (my !== runNo) { post('/api/v2p/stop', { id: r.prompt_id }).catch(() => {}); return; }
         curId = r.prompt_id;
@@ -14598,7 +14902,7 @@ window.needs = (() => {
           if (x.state === 'done') { $$('.v-out', root)[i].value = x.prompt; kept = parts; save(); break; }
         }
       }
-      stop(`Готово за ${Math.round((Date.now() - t0) / 1000)} с. Проверьте текст: быстрые движения модель может описать неточно.` + (parts.length > 1 ? ' Части описаны по отдельности: проверьте, что герой и место названы одинаково.' : ''));
+      stop(`Готово за ${Math.round((Date.now() - t0) / 1000)} с. Проверьте текст: быстрые движения модель может описать неточно.` + (parts.length > 1 ? ' Части описаны по отдельности: проверьте, что герой и место названы одинаково.' : '') + (opts.mode === 'motion' ? ' Если в тексте всё же есть одежда или место из ролика, удалите это: для переноса движений надёжнее «2D Game Animation» → «Повтор движений из видео».' : ''));
       toast('Промпт по видео готов');
     } catch (err) { if (my === runNo) stop('Не получилось: ' + err.message + '\nЕсли непонятно, нажмите «Отчёт для разработчика».'); }
   };
@@ -14678,7 +14982,11 @@ window.needs = (() => {
     if (ta.id === 'rhPrompt') {
       all('.rh-it', v).forEach(el => { const i = el.querySelector('img'); if (i) r.image.push({ src: i.src }); else if (el.querySelector('video')) r.video.push({ src: '' }); else r.audio.push({ src: '' }); });
     } else if (v.id === 'view-video') r.image = drops(['#dFirst', '#dLast']);
-    else if (v.id === 'view-qwen') r.image = drops(['#qwDrop', '#qwDrop2', '#qwDrop3', '#qwDrop4', '#qwDrop5']);
+    else if (v.id === 'view-qwen') {
+      const { engine, kind } = IMG.qwen.get();
+      const limit = kind === 'outpaint' || kind === 'bg' ? 1 : engine === 'h3img' ? 5 : engine === 'moss' ? 4 : 3;
+      r.image = drops(['#qwDrop', '#qwDrop2', '#qwDrop3', '#qwDrop4', '#qwDrop5'].slice(0, limit));
+    }
     else if (v.id === 'view-inpaint') r.image = drops(['#ipDrop']);
     else if (v.id === 'view-icons' || v.id === 'view-tgsticker') {
       const p = v._pic && v._pic(); if (p) r.image = [{ src: urlOf(p) }];
@@ -14695,18 +15003,27 @@ window.needs = (() => {
   }
   const escRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   function find(text, ta) {
-    if (!/[<@]/.test(text)) return [];
+    const imageEditor = ta.classList.contains('qw-prompt');
+    if (!imageEditor && !/[<@]/.test(text)) return [];
     const cards = typeof RMODE !== 'undefined' ? RMODE.cards.filter(c => c.name) : [], r = refs(ta), out = [];
     const byTok = new Map(cards.map(c => [RMODE.tok(c.name).toLowerCase(), c]));
     const names = [...byTok.keys()].sort((a, b) => b.length - a.length).map(escRe);
-    const re = new RegExp('<(Picture|Video|Audio)\\s*(\\d+)>|@(image|picture|video|audio)\\s?(\\d+)(?![\\p{L}\\p{N}_])' + (names.length ? '|@(' + names.join('|') + ')(?![\\p{L}\\p{N}_])' : ''), 'giu');
+    const imageAliases = imageEditor
+      ? String.raw`|<(image)\s*(\d+)>|(?<![\p{L}\p{N}_@<])(?:image|picture)(?:\s+|_)(\d+)(?![\p{L}\p{N}_>])|\b(?:the\s+)?(?:reference|source|input|original)\s+image\b(?!\s+\d)`
+      : '';
+    const re = new RegExp(
+      String.raw`<(Picture|Video|Audio)\s*(\d+)>|@(image|picture|video|audio)\s?(\d+)(?![\p{L}\p{N}_])`
+      + (names.length ? '|@(' + names.join('|') + String.raw`)(?![\p{L}\p{N}_])` : '|((?!))')
+      + imageAliases, 'giu');
     for (let m; (m = re.exec(text));) {
       const t = { a: m.index, b: m.index + m[0].length };
       if (m[5]) {
         const c = byTok.get(m[5].toLowerCase()), i = c.images.find(x => x.on) || c.images[0];
         Object.assign(t, { src: i ? i.url : '', icon: '👤', label: c.name });
       } else {
-        const word = (m[1] || m[3]).toLowerCase(), kind = word === 'picture' ? 'image' : word, n = +(m[2] || m[4]), f = r[kind][n - 1];
+        const word = (m[1] || m[3] || 'image').toLowerCase(), kind = word === 'picture' ? 'image' : word;
+        const n = Number(m[2] || m[4] || m[7] || m[8] || 1), f = r[kind][n - 1];
+        if (imageEditor && !m[1] && !m[3] && !m[6] && !f) continue;
         const label = { image: 'Фото ', video: 'Видео ', audio: 'Аудио ' }[kind] + n;
         Object.assign(t, { n, src: f ? f.src : '', icon: { image: '🖼', video: '🎬', audio: '🎵' }[kind], label, none: !f && !r.any[kind] });
       }
@@ -14714,6 +15031,7 @@ window.needs = (() => {
     }
     return out;
   }
+  const imageEditorLabel = (ta, label) => ta.classList.contains('qw-prompt') ? '@' + label : label;
   const PROPS = ['fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'letterSpacing', 'wordSpacing', 'lineHeight', 'textTransform', 'textIndent', 'textAlign', 'tabSize', 'wordBreak', 'overflowWrap', 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft', 'direction'];
   const live = new Set();
   function draw(ta) {
@@ -14735,7 +15053,7 @@ window.needs = (() => {
         const s = document.createElement('span'); s.className = 'rp-tag'; s.textContent = ta.value.slice(t.a, t.b);
         const c = document.createElement('span'); c.className = 'rp-chip' + (t.none ? ' rp-none' : '');
         const pic = document.createElement(t.src ? 'img' : 'i'); if (t.src) { pic.src = t.src; pic.alt = ''; } else pic.textContent = t.icon;
-        const b = document.createElement('b'); b.textContent = t.none ? 'нет файла' : t.label;
+        const b = document.createElement('b'); b.textContent = t.none ? 'нет файла' : imageEditorLabel(ta, t.label);
         c.append(pic, b); s.append(c); L.append(s); p = t.b;
       });
       L.append(ta.value.slice(p) + '​');
@@ -14744,7 +15062,7 @@ window.needs = (() => {
     all('.rp-chip', L).forEach((c, i) => {   // the caret inside a mark: show the text to edit it; a mark broken over two lines stays as text
       const t = c._t = tags[i], inside = on && ta.selectionStart > t.a && ta.selectionStart < t.b;
       c.classList.toggle('rp-off', inside || c.parentNode.getClientRects().length > 1);
-      const b = c.querySelector('b'); if (t.n && b.clientWidth && b.scrollWidth > b.clientWidth) b.textContent = t.none ? 'нет' : '№' + t.n;   // a narrow mark: the number only
+      const b = c.querySelector('b'); if (t.n && b.clientWidth && b.scrollWidth > b.clientWidth) b.textContent = t.none ? 'нет' : imageEditorLabel(ta, '№' + t.n);   // a narrow mark: the number only
     });
     L.scrollTop = ta.scrollTop; L.scrollLeft = ta.scrollLeft;
   }

@@ -219,6 +219,23 @@ VARIANTS = {
     "h3img_vae": {
         "fp16": _m("Comfy-Org/MiniMax-H3-Image", "vae/minimax_h3_image_vae_fp16.safetensors", 1.17, "vae"),
     },
+    # MOSS-Image (OpenMOSS, Apache 2.0; ComfyUI build Comfy-Org/MOSS-Image): picture by text and edit by text (Edit LoRA)
+    "moss_unet": {
+        "int8": _m("Comfy-Org/MOSS-Image", "diffusion_models/moss_image_sft_int8_convrot.safetensors", 5.41,
+                   "diffusion_models", sub=IMG_SUB),
+        "bf16": _m("Comfy-Org/MOSS-Image", "diffusion_models/moss_image_sft_bf16.safetensors", 10.16,
+                   "diffusion_models", sub=IMG_SUB),
+    },
+    "moss_clip": {
+        "w4a8": _m("Comfy-Org/MOSS-Image", "text_encoders/qwen3.5_9b_w4a8_gptq.safetensors", 7.34, "text_encoders", sub=IMG_SUB),
+        "int8": _m("Comfy-Org/MOSS-Image", "text_encoders/qwen3.5_9b_int8_convrot.safetensors", 9.75, "text_encoders", sub=IMG_SUB),
+    },
+    "moss_vae": {
+        "small": _m("Comfy-Org/MOSS-Image", "vae/flux2-vae_small.safetensors", 0.25, "vae", sub=IMG_SUB),
+    },
+    "moss_edit_lora": {
+        "r64": _m("Comfy-Org/MOSS-Image", "loras/moss_image_edit_lora_rank_64_bf16.safetensors", 0.3, "loras", sub=IMG_SUB),
+    },
     # FLUX.2 klein 4B (Apache 2.0, free for commercial use): edit a picture by text
     "flux_unet": {
         "fp8": _m("black-forest-labs/FLUX.2-klein-4b-fp8", "flux-2-klein-4b-fp8.safetensors", 4.07,
@@ -246,6 +263,7 @@ ROLE_MARKS = {
     "qwen_unet": ["qwen"], "qwen_clip": ["qwen3vl", "qwen3-vl"], "qwen_vae": ["qwen"], "outpaint_lora": ["outpaint"],
     "flux_unet": ["flux"], "flux_clip": ["qwen_3", "qwen3"], "flux_vae": ["flux"],
     "h3img_unet": ["h3_image", "h3-image"], "h3img_vae": ["h3_image_vae", "image_vae"],
+    "moss_unet": ["moss"], "moss_clip": ["qwen3.5", "qwen3_5"], "moss_vae": ["flux2"], "moss_edit_lora": ["moss"],
 }
 
 
@@ -284,6 +302,8 @@ VARIANT_LABELS = {
                      "v2": "v2 облегчённая — по отзывам, звук лучше", "v2_full": "v2 полная"},
     "action_unet": {"int8": "обычная (int8)", "lite": "лёгкая (меньше памяти, чуть слабее)"},
     "h3img_unet": {"w4a8": "лёгкая W4A8 (12,5 ГБ)", "int8": "обычная int8 (21 ГБ)"},
+    "moss_unet": {"int8": "обычная int8 (5,4 ГБ)", "bf16": "полная bf16 (10,2 ГБ)"},
+    "moss_clip": {"w4a8": "лёгкий W4A8 (7,3 ГБ)", "int8": "int8 (9,7 ГБ, чуть точнее)"},
 }
 
 # LoRA from the original action workflow that has no public download; used when the user has it
@@ -338,11 +358,15 @@ ROLE_TITLES = {
     "flux_vae": "VAE для FLUX.2",
     "h3img_unet": "Основная модель — Изображения MiniMax H3 Image (по тексту и правка по референсам)",
     "h3img_vae": "VAE для MiniMax H3 Image",
+    "moss_unet": "Основная модель — MOSS-Image (по тексту и правка)",
+    "moss_clip": "Текстовый энкодер MOSS-Image (Qwen 3.5 9B)",
+    "moss_vae": "VAE для MOSS-Image (FLUX.2 small)",
+    "moss_edit_lora": "LoRA правки для MOSS-Image (Edit)",
 }
 
 MODE_TITLES = {"video": "Image-to-Video", "lipsync": "Lipsync", "refs": "Референсы", "actor": "Актёрская игра", "swap": "Замена персонажа", "action": "Экшн-видео",
                "krea": "Изображение по тексту", "kreareal": "Изображение: реализм", "qwen": "Правка изображения", "flux": "Правка изображения: FLUX.2 (можно в коммерцию)",
-               "h3img": "Изображения MiniMax H3 Image (по тексту и по референсам)",
+               "h3img": "Изображения MiniMax H3 Image (по тексту и по референсам)", "moss": "Изображения MOSS-Image (по тексту и правка, можно в коммерцию)",
                "upscale": "Увеличение видео и изображений", "relayvsr": "Быстрое увеличение видео (RelayVSR)", "long": "Длинное видео"}
 
 # Which roles each mode needs.
@@ -362,6 +386,7 @@ MODE_ROLES = {
     "qwen": ["qwen_unet", "qwen_clip", "qwen_vae"],
     "flux": ["flux_unet", "flux_clip", "flux_vae"],
     "h3img": ["h3img_unet", "text_encoder", "h3img_vae"],
+    "moss": ["moss_unet", "moss_clip", "moss_vae", "moss_edit_lora"],
     "upscale": ["seedvr_unet", "seedvr_vae"],
     "relayvsr": ["relayvsr_unet", "relayvsr_vae"],
 }
@@ -386,6 +411,7 @@ DEFAULT_CHOICE = {"fast_unet": "int8", "lipsync_unet": "full", "text_encoder": "
                   "krea_unet": "int8", "krea_clip": "fp8", "krea_vae": "bf16", "kreareal_unet": "fp8", "kreareal_lora": "v2",
                   "qwen_unet": "int8", "qwen_clip": "int8", "qwen_vae": "bf16", "outpaint_lora": "v2",
                   "flux_unet": "fp8", "flux_clip": "bf16", "flux_vae": "bf16", "h3img_unet": "int8", "h3img_vae": "fp16",
+                  "moss_unet": "int8", "moss_clip": "w4a8", "moss_vae": "small", "moss_edit_lora": "r64",
                   "seedvr_unet": "int8", "seedvr_vae": "fp16", "relayvsr_unet": "x2", "relayvsr_vae": "x2"}
 
 
@@ -468,13 +494,13 @@ def model_entry(role, variant):
 
 
 # modes that appeared after the first release: the app offers them once after an update
-OFFER_MODES = ["flux", "long", "h3img"]
+OFFER_MODES = ["flux", "long", "h3img", "moss"]
 
 
 # ---- own model files: does the file fit the rest of the mode (the speed-up LoRAs are made for ONE family of video models) ----
 MAIN_ROLE = {"video": "fast_unet", "lipsync": "lipsync_unet", "refs": "lipsync_unet", "actor": "lipsync_unet", "swap": "lipsync_unet",
              "long": "lipsync_unet", "action": "action_unet", "krea": "krea_unet", "qwen": "qwen_unet", "flux": "flux_unet",
-             "h3img": "h3img_unet", "upscale": "seedvr_unet"}
+             "h3img": "h3img_unet", "moss": "moss_unet", "upscale": "seedvr_unet"}
 ROLE_FAMILY = {"lipsync_unet": "ref2", "fast_unet": "fast", "action_unet": "hybrid",
                "ref2v_turbo_lora": "ref2", "pika_lora": "ref2", "swap_lora": "ref2", "sla_lora": "fast", "speed_slider_lora": "hybrid"}
 FAMILY_TITLE = {"ref2": "Ref2V / Singularity (референсы, Lipsync, студия)", "fast": "FastH3 (Image-to-Video)", "hybrid": "Hybrid FL2VA/Ref2VA (экшн)"}
