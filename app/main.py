@@ -8,6 +8,7 @@ import json
 import os
 import socket
 import sys
+import tempfile
 import threading
 import webbrowser
 from pathlib import Path
@@ -22,12 +23,143 @@ from aiohttp import web  # noqa: E402
 import server  # noqa: E402
 
 
+def window_placement(saved, screens):
+    """Choose a monitor and fit the normal window bounds inside its usable desktop."""
+    monitor = next((screen for screen in screens if screen["name"] == saved["monitor"]), None)
+    if monitor is None:
+        monitor = next((screen for screen in screens if screen["primary"]), screens[0])
+    left, top, max_width, max_height = monitor["area"]
+    dx, dy, width, height = saved["bounds"]
+    width = min(max_width, max(1, width))
+    height = min(max_height, max(1, height))
+    if monitor["name"] != saved["monitor"]:
+        dx, dy = (max_width - width) // 2, (max_height - height) // 2
+    dx = max(0, min(dx, max_width - width))
+    dy = max(0, min(dy, max_height - height))
+    return (left + dx, top + dy, width, height), monitor["area"]
+
+
+def remember_window(window, path):
+    """Install on the WinForms thread before the first show, and save synchronously on close."""
+    last_visible = None
+
+    def restore():
+        from System.Drawing import Rectangle, Size
+        from System.Windows.Forms import FormStartPosition, FormWindowState, Screen
+
+        nonlocal last_visible
+        form = window.native
+        screens = [
+            {"name": str(s.DeviceName), "primary": bool(s.Primary),
+             "area": (s.WorkingArea.X, s.WorkingArea.Y, s.WorkingArea.Width, s.WorkingArea.Height)}
+            for s in Screen.AllScreens
+        ]
+        try:
+            saved = json.loads(path.read_text(encoding="utf-8"))
+            if not isinstance(saved["monitor"], str) or len(saved["bounds"]) != 4 or any(
+                type(value) is not int for value in saved["bounds"]
+            ):
+                raise ValueError("Invalid window bounds")
+            bounds, area = window_placement(saved, screens)
+            form.StartPosition = FormStartPosition.Manual
+            minimum = form.MinimumSize
+            min_width = min(minimum.Width, area[2])
+            min_height = min(minimum.Height, area[3])
+            form.MinimumSize = Size(min_width, min_height)
+            x, y, width, height = bounds
+            left, top, max_width, max_height = area
+            width, height = max(min_width, width), max(min_height, height)
+            form.Bounds = Rectangle(min(x, left + max_width - width), min(y, top + max_height - height), width, height)
+            if saved.get("maximized") is True:
+                form.WindowState = FormWindowState.Maximized
+        except (OSError, ValueError, TypeError, KeyError, IndexError):
+            pass
+
+        def capture(*_):
+            nonlocal last_visible
+            if form.WindowState == FormWindowState.Minimized:
+                return
+            maximized = form.WindowState == FormWindowState.Maximized
+            bounds = form.RestoreBounds if maximized else form.Bounds
+            if bounds.Width < 1 or bounds.Height < 1:
+                return
+            monitor = Screen.FromControl(form)
+            work = Screen.FromRectangle(bounds).WorkingArea
+            last_visible = {
+                "monitor": str(monitor.DeviceName),
+                "bounds": [bounds.X - work.X, bounds.Y - work.Y, bounds.Width, bounds.Height],
+                "maximized": maximized,
+            }
+
+        form.Move += capture
+        form.Resize += capture
+        capture()
+
+        def save():
+            capture()
+            if last_visible is None:
+                return
+            temp = None
+            try:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as out:
+                    temp = Path(out.name)
+                    json.dump(last_visible, out)
+                temp.replace(path)
+            except OSError:
+                if temp is not None:
+                    try:
+                        temp.unlink(missing_ok=True)
+                    except OSError:
+                        pass
+
+        window.events.closing += save
+
+    window.events.before_show += restore
+
+
 def free_port(start=8765):
     for port in range(start, start + 50):
         with socket.socket() as s:
             if s.connect_ex(("127.0.0.1", port)) != 0:
                 return port
     raise RuntimeError("no free port")
+
+
+def confirm_queue_close(owner):
+    """Ask in the native window, including when its web page has stopped responding."""
+    from System.Drawing import Point, Size
+    from System.Windows.Forms import Button, DialogResult, Form, FormBorderStyle, FormStartPosition, Label
+
+    dialog = Form()
+    try:
+        dialog.Text = "Minimax H3 Workspace"
+        dialog.ClientSize = Size(400, 122)
+        dialog.FormBorderStyle = FormBorderStyle.FixedDialog
+        dialog.StartPosition = FormStartPosition.CenterParent if owner is not None else FormStartPosition.CenterScreen
+        dialog.MinimizeBox = dialog.MaximizeBox = dialog.ShowInTaskbar = False
+        message = Label()
+        message.Text = "В очереди ещё есть задачи.\nЗакрыть программу?"
+        message.Location = Point(16, 16)
+        message.Size = Size(368, 44)
+        stay = Button()
+        stay.Text = "Остаться"
+        stay.Location = Point(126, 76)
+        stay.Size = Size(108, 30)
+        stay.DialogResult = DialogResult.Cancel
+        close = Button()
+        close.Text = "Закрыть программу"
+        close.Location = Point(242, 76)
+        close.Size = Size(142, 30)
+        close.DialogResult = DialogResult.OK
+        for control in (message, stay, close):
+            dialog.Controls.Add(control)
+        dialog.AcceptButton = dialog.CancelButton = stay
+        dialog.ActiveControl = stay
+        result = dialog.ShowDialog(owner) if owner is not None else dialog.ShowDialog()
+        return result == DialogResult.OK
+    finally:
+        dialog.Dispose()
 
 
 class ServerThread(threading.Thread):
@@ -57,6 +189,19 @@ class ServerThread(threading.Thread):
         finally:
             self.loop.call_soon_threadsafe(self.loop.stop)
 
+    def queue_active(self):
+        state = self.runner.app[server.APP_STATE]
+
+        async def check():
+            return bool(state.jobs) or await state.comfy_busy() or bool(state.jobs)
+
+        pending = asyncio.run_coroutine_threadsafe(check(), self.loop)
+        try:
+            return pending.result(timeout=1.5)
+        except Exception:
+            pending.cancel()
+            return bool(state.jobs)
+
 
 class JsApi:
     # pywebview exposes every public attribute to JS and walks it recursively,
@@ -64,6 +209,7 @@ class JsApi:
     def __init__(self, port):
         self._window = None
         self._port = port
+        self._confirmed_restart = False
 
     def restart_app(self):
         """Close the program and open it again (as if the user left and came back): a hidden helper waits until this
@@ -79,6 +225,7 @@ class JsApi:
                              creationflags=0x08000000 | 0x00000200, close_fds=True)   # CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP (DETACHED_PROCESS leaves PowerShell without a console and it dies)
         except Exception as e:
             return {"ok": False, "error": str(e)}
+        self._confirmed_restart = True
         threading.Timer(0.5, lambda: self._window.destroy()).start()   # lets this call answer first; webview.start() then returns
         return {"ok": True}
 
@@ -201,10 +348,19 @@ def main():
         api._window = webview.create_window("Minimax H3 Workspace", url, width=1440, height=920, min_size=(1000, 680),   # opens as a normal window (1.1.11-1.1.13 opened maximized: suspected of using more video memory)
                                            background_color="#12070a", js_api=api,
                                            draggable=True)  # pywebview blocks dragging of every picture by default; the app drags pictures into slots
+        if sys.platform == "win32":
+            remember_window(api._window, server.DATA_DIR / "window_placement.json")
         # watchdog for a half-broken WebView2 (e.g. Edge removed by hand): the version check above passes,
         # the window opens but stays black and «loaded» never fires. Offer the browser, like the no-WebView2 fallback.
         loaded = threading.Event()
         state = {"browser": False}
+        if sys.platform == "win32":
+            def guard_close():
+                if api._confirmed_restart or state["browser"] or not srv.queue_active():
+                    return True
+                return confirm_queue_close(api._window.native)
+
+            api._window.events.closing += guard_close
         try:
             api._window.events.loaded += loaded.set
         except Exception:

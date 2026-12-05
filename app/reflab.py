@@ -59,7 +59,7 @@ PRESETS = {
             ("слева", "head and shoulders close-up, the face turned fully to the left in profile", 0.0),
             ("анфас", "head and shoulders close-up, the head slowly turns to look straight into the camera, front view", 0.5),
             ("справа", "head and shoulders close-up, the head keeps turning and ends fully to the right in profile", 1.0)]),
-        "orbit360": P("Поворот 360°", "камера облетает героя в полный рост · 5 кадров: спереди, 3/4, бок, сзади, другой бок", 12, [
+        "orbit360": P("Поворот 360°", "полный облёт с возвратом в анфас · в листе 5 разных ракурсов", 12, [
             ("спереди", "full body front view, the person stands completely still in a relaxed neutral pose, the camera starts one slow smooth orbit around them", 0.0),
             ("3/4", "the camera has orbited 45 degrees around the standing person, three-quarter view, full body from head to feet in the frame", 45 / 360),
             ("бок", "the camera has orbited 90 degrees around the standing person, side profile view, full body from head to feet in the frame", 90 / 360),
@@ -131,7 +131,8 @@ def build_prompt(p):
     who = clean(p.get("who"), 300) or {"character": "the person", "object": "the object", "location": "the place"}[typ]
     beats = [b for b in (p.get("beats") or []) if isinstance(b, dict) and clean(b.get("text"), 300)][:12]
     if not beats:
-        beats = PRESETS[typ]["single"]["beats"]
+        beats = PRESETS[typ].get(p.get("preset"), PRESETS[typ]["single"])["beats"]
+    full_turn = typ == "character" and p.get("preset") == "orbit360"
     head = {"character": f"A character reference clip of {who}. The person stays calm and does not talk, the face and outfit stay exactly the same.",
             "object": f"A product reference clip of {who}. The object does not change its shape or colours.",
             "location": f"A location reference clip of {who}. No people are in the frame, nothing important moves in the place."}[typ]
@@ -143,9 +144,17 @@ def build_prompt(p):
     if clean(p.get("setdress"), 300):
         parts.append("Setting: " + clean(p.get("setdress"), 300).rstrip(".") + ".")
     if clean(p.get("focus"), 200):
-        parts.append("Every view is centred on " + clean(p.get("focus"), 200).rstrip(".") + ".")
-    if any("orbit" in clean(b.get("text"), 300) for b in beats):   # the full-turn sheet: the hero stands still, the camera goes round him
-        parts.append("The person does not move at all and the camera makes one smooth full 360-degree orbit around them at a constant distance; the whole body from head to feet stays in the frame.")
+        focus = clean(p.get("focus"), 200).rstrip(".")
+        if full_turn:
+            parts.append(f"Keep {focus} clear whenever visible, while maintaining the full-body framing.")
+        else:
+            parts.append(f"Every view is centred on {focus}.")
+    if full_turn or any("orbit" in clean(b.get("text"), 300) for b in beats):
+        parts.append("The person stands completely still and the camera orbits them smoothly at a constant distance; the whole body from head to feet stays in frame.")
+    if full_turn:
+        parts.append("The first and last views are matching straight-on full-body front views. "
+                     "The camera moves in a single direction for one full 360-degree revolution, passes the far-side profile, "
+                     "returns to its starting position before the clip ends, and holds the matching front view through the final frame.")
     texts = " ".join(clean(b.get("text"), 300).lower() for b in beats)
     close = typ == "character" and ("close-up" in texts or "head and shoulders" in texts) and "full body" not in texts and "orbit" not in texts
     if typ != "location":   # a flat one-colour backdrop: no floor, no horizon, no shadows, so the figure can be cut out cleanly
@@ -162,8 +171,15 @@ def build_prompt(p):
     moves = []
     for b in beats:
         at = max(0.0, min(1.0, float(b.get("at") if b.get("at") is not None else 0)))
-        moves.append(f"At {at * seconds:.1f} seconds: {clean(b.get('text'), 300).rstrip('.')}.")
-    parts.append("Camera, in time order. " + " ".join(moves))
+        moves.append((at, clean(b.get("text"), 300).rstrip(".")))
+    if full_turn:
+        moves.extend([
+            (0.875, "the camera continues past the far-side profile to the final three-quarter view on its way back to the front"),
+            (0.95, "the camera completes 360 degrees and returns to the exact straight-on full-body front view from the first frame; hold there"),
+        ])
+    parts.append("Camera, in time order. " + " ".join(
+        f"At {at * seconds:.1f} seconds: {text}." for at, text in sorted(moves, key=lambda move: move[0])
+    ))
     return " ".join(parts), seconds
 
 

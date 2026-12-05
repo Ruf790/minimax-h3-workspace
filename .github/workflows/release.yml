@@ -24,10 +24,12 @@ jobs:
           python-version: "3.13"
 
       - name: Verify release version
+        id: release-version
         shell: pwsh
         run: |
           $version = python -c "from app.version import APP_VERSION; print(APP_VERSION)"
           if ($env:GITHUB_REF_NAME -ne "v$version") { throw "Git tag must match app/version.py: v$version" }
+          "version=$version" >> $env:GITHUB_OUTPUT
 
       - name: Install dependencies
         run: pip install -r requirements.txt
@@ -76,5 +78,5 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: signed/Minimax.H3.Workspace-Setup.exe
-          body_path: docs/release-2.7.0.md
+          body_path: docs/release-${{ steps.release-version.outputs.version }}.md
           draft: true

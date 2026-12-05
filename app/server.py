@@ -199,8 +199,213 @@ class Library:
 
 RH_IMAGE = contextvars.ContextVar("rh_image", default=None)   # the RunningHub client while a picture request goes to the cloud
 IMAGE_TUNE_KEYS = ("cfg", "steps", "sampler", "scheduler", "shift", "refine")   # the picture settings of «Модели и LoRA»
+STUDIO_MODELS = {
+    "lipsync_unet": "Основная модель",
+    "text_encoder": "Текстовый энкодер",
+    "video_vae": "Видео VAE",
+    "audio_vae": "Аудио VAE",
+    "vocal_model": "MelBand (отделение вокала)",
+    "pika_lora": "LoRA Pika",
+    "draft_lora": "LoRA черновика (DMAD)",
+}
+STUDIO_PRESETS = {
+    "pika": {"steps": 8, "sampler": "euler", "scheduler": "simple", "strength": 1.0},
+    "draft": {"steps": 4, "sampler": "lcm", "scheduler": "simple", "strength": 1.0},
+    "quality": {"steps": 12, "sampler": "er_sde", "scheduler": "beta"},
+}
+STUDIO_DRAFT = re.compile(r"dmad[_\-\s]?4[_\-\s]?step", re.I)
+VIDEO_SCOPE = contextvars.ContextVar("video_workspace", default=None)
+LONG_CAPTURE = contextvars.ContextVar("long_capture", default=None)
+IMAGE_PROJECT = contextvars.ContextVar("image_project", default=None)
+VIDEO_MODES = ("video", "lipsync", "refs", "actor", "swap", "action", "actionsc", "clip", "long")
+VIDEO_PRESETS = {
+    "video": {"main": {"steps": 8, "sampler": "res_multistep", "scheduler": "simple"},
+              "draft": {"steps": 4, "sampler": "res_multistep", "scheduler": "simple"}},
+    "lipsync": {"main": {"steps": 12, "split": 8, "sampler": "euler", "scheduler": "beta"}},
+    "refs": {"main": {"steps": None, "sampler": None, "scheduler": None}},
+    "actor": {"main": {"sampler": "er_sde"}},
+    "swap": {"main": {"sampler": None}, "pika": {"steps": 8, "scheduler": "simple"}},
+    "action": {"main": {"steps": 12, "split": 8, "sampler": "euler", "scheduler": "simple"}},
+    "actionsc": {"main": {"steps": None, "sampler": None, "scheduler": "simple"}},
+}
+
+
+def video_settings_spec(mode):
+    if mode in ("long", "clip"):
+        roles = dict(STUDIO_MODELS)
+        if mode == "clip":
+            roles.update(action_dmad="LoRA DMAD (движение)", speed_slider_lora=catalog.ROLE_TITLES["speed_slider_lora"])
+        return roles, STUDIO_PRESETS
+    bases = ("action", "long") if mode == "actionsc" else (mode,)
+    roles = {role: STUDIO_MODELS.get(role, catalog.ROLE_TITLES.get(role, role))
+             for base in bases for role in catalog.MODE_ROLES[base] + catalog.MODE_OPTIONAL.get(base, [])}
+    if mode in ("action", "actionsc"):
+        roles["action_dmad"] = "LoRA DMAD (движение)"
+    if mode == "lipsync":
+        roles.pop("vocal_model", None)
+    if mode == "actionsc":
+        for role in ("upscaler", "action_upscaler", "vocal_model"):
+            roles.pop(role, None)
+    presets = dict(VIDEO_PRESETS[mode])
+    presets["loras"] = {role + "_strength": None for role in roles if role.endswith("_lora") or role == "action_dmad"}
+    return roles, {key: values for key, values in presets.items() if values}
+
+
+def studio_project_of(form):
+    project_id = form.get("studio_project_id", "")
+    if not re.fullmatch(r"[a-zA-Z0-9]{1,32}", project_id):
+        return None
+    title = form.get("studio_project_name", "").strip()[:100] or "Проект Видеостудии"
+    folder_title = form.get("studio_project_folder", "").strip()[:70] or title
+    folder = re.sub(r'[^\w .()-]', '_', folder_title).strip(" .")[:70].rstrip(" .") or "Проект"
+    if re.fullmatch(r"CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9]", folder.split(".", 1)[0].strip(), re.I):
+        folder = "Проект " + folder
+    return {"id": project_id, "name": title, "folder_title": folder}
+
+
+def studio_video_name(part=None, *, draft=False, test=False):
+    name = "Ролик" if part is None else f"Сцена {part + 1}"
+    if test:
+        return f"{name} — проба"
+    if draft:
+        return f"{name} — черновик"
+    return name
+
+
+def studio_video_paths(folder, title, suffix):
+    yield folder / f"{title}{suffix}"
+    number = 2
+    while True:
+        yield folder / f"{title} ({number}){suffix}"
+        number += 1
+
+
+def tag_studio_outputs(graph, project, name):
+    if project:
+        for node in graph.values():
+            if node["class_type"] == "SaveVideo":
+                node["inputs"]["filename_prefix"] = f"H3Workspace/Проекты/{project['folder']}/{name}"
 
 class App:
+    def video_settings(self, mode):
+        if mode == "long":
+            return self.config.get("studio_settings") or {}
+        return (self.config.get("video_workspaces") or {}).get(mode) or {}
+
+    @staticmethod
+    def video_model_override(role):
+        scope = VIDEO_SCOPE.get() or {}
+        return ((scope.get("settings") or {}).get("models") or {}).get(role)
+
+    def video_route(self, mode, handler):
+        async def run(req):
+            profile = mode
+            if mode == "long":
+                profile = "actionsc" if req.query.get("kind") == "action" else "clip" if req.query.get("studio") == "clip" else "long"
+            active = not self.rh() and (req.query.get("studio") in ("1", "clip") or req.query.get("workspace") == "1")
+            token = VIDEO_SCOPE.set({"mode": profile, "settings": self.video_settings(profile)} if active else None)
+            try:
+                return await handler(req)
+            finally:
+                VIDEO_SCOPE.reset(token)
+        return run
+
+    def video_queue_settings(self, graph, meta, scope):
+        profile, settings = scope["mode"], scope["settings"]
+        project = scope.get("project")
+        if project and not meta.get("studio_project"):
+            project = {**project, "folder": self.studio_project_folder(project), "workspace": profile}
+            long_job = meta.get("long")
+            part = long_job["part"] if long_job and not long_job.get("all") else None
+            name = studio_video_name(part, draft=bool(long_job and long_job.get("draft")), test=bool(long_job and long_job.get("test")))
+            tag_studio_outputs(graph, project, name)
+            meta = {**meta, "studio_project": project, "studio_video_name": name}
+        if profile in ("long", "clip"):
+            return meta
+        picks, tuning = settings.get("models") or {}, settings.get("tuning") or {}
+        base_names = dict(self.model_names)
+        base_names["action_dmad"] = scope.get("action_dmad")
+        by_file = {base_names[r]: r for r in video_settings_spec(profile)[0] if base_names.get(r)}
+        lora_strengths = tuning.get("loras") or {}
+        file_inputs = ("unet_name", "clip_name", "vae_name", "lora_name", "model_name", "upscaler_model")
+        for node in graph.values():
+            inputs = node["inputs"]
+            for key in file_inputs:
+                name = inputs.get(key)
+                role = by_file.get(name) if isinstance(name, str) else None
+                if role in picks:
+                    inputs[key] = picks[role]
+                if key == "lora_name" and role and role + "_strength" in lora_strengths:
+                    inputs["strength_model"] = lora_strengths[role + "_strength"]
+        sampling = dict(tuning.get("draft" if profile == "video" and scope.get("draft") else "main") or {})
+        split = sampling.pop("split", None)
+        if profile == "swap" and scope.get("pika"):
+            sampling.update(tuning.get("pika") or {})
+        if profile in ("action", "lipsync"):
+            steps = sampling.get("steps", 12)
+            transition = split if split is not None else 8
+            if transition >= steps:
+                raise web.HTTPBadRequest(text="Шаг перехода должен быть меньше общего числа шагов.")
+            if split is not None:
+                for node in graph.values():
+                    if node["class_type"] == "SplitSigmas":
+                        node["inputs"]["step"] = split
+                    elif node["class_type"] == "SelfLiftH3Sampler":
+                        node["inputs"]["transition_step"] = split
+        if sampling:
+            wf.tune_sampling(graph, **sampling)
+        return meta
+
+    def studio_project_folder(self, project):
+        project_id = project["id"]
+        folders = dict(self.config.get("studio_project_folders") or {})
+        if project_id in folders:
+            return folders[project_id]
+        for item in self.library.items:
+            saved = item.get("studio_project") or {}
+            if saved.get("id") and saved.get("folder"):
+                folders.setdefault(saved["id"], saved["folder"])
+        if project_id not in folders:
+            used = {name.casefold() for name in folders.values()}
+            roots = [self.results_dir() / "Проекты"]
+            if self.output_dir:
+                roots.append(Path(self.output_dir) / "H3Workspace" / "Проекты")
+            base = project["folder_title"]
+            folder, index = base, 2
+            while folder.casefold() in used or any((root / folder).exists() for root in roots):
+                folder = f"{base} ({index})"
+                index += 1
+            folders[project_id] = folder
+        self.config.update(studio_project_folders=folders)
+        return folders[project_id]
+
+    def name_studio_output(self, item):
+        project, title, f = item.get("studio_project"), item.get("studio_video_name"), item["file"]
+        if not (project and title and self.output_dir and f.get("type", "output") == "output"):
+            return
+        expected = f"H3Workspace/Проекты/{project['folder']}"
+        if f.get("subfolder", "").replace("\\", "/") != expected:
+            return
+        source = Path(self.output_dir) / expected / f["filename"]
+        if not source.is_file() or source.name != f["filename"]:
+            return
+        for dest in studio_video_paths(source.parent, title, source.suffix):
+            if source == dest:
+                return
+            try:
+                if os.name == "nt":
+                    source.rename(dest)  # Windows refuses to overwrite an existing destination
+                else:
+                    os.link(source, dest)
+                    source.unlink()
+                item["file"] = {**f, "filename": dest.name}
+                return
+            except FileExistsError:
+                continue
+            except OSError as e:
+                self.note_error(f"Не удалось переименовать видео сцены: {e}")
+                return
+
     def __init__(self, comfy_override=None):
         self.config = engine.Config(DATA_DIR / "config.json")
         self.comfy_override = comfy_override.rstrip("/") if comfy_override else None
@@ -515,8 +720,11 @@ class App:
                 ok = {file, *catalog.FILE_ALIASES.get(file, ())}  # same file under another name (e.g. upscaler from Hugging Face)
                 return next((n for n in visible[entry["category"]] if n.replace("/", "\\").split("\\")[-1] in ok), None)
             others = {v["file"] for r, vs in catalog.VARIANTS.items() if r != role for v in vs.values()}
-            if picked and picked.replace("/", "\\").split("\\")[-1] in others:  # the file of ANOTHER model of the app: never feed it to this role
-                picked = None
+            if picked and role not in catalog.IMAGE_MODEL_ROLES:
+                filename = picked.replace("/", "\\").split("\\")[-1]
+                own = {v["file"] for v in catalog.VARIANTS[role].values()}
+                if filename in others and filename not in own:
+                    picked = None
             hit = picked if picked in visible[entry["category"]] else seen(entry["file"])
             if not hit and role not in (self.config.get("choice_override") or {}):  # another variant the user already has (v1.3 instead of v2); never for a version picked by hand
                 hit = next(filter(None, (seen(v["file"]) for v in catalog.VARIANTS[role].values())), None)
@@ -751,6 +959,8 @@ class App:
             meta = f.get("metadata") or {}
             if meta.get("width") and meta.get("height") and not (item.get("mode") == "upscale" and item.get("res")):
                 item["res"] = f'{meta["width"]}×{meta["height"]}'
+            if videos:
+                self.name_studio_output(item)
             self.library.add(item)
             await self.archive_item(item)
             items.append(self.public(item))
@@ -812,10 +1022,21 @@ class App:
         f = item["file"]
         if f.get("type") == "local":
             return False
+        reserved = None
         try:
             dest_dir = self.results_dir()
+            if project := item.get("studio_project"):
+                dest_dir = dest_dir / "Проекты" / project["folder"]
             dest_dir.mkdir(parents=True, exist_ok=True)
             dest = dest_dir / f"{str(item.get('date', ''))[:10].replace('-', '')}_{item['id']}_{f['filename']}"
+            if project and (title := item.get("studio_video_name")):
+                for candidate in studio_video_paths(dest_dir, title, Path(f["filename"]).suffix):
+                    try:
+                        candidate.touch(exist_ok=False)
+                    except FileExistsError:
+                        continue
+                    dest = reserved = candidate
+                    break
             src = self.output_dir / f.get("subfolder", "") / f["filename"] if self.output_dir and f.get("type") == "output" else None
             if src and src.exists():
                 await asyncio.to_thread(shutil.copy2, src, dest)
@@ -828,11 +1049,18 @@ class App:
                         async for chunk in r.content.iter_chunked(1 << 20):
                             out.write(chunk)
             item["local"] = str(dest)
+            reserved = None
             self.library.save()
             return True
         except Exception as e:
             self.note_error(f"Не удалось сохранить копию результата: {e}")
             return False
+        finally:
+            if reserved:
+                try:
+                    reserved.unlink(missing_ok=True)
+                except OSError as e:
+                    self.note_error(f"Не удалось убрать неполную копию результата: {e}")
 
     async def upload_state(self, path, name):
         """Put a saved scene state (.latent) into ComfyUI's input folder, where its LoadLatent node looks for it."""
@@ -851,8 +1079,8 @@ class App:
         name = f"h3s_{uuid.uuid4().hex[:8]}{Path(field.filename or 'img.png').suffix or '.png'}"
         content_type = field.headers.get("Content-Type", "application/octet-stream")
         raw = await field.read()
-        if getattr(self, "_capture", None) is not None:
-            self._capture[field.name] = (Path(field.filename or "x.png").suffix.lower() or ".png", raw)
+        if capture := LONG_CAPTURE.get():
+            capture["refs"][field.name] = (Path(field.filename or "x.png").suffix.lower() or ".png", raw)
         if rh:
             try:
                 return await rh.upload(name, raw, content_type)
@@ -1132,7 +1360,18 @@ class App:
         role, name = body.get("role"), body.get("name") or ""
         if role not in catalog.VARIANTS:
             raise web.HTTPBadRequest(text="Неизвестная модель")
-        if name and not catalog.looks_right(role, name):
+        if name and role in catalog.IMAGE_MODEL_ROLES:
+            filename = name.replace("/", "\\").split("\\")[-1]
+            own = {v["file"] for v in catalog.VARIANTS[role].values()}
+            foreign = [r for r, variants in catalog.VARIANTS.items() if r != role
+                       and filename in {v["file"] for v in variants.values()}] if filename not in own else []
+            if not body.get("force") and (foreign or not catalog.looks_right(role, name)):
+                expected = catalog.ROLE_TITLES.get(role, role)
+                detail = (f"Файл «{filename}» указан в каталоге для «{catalog.ROLE_TITLES[foreign[0]]}»."
+                          if foreign else f"По имени файла «{filename}» совместимость определить не удалось.")
+                return web.json_response({"ok": False, "warn":
+                    f"{detail} В графе «{expected}» возможна ошибка или некорректный результат. Всё равно выбрать этот файл?"})
+        elif name and not catalog.looks_right(role, name):
             foreign = catalog.foreign_marks(role, name)
             if foreign:
                 raise web.HTTPBadRequest(text=(
@@ -2232,9 +2471,11 @@ class App:
             if req.query.get("cloud") == "1" and not rh:
                 return web.json_response({"error": "Сначала вставьте API-ключ RunningHub и нажмите «Сохранить»"}, status=400)
             token = RH_IMAGE.set(rh)
+            project_token = IMAGE_PROJECT.set(None)
             try:
                 return await handler(req)
             finally:
+                IMAGE_PROJECT.reset(project_token)
                 RH_IMAGE.reset(token)
         return run
 
@@ -2278,7 +2519,10 @@ class App:
         pics.sort(key=lambda o: (0 if title(o).startswith("Лист") else 1, title(o)))
         items = []
         for i, o in enumerate(pics):
-            dest = DATA_DIR / "cloud" / f"{pid}_{i + 1}.{ext(o)}"
+            folder = DATA_DIR / "cloud"
+            if project := job["meta"].get("studio_project"):
+                folder = folder / "Проекты" / project["folder"]
+            dest = folder / f"{pid}_{i + 1}.{ext(o)}"
             dest.parent.mkdir(parents=True, exist_ok=True)
             async with self.session.get(o["fileUrl"]) as r:
                 if r.status != 200:
@@ -2348,6 +2592,9 @@ class App:
                 files[field.name] = await self.upload_input(field, rh)
             else:
                 form[field.name] = await field.text()
+        if scope := VIDEO_SCOPE.get():
+            scope["project"] = studio_project_of(form)
+            scope["draft"] = form.get("accel") == "sla"
         prompt = form.get("prompt", "").strip()
         aspect, quality = form.get("aspect", "16:9"), form.get("quality", "720p")
         if not prompt and need_prompt:
@@ -2384,8 +2631,17 @@ class App:
             except Exception:
                 continue
 
-    async def queue(self, graph, stages, meta, last_output=False, titles=None):
+    async def queue(self, graph, stages, meta, last_output=False, titles=None, *, studio_tune=None, studio_lora=None):
         scenes = stages.pop("__scenes__", None)   # which sampler is which scene (long video), for the progress text
+        if project := IMAGE_PROJECT.get():
+            project = {**project, "folder": self.studio_project_folder(project), "workspace": "images"}
+            meta = {**meta, "studio_project": project}
+            if not (RH_IMAGE.get() or self.rh()):
+                for node in graph.values():
+                    if node["class_type"] == "SaveImage":
+                        inputs = node["inputs"]
+                        prefix = inputs["filename_prefix"].rsplit("/", 1)[-1]
+                        inputs["filename_prefix"] = f"H3Workspace/Проекты/{project['folder']}/{prefix}"
         if (meta or {}).get("mode") in ("krea", "qwen") and rhimg.model_of(graph):
             meta = dict(meta, model=rhimg.model_of(graph))   # shown in the Library: which model drew the picture
         if RH_IMAGE.get():
@@ -2395,6 +2651,17 @@ class App:
             return await self.queue_cloud(rh, graph, stages, meta)
         await self.stop_llm()  # the agent's model and H3 do not fit in VRAM together
         self.apply_lora_strengths(graph)
+        if scope := VIDEO_SCOPE.get():
+            meta = self.video_queue_settings(graph, meta, scope)
+        if studio_tune:
+            wf.tune_sampling(graph, **{k: studio_tune[k] for k in ("steps", "sampler", "scheduler") if k in studio_tune})
+            if studio_lora and "strength" in studio_tune:
+                # The acceleration LoRA is appended after all optional LoRAs.
+                for node in reversed(list(graph.values())):
+                    inputs = node["inputs"]
+                    if node["class_type"] == "LoraLoaderModelOnly" and inputs.get("lora_name") == studio_lora:
+                        inputs["strength_model"] = studio_tune["strength"]
+                        break
         await self.fill_new_inputs(graph)
         mode_key = (meta or {}).get("mode", "")
         # the animated live preview («see what comes out, stop in time») in the video modes that have none of their own; one switch in Settings
@@ -2440,7 +2707,9 @@ class App:
         m = re.match(r"(\d+)\.(\d+)\.(\d+)", v)
         return bool(m) and int(m.group(1)) == 0 and int(m.group(2)) < 45
 
-    async def need_models(self, mode):
+    async def need_models(self, mode, replaced=()):
+        if scope := VIDEO_SCOPE.get():
+            replaced = set(replaced) | set((scope["settings"].get("models") or {}))
         if RH_IMAGE.get():   # a picture for RunningHub: the models live there, this computer's ComfyUI is not asked about them
             if not self.model_names:
                 await self.resolve_models()
@@ -2463,10 +2732,10 @@ class App:
             raise web.HTTPBadRequest(text="Этот режим не установлен. Добавьте его в разделе «Настройки».")
         if not self.model_names:
             await self.resolve_models()
-        lost = [m["file"] for m in self.missing if m["role"] in catalog.MODE_ROLES[mode]]
+        lost = [m["file"] for m in self.missing if m["role"] in catalog.MODE_ROLES[mode] and m["role"] not in replaced]
         if lost:  # the answer may be stale (ComfyUI was still starting, files finished downloading later): ask ComfyUI again before refusing
             await self.resolve_models()
-            lost = [m["file"] for m in self.missing if m["role"] in catalog.MODE_ROLES[mode]]
+            lost = [m["file"] for m in self.missing if m["role"] in catalog.MODE_ROLES[mode] and m["role"] not in replaced]
         if lost:
             raise web.HTTPBadRequest(text="ComfyUI не видит модели: " + ", ".join(lost)
                                      + ". Откройте раздел «Настройки».")
@@ -2571,6 +2840,7 @@ class App:
             else:
                 form[field.name] = await field.text()
         form["_extra"] = extra
+        IMAGE_PROJECT.set(studio_project_of(form))
         if mask:
             form["_mask"] = mask
         if crop:
@@ -2800,7 +3070,6 @@ class App:
             "src": item.get("id", ""), "src_file": src_file})
 
     async def h_generate_krea(self, req):
-        await self.need_models("krea")
         form, _, seed = await self.read_image_form(req)
         prompt = form.get("prompt", "").strip()
         if not prompt:
@@ -2857,6 +3126,7 @@ class App:
             return await self.queue(graph, stages, {
                 "mode": "krea", "sub": "Изображение: реализм", "prompt": prompt, "aspect": aspect, "q": "4K" if scale > 2 else "2K",
                 "len": 0.0, "res": f"{int(width * scale)}×{int(height * scale)}", "seed": seed, **lab})
+        await self.need_models("krea")
         graph, stages = wf.krea_graph(self.model_names, prompt, width, height, seed)
         graph = self.with_loras(graph, "krea")
         return await self.queue(graph, stages, {
@@ -3108,7 +3378,7 @@ class App:
         fast = None
         if form.get("accel") == "sla":
             miss = {mm["role"] for mm in self.missing}
-            if "sla_lora" in miss or "sla_lora" not in self.model_names:
+            if not self.video_model_override("sla_lora") and ("sla_lora" in miss or "sla_lora" not in self.model_names):
                 raise web.HTTPBadRequest(text="Для быстрого режима нужен файл Turbo-SLA (около 2 ГБ). Нажмите «Скачать» под переключателем «Режим генерации» "
                                               "или выберите «Нормальное качество».")
             fast = self.model_names["sla_lora"]
@@ -3374,6 +3644,13 @@ class App:
         file, mode = body.get("file"), body.get("mode")
         if mode not in catalog.MODE_ROLES:
             raise web.HTTPBadRequest(text="Неизвестный режим")
+        if mode in catalog.IMAGE_MODES and body.get("create") and body.get("on") and not body.get("force"):
+            expected = self.LORA_FAMILY_OF_MODE.get(mode)
+            actual = await asyncio.to_thread(self.lora_family, file) if isinstance(file, str) and file else None
+            if expected and actual != expected:
+                detail = "LoRA похожа на файл для другой модели." if actual else "По имени и метаданным семейство LoRA определить не удалось."
+                return web.json_response({"ok": False, "warn":
+                    f"{detail} Возможны ошибки или слабый эффект. Всё равно подключить LoRA?"})
         items = self.unique_loras()
         hit = next((x for x in items if x.get("file") == file), None)
         if not hit:
@@ -3423,7 +3700,7 @@ class App:
         width, height = wf.resolution(aspect, quality, form)
         pika = None
         if form.get("accel") == "pika":
-            if "pika_lora" in {m["role"] for m in self.missing}:
+            if not self.video_model_override("pika_lora") and "pika_lora" in {m["role"] for m in self.missing}:
                 raise web.HTTPBadRequest(text="Файл Pika (pika_h3_flex_turbo_8step_hd_ref2va) не найден в ComfyUI. "
                                               "Скачайте его в разделе «Настройки» или выберите прежнее ускорение.")
             pika, steps = self.model_names["pika_lora"], max(6, steps)
@@ -3548,12 +3825,22 @@ class App:
         run = re.sub(r"[^A-Za-z0-9]", "", req.query.get("run", ""))[:32]
         if not run and req.query.get("last"):   # the most recently saved project
             files = sorted(LONG_DIR.glob("*/project.json"), key=lambda f: f.stat().st_mtime, reverse=True) if LONG_DIR.is_dir() else []
+            workspace = req.query.get("workspace")
+            if workspace:
+                files = [f for f in files if self._project_workspace(f) == workspace]
             run = files[0].parent.name if files else ""
         f = LONG_DIR / run / "project.json" if run else None
         if not f or not f.exists():
             return web.json_response({})
         refs = sorted(p.name for p in (LONG_DIR / run / "refs").glob("*")) if (LONG_DIR / run / "refs").is_dir() else []
         return web.json_response({"run": run, "project": json.loads(f.read_text(encoding="utf-8")), "refs": refs})
+
+    @staticmethod
+    def _project_workspace(path):
+        try:
+            return (json.loads(path.read_text(encoding="utf-8")) or {}).get("workspace")
+        except (OSError, ValueError, AttributeError):
+            return None
 
     async def h_long_stage(self, req):
         """A saved stage of a long video: the scene continuation points and the reference pictures are copied aside, so redoing a
@@ -3607,22 +3894,122 @@ class App:
             raise web.HTTPNotFound()
         return web.FileResponse(f)
 
-    async def h_generate_long(self, req):
-        if req.query.get("kind") != "action":   # the action scenes (page «Экшн» → «По сценам») need the action models instead
-            await self.need_models("long")
-        self._capture = {}
-        try:
-            return await self.generate_long(req)
-        finally:
-            captured, self._capture = self._capture or {}, None
-            run = getattr(self, "_long_run", None)
-            if run:
-                self.keep_long_refs(run, captured)
-                self._long_run = None
+    async def h_studio_settings(self, req):
+        if self.rh():
+            raise web.HTTPBadRequest(text="Эти настройки доступны для локального ComfyUI.")
+        mode = req.query.get("mode", "long")
+        if mode not in VIDEO_MODES:
+            raise web.HTTPBadRequest(text="Неизвестный видеораздел.")
+        roles, presets = video_settings_spec(mode)
+        stored = dict(self.video_settings(mode))
+        picks = dict(stored.get("models") or {})
+        tuning = dict(stored.get("tuning") or {})
+        if req.method == "POST":
+            body = await req.json()
+            role = body.get("role")
+            if role in roles:
+                name = body.get("name") or ""
+                if name:
+                    files = await self.studio_files(role)
+                    if name not in files:
+                        raise web.HTTPBadRequest(text="ComfyUI не видит выбранный файл.")
+                    expected = self.studio_lora_fits(role, name)
+                    if not expected and not body.get("force"):
+                        return web.json_response({"warn": f"Имя файла не соответствует роли «{roles[role]}». "
+                                                  "Совместимость с графом не подтверждена. Возможны ошибки генерации. Оставить этот файл на свой риск?"})
+                    picks = dict(self.video_settings(mode).get("models") or {})
+                    picks[role] = name
+                else:
+                    picks.pop(role, None)
+            else:
+                preset, key, value = body.get("preset"), body.get("key"), body.get("value")
+                if preset not in presets or key not in presets[preset]:
+                    raise web.HTTPBadRequest(text="Неизвестный параметр Видеостудии.")
+                samplers, schedulers = await self.sampler_lists() if value not in ("", None) and key in ("sampler", "scheduler") else ([], [])
+                tuning = dict(self.video_settings(mode).get("tuning") or {})
+                values = dict(tuning.get(preset) or {})
+                if value in ("", None):
+                    values.pop(key, None)
+                else:
+                    try:
+                        if key in ("steps", "split") and type(value) is int and 1 <= value <= 100:
+                            values[key] = value
+                        elif (key == "strength" or key.endswith("_strength")) and -10 <= float(value) <= 10:
+                            values[key] = float(value)
+                        elif (key == "sampler" and value in samplers) or (key == "scheduler" and value in schedulers):
+                            values[key] = value
+                        else:
+                            raise ValueError
+                    except (ValueError, TypeError):
+                        raise web.HTTPBadRequest(text="Недопустимое значение параметра.")
+                tuning[preset] = values
+            latest = dict(self.video_settings(mode))
+            if role in roles:
+                latest["models"] = picks
+            else:
+                latest["tuning"] = tuning
+            if mode == "long":
+                self.config.update(studio_settings=latest)
+            else:
+                workspaces = dict(self.config.get("video_workspaces") or {})
+                workspaces[mode] = latest
+                self.config.update(video_workspaces=workspaces)
+            return web.json_response({"ok": True})
 
-    async def generate_long(self, req):
+        role = req.query.get("role")
+        if role in roles:
+            return web.json_response({"files": await self.studio_files(role)})
+        if not self.model_names:
+            await self.resolve_models()
+        samplers, schedulers = await self.sampler_lists()
+        defaults = dict(self.model_names)
+        if "draft_lora" in roles or "action_dmad" in roles:
+            try:
+                loras = await self.studio_files("draft_lora")
+            except web.HTTPServiceUnavailable:
+                loras = []
+            for key in ("draft_lora", "action_dmad"):
+                defaults[key] = next((x for x in loras if self.studio_lora_fits(key, x)), "")
+        return web.json_response({
+            "models": [{"role": role, "title": title, "default": defaults.get(role, ""), "picked": picks.get(role, "")}
+                       for role, title in roles.items()],
+            "presets": presets, "tuning": tuning, "samplers": samplers, "schedulers": schedulers,
+        })
+
+    @staticmethod
+    def studio_lora_fits(role, name):
+        if role == "draft_lora":
+            return bool(STUDIO_DRAFT.search(name))
+        if role == "action_dmad":
+            return catalog.is_action_dmad(name)
+        return catalog.looks_right(role, name)
+
+    async def studio_files(self, role):
+        category = "loras" if role in ("draft_lora", "action_dmad") else next(iter(catalog.VARIANTS[role].values()))["category"]
+        try:
+            _, names = await self.comfy_json("GET", f"/models/{category}")
+        except Exception:
+            raise web.HTTPServiceUnavailable(text="ComfyUI не отвечает")
+        return names or []
+
+    async def h_generate_long(self, req):
+        studio = req.query.get("studio") in ("1", "clip") and req.query.get("kind") != "action" and not self.rh()
+        settings = self.video_settings("clip" if req.query.get("studio") == "clip" else "long") if studio else {}
+        if not studio and req.query.get("kind") != "action":   # the action scenes need the action models instead
+            await self.need_models("long")
+        capture = {"refs": {}, "run": ""}
+        token = LONG_CAPTURE.set(capture)
+        try:
+            return await self.generate_long(req, settings if studio else None)
+        finally:
+            LONG_CAPTURE.reset(token)
+            if capture["run"]:
+                self.keep_long_refs(capture["run"], capture["refs"])
+
+    async def generate_long(self, req, studio_settings=None):
         form, files, prompt, aspect, quality, seed = await self.read_form(req, ("img0", "img1", "img2", "img3", "img4", "img5", "img6", "img7", "img8", "aud0", "aud1", "aud2", "srcvid", "rvid0", "rvid1", "rvid2", "uvid0", "uvid1", "aref0", "aref1") + tuple(f"simg{i}_{j}" for i in range(80) for j in range(5)) + tuple(f"svoice{i}" for i in range(80)) + tuple(f"samp{i}_{j}" for i in range(80) for j in range(2)) + ("rmaud0", "rmaud1", "rmaud2"), need_prompt=False)   # the texts are in the scenes, there is no single prompt
-        self._long_run = re.sub(r"[^A-Za-z0-9]", "", form.get("run", ""))[:32]   # the references are kept even if the request is refused later
+        if capture := LONG_CAPTURE.get():
+            capture["run"] = re.sub(r"[^A-Za-z0-9]", "", form.get("run", ""))[:32]
         try:
             scenes = [(str(x.get("prompt", "")).strip(), float(x.get("sec", 10)), bool(x.get("fresh"))) for x in json.loads(form.get("scenes") or "[]")]
         except (ValueError, TypeError, AttributeError):
@@ -3635,6 +4022,13 @@ class App:
         scenes = [(p, sec, extra, vo) for p, sec, extra, _, vo in scenes]   # vo: the own voice recording of the scene
         test = form.get("test") == "1"   # a size test of one scene: stand-alone, does not touch the other scenes
         action = form.get("kind") == "action"   # action scenes: the action model, 8+4 steps, scene by scene (see wf.action_part_graph)
+        settings = {} if action else (studio_settings or {})
+        project = studio_project_of(form) if studio_settings is not None and not action else None
+        if project:
+            project["folder"] = self.studio_project_folder(project)
+            project["workspace"] = (VIDEO_SCOPE.get() or {}).get("mode", "long")
+        project_meta = {"studio_project": project} if project else {}
+        picks = settings.get("models") or {}
         sing = False
         if action:
             if not form.get("part", "").isdigit():
@@ -3650,6 +4044,10 @@ class App:
             if not sing:
                 await self.need_models("action")
         draft = form.get("draft") == "1" and not test and not action   # quick draft: 4 steps, smaller frame; the finished row is made later with the same seed
+        no_pika = form.get("accel") == "old" and not self.locked()
+        if studio_settings is not None and not action:
+            await self.need_models("long", set(picks) | ({"pika_lora"} if draft or no_pika else set()))
+        models = {**self.model_names, **picks}
         sfx = "_d" if draft else ""
         if form.get("run") and not form.get("seed"):   # one seed for the whole project: the draft and the finished version look alike
             seed = int(hashlib.md5(form["run"].encode()).hexdigest()[:12], 16)
@@ -3675,19 +4073,20 @@ class App:
             start = 0.0
         vocals = None
         if audio and form.get("vocals") == "1":
-            if "vocal_model" in {m["role"] for m in self.missing} or "vocal_model" not in self.model_names:
+            if "vocal_model" not in models or ("vocal_model" not in picks and "vocal_model" in {m["role"] for m in self.missing}):
                 raise web.HTTPBadRequest(text="Для «Только вокал» нужна модель MelBand. Скачайте её в разделе «Настройки».")
-            vocals = self.model_names["vocal_model"]
-        no_pika = form.get("accel") == "old" and not self.locked()   #«Без Pika»: the quality route without a speed LoRA (12 steps), for those whom Pika gives trouble
-        if not action and not no_pika and "pika_lora" in {m["role"] for m in self.missing}:
+            vocals = models["vocal_model"]
+        needs_pika = not action and not no_pika and (not draft or studio_settings is None)
+        if needs_pika and "pika_lora" not in picks and "pika_lora" in {m["role"] for m in self.missing}:
             raise web.HTTPBadRequest(text="Файл Pika (pika_h3_flex_turbo_8step_hd_ref2va) не найден. Скачайте его в разделе «Настройки» или выберите «Без Pika».")
-        fin = None if no_pika or action else self.model_names["pika_lora"]
+        fin = models["pika_lora"] if needs_pika else None
         width, height = wf.resolution(aspect, quality, form)
         dmad = None
         if draft:
-            pass   # a draft has the size the user chose (it may be enough for a clip that is only to be enlarged)
-            _, loras = await self.comfy_json("GET", "/models/loras")
-            dmad = next((n for n in loras or [] if re.search(r"dmad[_\-\s]?4[_\-\s]?step", n, re.I)), None)
+            dmad = picks.get("draft_lora")
+            if not dmad:
+                _, loras = await self.comfy_json("GET", "/models/loras")
+                dmad = next((n for n in loras or [] if STUDIO_DRAFT.search(n)), None)
             if not dmad:
                 raise web.HTTPBadRequest(text="Для черновика нужен файл minimax_h3_DMAD_4step_full_lora в папке loras. Или сделайте сцену сразу в хорошем качестве.")
         extras = self.custom_loras("long")
@@ -3697,10 +4096,12 @@ class App:
                 if not st:
                     continue
                 if key == "dmad":
-                    _, la = await self.comfy_json("GET", "/models/loras")
-                    fn = next((n for n in la or [] if catalog.is_action_dmad(n)), None)
+                    fn = picks.get("action_dmad")
+                    if not fn:
+                        _, la = await self.comfy_json("GET", "/models/loras")
+                        fn = next((n for n in la or [] if catalog.is_action_dmad(n)), None)
                 else:
-                    fn = self.model_names.get("speed_slider_lora")
+                    fn = models.get("speed_slider_lora")
                 if not fn:
                     raise web.HTTPBadRequest(text=f"Нет файла LoRA {'DMAD' if key == 'dmad' else 'Speed Slider'}: выключите её или установите (раздел «Экшн-видео»).")
                 extras = extras + [(fn, st)]
@@ -3708,10 +4109,10 @@ class App:
         sc_lb = [[x[1] for x in sm] if sm else [] for sm in samps]
         scenes = [(wf.lipsync_prompt(p, len(own or images), 0, cam, len(sc_ar[n]) - len(rm_a), sc_lb[n], len(rm_a)), sec, own, vo) for n, (p, sec, own, vo) in enumerate(scenes)]
         part = form.get("part", "")
+        tune = (settings.get("tuning") or {}).get("draft" if draft else "pika" if fin else "quality") or {}
         if part.isdigit():  # one scene at a time: scene k continues from the saved tail of scene k-1
             k = int(part)
             run = re.sub(r"[^A-Za-z0-9]", "", form.get("run", ""))[:32]
-            self._long_run = run
             if not run or k >= len(scenes):
                 raise web.HTTPBadRequest(text="Неверный номер сцены")
             state, cont = None, None
@@ -3738,6 +4139,9 @@ class App:
             if action:
                 _, loras_all = await self.comfy_json("GET", "/models/loras")
                 dmad_a = next((n for n in loras_all or [] if catalog.is_action_dmad(n)), None)
+                if scope := VIDEO_SCOPE.get():
+                    scope["action_dmad"] = dmad_a or self.video_model_override("action_dmad")
+                dmad_a = dmad_a or self.video_model_override("action_dmad")
                 if not dmad_a:
                     raise web.HTTPBadRequest(text="Для экшн-видео нужен файл DMAD (minimax_h3_dmad_full_dareties_v4_step600_comfy.safetensors) в папке loras. Он описан в разделе «Экшн-видео».")
                 a_loras = [(dmad_a, lora_strength(form, "dmad", 0.8))]
@@ -3768,28 +4172,34 @@ class App:
                         was_res = None
                     if not was_res or was_res == f"{width}×{height}":
                         end_state = await self.upload_state(old_end, f"h3s_long_{run}_{k}_end{sfx}.latent")
-            graph, stages = wf.long_part_graph(self.model_names, scenes, k, width, height, seed, images, audio, start,
+            graph, stages = wf.long_part_graph(models, scenes, k, width, height, seed, images, audio, start,
                                                dmad if draft else fin, extras, "match", vocals, state,
                                                await self.preview_opts("long") if form.get("preview") != "0" else None, cont, form.get("src_project") == "1", fresh, draft, rvids,
                                                quiet=form.get("quiet") == "1", audios=sc_ar[k], end_state=end_state)
+            name = studio_video_name(k, draft=draft, test=test)
+            tag_studio_outputs(graph, project, name)
             plan = wf.long_plan([sc[1] for sc in scenes], cont_first=bool(cont) or form.get("src_project") == "1", fresh=fresh)
             anchored = bool(end_state) and wf.can_anchor(plan[k]["total"], 0 if ((k == 0 and not cont) or (k < len(fresh) and fresh[k])) else plan[k]["ov"], plan[k + 1]["ov"])
             sub = f"сцена {k + 1} из {len(scenes)}" + (" · музыка" if audio else " · звук от модели")
             return await self.queue(graph, stages, {
                 "mode": "long", "sub": sub + (" · черновик" if draft else f" · проба {width}×{height}" if test else ""), "prompt": scenes[k][0], "aspect": aspect, "q": quality,
                 "len": round((plan[k]["total"] - plan[k]["ov"]) / wf.FPS, 1), "res": f"{width}×{height}", "seed": seed,
-                "long": {"run": run, "part": k, "n": len(scenes), "draft": draft, "test": test, "anchored": anchored}})
-        graph, stages = wf.long_graph(self.model_names, scenes, width, height, seed, images, audio, start,
+                "long": {"run": run, "part": k, "n": len(scenes), "draft": draft, "test": test, "anchored": anchored},
+                **({**project_meta, "studio_video_name": name} if project else {})},
+                studio_tune=tune, studio_lora=dmad if draft else fin)
+        graph, stages = wf.long_graph(models, scenes, width, height, seed, images, audio, start,
                                       dmad if draft else fin, extras, "match", vocals, await self.preview_opts("long") if form.get("preview") != "0" else None, fresh, False, draft, rvids, (rm_a + arefs)[:3])
+        name = studio_video_name(draft=draft)
+        tag_studio_outputs(graph, project, name)
         run = re.sub(r"[^A-Za-z0-9]", "", form.get("run", ""))[:32]
-        self._long_run = run
         total = wf.long_plan([sc[1] for sc in scenes], fresh=fresh)[-1]["acc"] / wf.FPS
         sub = f"{len(scenes)} сцен · {len(images)} карт." + (", музыка" if audio else ", звук от модели") + (" · черновик" if draft else "")
         meta = {"mode": "long", "sub": sub, "prompt": "\n\n".join(sc[0] for sc in scenes), "aspect": aspect, "q": quality,
-                "len": round(total, 1), "res": f"{width}×{height}", "seed": seed}
+                "len": round(total, 1), "res": f"{width}×{height}", "seed": seed,
+                **({**project_meta, "studio_video_name": name} if project else {})}
         if run:
             meta["long"] = {"run": run, "part": len(scenes) - 1, "n": len(scenes), "all": True}
-        return await self.queue(graph, stages, meta)
+        return await self.queue(graph, stages, meta, studio_tune=tune, studio_lora=dmad if draft else fin)
 
     async def h_long_state(self, req):
         """Which scenes of a long video project have a saved continuation point (so the project can go on after a restart)."""
@@ -5606,10 +6016,12 @@ class App:
             text = form["raw_prompt"].strip()
         pika = None
         if form.get("accel") == "pika":
-            if "pika_lora" in {m["role"] for m in self.missing}:
+            if not self.video_model_override("pika_lora") and "pika_lora" in {m["role"] for m in self.missing}:
                 raise web.HTTPBadRequest(text="Файл Pika (pika_h3_flex_turbo_8step_hd_ref2va) не найден в ComfyUI. "
                                               "Скачайте его в разделе «Настройки» или выберите обычное ускорение.")
             pika = self.model_names["pika_lora"]
+        if scope := VIDEO_SCOPE.get():
+            scope["pika"] = bool(pika)
         names = self.model_names
         if form.get("unet"):   # another base model for this job (tests): only a file this ComfyUI really has
             try:
@@ -5675,6 +6087,9 @@ class App:
             s = {"faithful": False, "dmad": dmad, "speed": speed}
         else:
             s = await self.action_setup()
+        if scope := VIDEO_SCOPE.get():
+            scope["action_dmad"] = s["dmad"] or self.video_model_override("action_dmad")
+            s["dmad"] = scope["action_dmad"]
         loras = []
         for key, name, default in (("dmad", s["dmad"], 0.8), ("speed", s["speed"], 4.0)):
             v = lora_strength(form, key, default)  # the user can switch them off or change the strength
@@ -6642,15 +7057,28 @@ class App:
                                   "default": str(self.default_results_dir()),
                                   "output": str(self.output_dir) if self.output_dir else None})
 
-    async def h_results_open(self, _req):
+    async def h_results_open(self, req):
         """Open the folder where ComfyUI puts the results (the one place of the files; with a copy switched on, the copy folder is next to it)."""
-        d = Path(self.output_dir) if self.output_dir else self.results_dir()
+        project_id = req.query.get("project")
+        if project_id:
+            d = None
+            for item in self.library.items:
+                if (item.get("studio_project") or {}).get("id") != project_id:
+                    continue
+                path = self.file_path(item)
+                if path and path.is_file():
+                    d = path.parent
+                    break
+            if d is None:
+                raise web.HTTPNotFound(text="Папка проекта недоступна на этом компьютере. Проверьте, есть ли готовые результаты проекта на локальном диске.")
+        else:
+            d = Path(self.output_dir) if self.output_dir else self.results_dir()
         if not d.is_dir():
             raise web.HTTPBadRequest(text="Папка с результатами программе не известна: откройте output вашего ComfyUI сами.")
         try:
             subprocess.Popen(["explorer", str(d)])
-        except Exception:
-            pass
+        except OSError as e:
+            raise web.HTTPServiceUnavailable(text="Не удалось открыть папку в Проводнике.") from e
         return web.json_response({"ok": True, "path": str(d)})
 
     def locked(self):
@@ -7397,9 +7825,13 @@ def send_to_recycle_bin(paths):
     return [p for p in paths if not p.exists()]
 
 
+APP_STATE = web.AppKey("workspace_state", App)
+
+
 def build_app(comfy_override=None):
     state = App(comfy_override)
     app = web.Application(client_max_size=300 * 1024 * 1024)
+    app[APP_STATE] = state
     app.on_startup.append(state.start)
     app.on_cleanup.append(state.stop)
     app.add_routes([
@@ -7470,7 +7902,7 @@ def build_app(comfy_override=None):
         web.post("/api/search-web", state.h_search_web),
         web.post("/api/report", state.h_report),
         web.post("/api/setup/reset", state.h_setup_reset),
-        web.post("/api/generate/video", state.h_generate_video),
+        web.post("/api/generate/video", state.video_route("video", state.h_generate_video)),
         web.post("/api/generate/krea", state.image_route(state.h_generate_krea)),
         web.get("/api/rh_images", state.h_rh_images),
         web.post("/api/rh_images", state.h_rh_images),
@@ -7507,7 +7939,7 @@ def build_app(comfy_override=None):
         web.post("/api/update/install", state.h_update_install),
         web.post("/api/generate/qwen", state.image_route(state.h_generate_qwen)),
         web.post("/api/generate/inpaint", state.image_route(state.h_generate_inpaint)),
-        web.post("/api/generate/lipsync", state.h_generate_lipsync),
+        web.post("/api/generate/lipsync", state.video_route("lipsync", state.h_generate_lipsync)),
         web.get("/api/nodes", state.h_nodes),
         web.get("/api/models/files", state.h_models_files),
         web.post("/api/models/pick", state.h_models_pick),
@@ -7526,21 +7958,23 @@ def build_app(comfy_override=None):
         web.post("/api/generate/custom", state.h_generate_custom),
         web.get("/api/loras/custom", state.h_loras_custom),
         web.post("/api/loras/custom", state.h_loras_custom_set),
-        web.post("/api/generate/refs", state.h_generate_refs),
-        web.post("/api/generate/actor", state.h_generate_actor),
-        web.post("/api/generate/swap", state.h_generate_swap),
-        web.post("/api/generate/long", state.h_generate_long),
+        web.post("/api/generate/refs", state.video_route("refs", state.h_generate_refs)),
+        web.post("/api/generate/actor", state.video_route("actor", state.h_generate_actor)),
+        web.post("/api/generate/swap", state.video_route("swap", state.h_generate_swap)),
+        web.post("/api/generate/long", state.video_route("long", state.h_generate_long)),
         web.post("/api/montage", state.h_montage),
         web.post("/api/montage_ff", state.h_montage_ff),
         web.get("/api/ffmpeg", state.h_ffmpeg),
         web.get("/api/thumb/{id}", state.h_thumb),
         web.post("/api/export_to", state.h_export_to),
         web.get("/api/long/state", state.h_long_state),
+        web.get("/api/long/settings", state.h_studio_settings),
+        web.post("/api/long/settings", state.h_studio_settings),
         web.get("/api/long/project", state.h_long_project),
         web.post("/api/long/project", state.h_long_project),
         web.get("/api/long/ref/{run}/{name}", state.h_long_ref),
         web.post("/api/long/stage", state.h_long_stage),
-        web.post("/api/generate/action", state.h_generate_action),
+        web.post("/api/generate/action", state.video_route("action", state.h_generate_action)),
         web.get("/api/action/info", state.h_action_info),
         web.get("/api/cloud", state.h_cloud_get),
         web.post("/api/cloud", state.h_cloud_set),

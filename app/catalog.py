@@ -77,6 +77,8 @@ FILE_ALIASES = {
     "h3_upscaler_lms_v0.1.safetensors": ("h3_upscaler_lms_v0.1_fp32.safetensors",),
 }
 
+FLUX2_FULL_VAE = _m("Comfy-Org/flux2-dev", "split_files/vae/flux2-vae.safetensors", 0.34, "vae", sub=IMG_SUB)
+
 VARIANTS = {
     "fast_unet": {
         "int8": _m("FastVideo/FastVideo-FastH3-Comfy",
@@ -232,6 +234,7 @@ VARIANTS = {
     },
     "moss_vae": {
         "small": _m("Comfy-Org/MOSS-Image", "vae/flux2-vae_small.safetensors", 0.25, "vae", sub=IMG_SUB),
+        "full": FLUX2_FULL_VAE,
     },
     "moss_edit_lora": {
         "r64": _m("Comfy-Org/MOSS-Image", "loras/moss_image_edit_lora_rank_64_bf16.safetensors", 0.3, "loras", sub=IMG_SUB),
@@ -246,7 +249,7 @@ VARIANTS = {
                    "text_encoders", sub=IMG_SUB),
     },
     "flux_vae": {
-        "bf16": _m("Comfy-Org/flux2-dev", "split_files/vae/flux2-vae.safetensors", 0.34, "vae", sub=IMG_SUB),
+        "bf16": FLUX2_FULL_VAE,
     },
 }
 
@@ -304,6 +307,7 @@ VARIANT_LABELS = {
     "h3img_unet": {"w4a8": "лёгкая W4A8 (12,5 ГБ)", "int8": "обычная int8 (21 ГБ)"},
     "moss_unet": {"int8": "обычная int8 (5,4 ГБ)", "bf16": "полная bf16 (10,2 ГБ)"},
     "moss_clip": {"w4a8": "лёгкий W4A8 (7,3 ГБ)", "int8": "int8 (9,7 ГБ, чуть точнее)"},
+    "moss_vae": {"small": "Small (0,25 ГБ)", "full": "Полный FLUX.2 (0,34 ГБ)"},
 }
 
 # LoRA from the original action workflow that has no public download; used when the user has it
@@ -360,7 +364,7 @@ ROLE_TITLES = {
     "h3img_vae": "VAE для MiniMax H3 Image",
     "moss_unet": "Основная модель — MOSS-Image (по тексту и правка)",
     "moss_clip": "Текстовый энкодер MOSS-Image (Qwen 3.5 9B)",
-    "moss_vae": "VAE для MOSS-Image (FLUX.2 small)",
+    "moss_vae": "VAE для MOSS-Image (FLUX.2)",
     "moss_edit_lora": "LoRA правки для MOSS-Image (Edit)",
 }
 
@@ -390,6 +394,12 @@ MODE_ROLES = {
     "upscale": ["seedvr_unet", "seedvr_vae"],
     "relayvsr": ["relayvsr_unet", "relayvsr_vae"],
 }
+IMAGE_MODES = frozenset({"krea", "kreareal", "qwen", "flux", "h3img", "moss"})
+IMAGE_MODEL_ROLES = frozenset(
+    role for mode in IMAGE_MODES for role in MODE_ROLES[mode]
+    if role.endswith(("_unet", "_clip", "_vae", "_lora"))
+)
+
 # Small extras downloaded with a mode but not required to run it.
 MODE_OPTIONAL = {
     "video": ["sla_lora"],
