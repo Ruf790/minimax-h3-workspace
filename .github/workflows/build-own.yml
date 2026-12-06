@@ -1,10 +1,11 @@
-# Personal (unsigned) build of the modified version: push a tag like own-2.7.2-1.
+# Personal (unsigned) build of the modified version: runs on every push to the own-build branch (or by hand).
 # The installer is attached to a DRAFT release of this fork (visible only to the owner).
 name: Build own (unsigned)
 
 on:
   push:
-    tags: ["own-*"]
+    branches: ["own-build"]
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -33,7 +34,9 @@ jobs:
         with:
           files: app/build/output/Minimax.H3.Workspace-Setup.exe
           draft: true
-          name: "Изменённая сборка ${{ github.ref_name }} (Плавность + ×2)"
+          tag_name: own-2.7.2-${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          name: "Изменённая сборка 2.7.2-${{ github.run_number }} (Плавность + ×2)"
           body: |
             Неофициальная изменённая сборка. Автор программы: Yuliya Padina, https://github.com/Yuliya1310/minimax-h3-workspace
             Добавлено: «Плавность» (RIFE 48/60 fps) и автоувеличение ×2 RelayVSR. Установщик не подписан.
