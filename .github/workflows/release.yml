@@ -73,8 +73,27 @@ jobs:
           $signature = Get-AuthenticodeSignature -LiteralPath 'signed/Minimax.H3.Workspace-Setup.exe'
           if ($signature.Status -ne 'Valid') { throw "Invalid Authenticode signature: $($signature.Status)" }
 
-      - name: Publish the release with the signed installer
+      - name: Check whether the release is already published
+        id: release-state
         if: ${{ env.SIGNPATH_CONFIGURED == 'true' }}
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $headers = @{ Authorization = "Bearer $env:GH_TOKEN" }
+          $url = "$env:GITHUB_API_URL/repos/$env:GITHUB_REPOSITORY/releases/tags/$env:GITHUB_REF_NAME"
+          $release = Invoke-WebRequest -Uri $url -Headers $headers -SkipHttpErrorCheck
+          if ($release.StatusCode -eq 404) {
+            "publish=true" >> $env:GITHUB_OUTPUT
+          } elseif ($release.StatusCode -eq 200) {
+            $draft = ($release.Content | ConvertFrom-Json).draft
+            "publish=$($draft.ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
+          } else {
+            throw "Could not check the release (HTTP $($release.StatusCode))"
+          }
+
+      - name: Publish the release with the signed installer
+        if: ${{ steps.release-state.outputs.publish == 'true' }}
         uses: softprops/action-gh-release@v2
         with:
           files: signed/Minimax.H3.Workspace-Setup.exe
