@@ -5,7 +5,6 @@ Nothing here needs extra packages: CPU load comes from GetSystemTimes, RAM from 
 
 import ctypes
 import shutil
-import subprocess
 import time
 from pathlib import Path
 
@@ -60,24 +59,18 @@ class Monitor:
         return {"total_gb": round(total, 1), "used_gb": round(total - m.ullAvailPhys / GB, 1)}
 
     @staticmethod
-    def gpu():
-        try:
-            out = subprocess.run(
-                ["nvidia-smi", "--query-gpu=name,utilization.gpu,memory.used,memory.total,temperature.gpu,power.draw,power.limit",
-                 "--format=csv,noheader,nounits"],
-                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, timeout=4,
-                creationflags=engine.CREATE_NO_WINDOW).stdout
-        except Exception:
-            return None
-        rows = [[x.strip() for x in line.split(",")] for line in out.strip().splitlines() if line.strip()]
-        if not rows:
-            return None
-        r = max(rows, key=lambda r: _num(r[3]) or 0)  # the card with the most memory is the one in use
-        used, total = _num(r[2]), _num(r[3])
-        return {"name": r[0].replace("NVIDIA GeForce ", ""), "util": _num(r[1]),
-                "vram_used_gb": round(used / 1024, 1) if used is not None else None,
-                "vram_total_gb": round(total / 1024, 1) if total is not None else None,
-                "temp": _num(r[4]), "power": _num(r[5]), "power_limit": _num(r[6])}
+    def gpus():
+        rows = engine.nvidia_rows("uuid,index,pci.bus_id,name,utilization.gpu,memory.used,memory.total,temperature.gpu,power.draw,power.limit")
+        cards = []
+        for r in rows:
+            if len(r) != 10 or not r[0].startswith("GPU-"):
+                continue
+            used, total = _num(r[5]), _num(r[6])
+            cards.append({"uuid": r[0], "index": r[1], "pci": r[2], "name": r[3].replace("NVIDIA GeForce ", ""),
+                          "util": _num(r[4]), "vram_used_gb": round(used / 1024, 1) if used is not None else None,
+                          "vram_total_gb": round(total / 1024, 1) if total is not None else None,
+                          "temp": _num(r[7]), "power": _num(r[8]), "power_limit": _num(r[9])})
+        return cards
 
     @staticmethod
     def disk(path):
@@ -94,6 +87,6 @@ class Monitor:
         """At most one reading per second, however many windows ask."""
         if self._cache and time.monotonic() - self._at < 1.0:
             return self._cache
-        self._cache = {"cpu": self.cpu_percent(), "ram": self.ram(), "gpu": self.gpu(), "disk": self.disk(disk_path)}
+        self._cache = {"cpu": self.cpu_percent(), "ram": self.ram(), "gpus": self.gpus(), "disk": self.disk(disk_path)}
         self._at = time.monotonic()
         return self._cache

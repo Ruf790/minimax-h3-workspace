@@ -47,6 +47,20 @@ class Config:
 
 # ---------- hardware ----------
 
+def nvidia_rows(fields, timeout=4):
+    try:
+        result = subprocess.run(
+            ["nvidia-smi", f"--query-gpu={fields}", "--format=csv,noheader,nounits"],
+            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, timeout=timeout,
+            creationflags=CREATE_NO_WINDOW,
+        )
+    except (OSError, UnicodeError, subprocess.TimeoutExpired):
+        return []
+    if result.returncode:
+        return []
+    return [[part.strip() for part in line.split(",")] for line in result.stdout.splitlines() if line.strip()]
+
+
 def detect_hardware(install_dir=None):
     hw = {"nvidia": False, "gpu": None, "vram_gb": 0, "compute_cap": 0, "driver": 0, "ram_gb": 0, "disk_free_gb": None}
     try:
@@ -486,10 +500,11 @@ def parse_flags(text):
 
 
 class ComfyProcess:
-    def __init__(self, comfy_root, log_path, extra_args=()):
+    def __init__(self, comfy_root, log_path, extra_args=(), gpu_uuid=""):
         self.root = Path(comfy_root)
         self.extra_args = list(extra_args)
         self.log_path = log_path
+        self.gpu_uuid = gpu_uuid
         self.proc = None
         self.port = None
 
@@ -512,8 +527,11 @@ class ComfyProcess:
         except OSError:
             pass
         log = open(self.log_path, "w", encoding="utf-8", errors="replace")
+        env = local_env(self.root)
+        if self.gpu_uuid:
+            env["CUDA_VISIBLE_DEVICES"] = self.gpu_uuid
         self.proc = subprocess.Popen(args, cwd=self.root, stdout=log, stderr=subprocess.STDOUT,
-                                     creationflags=CREATE_NO_WINDOW, env=local_env(self.root))
+                                     creationflags=CREATE_NO_WINDOW, env=env)
 
     @staticmethod
     def kill_orphans(py):

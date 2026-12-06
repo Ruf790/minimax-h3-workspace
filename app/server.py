@@ -257,10 +257,14 @@ def studio_project_of(form):
         return None
     title = form.get("studio_project_name", "").strip()[:100] or "Проект Видеостудии"
     folder_title = form.get("studio_project_folder", "").strip()[:70] or title
+    return {"id": project_id, "name": title, "folder_title": safe_project_folder(folder_title)}
+
+
+def safe_project_folder(folder_title):
     folder = re.sub(r'[^\w .()-]', '_', folder_title).strip(" .")[:70].rstrip(" .") or "Проект"
     if re.fullmatch(r"CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9]", folder.split(".", 1)[0].strip(), re.I):
         folder = "Проект " + folder
-    return {"id": project_id, "name": title, "folder_title": folder}
+    return folder
 
 
 def studio_video_name(part=None, *, draft=False, test=False):
@@ -420,6 +424,7 @@ class App:
         self.reflab = reflab.Store(DATA_DIR / "reflab")
         self.output_dir = None
         self.comfy_online = False
+        self.comfy_device = ("", {})
         self.process = None  # engine.ComfyProcess in managed mode
         self._bg = set()  # background tasks (kept so they are not garbage collected)
         self.installer = None
@@ -586,11 +591,19 @@ class App:
         """The button «Запустить ещё раз» on the main screen."""
         if self.config.get("engine") != "managed" or self.installer or getattr(self, "comfy_updating", False):
             return web.json_response({"error": "Сейчас это сделать нельзя."}, status=409)
-        if self.process:
-            await asyncio.to_thread(self.process.stop)
-        self.start_managed()
-        await self.watch_start()
-        return web.json_response({"ok": not self.start_problem, "problem": self.start_problem})
+        if self.jobs or await self.comfy_busy():
+            return web.json_response({"error": "Дождитесь окончания генераций и очистки очереди, затем перезапустите ComfyUI."}, status=409)
+        if getattr(self, "comfy_restarting", False):
+            return web.json_response({"error": "ComfyUI уже перезапускается."}, status=409)
+        self.comfy_restarting = True
+        try:
+            if self.process:
+                await asyncio.to_thread(self.process.stop)
+            self.start_managed()
+            await self.watch_start()
+            return web.json_response({"ok": not self.start_problem, "problem": self.start_problem})
+        finally:
+            self.comfy_restarting = False
 
     async def stop(self, _app):
         self.ws_task.cancel()
@@ -605,7 +618,11 @@ class App:
         root = self.comfy_root()
         engine.disable_duplicate_packs(root / "ComfyUI" / "custom_nodes")
         flags, _err = engine.parse_flags(self.config.get("comfy_flags"))
-        self.process = engine.ComfyProcess(root, DATA_DIR / "comfyui.log", flags or [])
+        selected = self.config.get("comfy_gpu_uuid") or ""
+        available = {row[0] for row in engine.nvidia_rows("uuid")} if selected else set()
+        gpu_uuid = selected if selected in available else ""
+        self.comfy_device = ("", {})
+        self.process = engine.ComfyProcess(root, DATA_DIR / "comfyui.log", flags or [], gpu_uuid=gpu_uuid)
         self.process.start()
         self.output_dir = root / "ComfyUI" / "output"
 
@@ -770,6 +787,7 @@ class App:
         argv = data["system"].get("argv", [])
         if "--output-directory" in argv:
             self.output_dir = Path(argv[argv.index("--output-directory") + 1])
+        self.comfy_device = (self.comfy, (data.get("devices") or [{}])[0])
         return data
 
     async def comfy_ws_loop(self):
@@ -905,6 +923,9 @@ class App:
                   for f in lst if isinstance(f, dict) and "filename" in f]
         files = [f for _, f in tagged]
         node_of = {id(f): nid for nid, f in tagged}
+        if (job.get("meta") or {}).get("_inpaint_blend"):
+            await self.finish_inpaint_blend(job, outputs)
+            return
         if (job.get("meta") or {}).get("td"):   # a 3D model: the path of the file is in the text output of Save 3D
             await self.finish_td(job, outputs)
             return
@@ -1015,19 +1036,31 @@ class App:
             return bool(v)
         return self.config.get("engine") != "external"
 
+    def project_results_path(self, project_id):
+        chosen = (self.config.get("studio_project_paths") or {}).get(project_id)
+        return Path(chosen) if chosen else None
+
     async def archive_item(self, item):
         """Copy the finished file of a library item into the program's own results folder."""
-        if not self.keep_copies() or item.get("local") and Path(item["local"]).exists():
+        project = item.get("studio_project")
+        chosen = self.project_results_path(project["id"]) if project else None
+        existing = self.file_path(item) if project and not chosen else None
+        if not (chosen or (project and not (existing and existing.is_file())) or self.keep_copies()):
+            return False
+        if item.get("local") and Path(item["local"]).is_file():
             return False
         f = item["file"]
         if f.get("type") == "local":
             return False
         reserved = None
         try:
-            dest_dir = self.results_dir()
-            if project := item.get("studio_project"):
+            dest_dir = chosen or self.results_dir()
+            if project and not chosen:
                 dest_dir = dest_dir / "Проекты" / project["folder"]
             dest_dir.mkdir(parents=True, exist_ok=True)
+            src = self.output_dir / f.get("subfolder", "") / f["filename"] if self.output_dir and f.get("type") == "output" else None
+            if src and src.is_file() and src.parent == dest_dir:
+                return False
             dest = dest_dir / f"{str(item.get('date', ''))[:10].replace('-', '')}_{item['id']}_{f['filename']}"
             if project and (title := item.get("studio_video_name")):
                 for candidate in studio_video_paths(dest_dir, title, Path(f["filename"]).suffix):
@@ -1037,8 +1070,7 @@ class App:
                         continue
                     dest = reserved = candidate
                     break
-            src = self.output_dir / f.get("subfolder", "") / f["filename"] if self.output_dir and f.get("type") == "output" else None
-            if src and src.exists():
+            if src and src.is_file():
                 await asyncio.to_thread(shutil.copy2, src, dest)
             else:   # output folder unknown (own ComfyUI): take the file from ComfyUI itself
                 params = {"filename": f["filename"], "subfolder": f.get("subfolder", ""), "type": f.get("type", "output")}
@@ -1461,7 +1493,45 @@ class App:
     async def h_system(self, _req):
         """CPU / RAM / GPU / disk readings for the sidebar."""
         where = self.output_dir or self.config.get("install_dir") or HOME
-        return web.json_response(await asyncio.to_thread(self.monitor.sample, where))
+        readings = await asyncio.to_thread(self.monitor.sample, where)
+        settings = self.gpu_settings(readings["gpus"])
+        gpu = next((card for card in readings["gpus"] if card["uuid"] == settings["active_uuid"]), None)
+        # With one card and no engine reporting, the sidebar can still show that computer's hardware.
+        if gpu is None and not settings["active_name"] and len(readings["gpus"]) == 1 and not settings["remote"]:
+            gpu = readings["gpus"][0]
+        return web.json_response({**readings, "gpu": gpu, "gpu_settings": settings})
+
+    def gpu_settings(self, cards):
+        configured = self.config.get("comfy_gpu_uuid") or ""
+        managed = self.config.get("engine") == "managed"
+        remote = urllib.parse.urlparse(self.comfy).hostname not in ("127.0.0.1", "localhost", "::1", None)
+        applied = getattr(self.process, "gpu_uuid", "") if managed else ""
+        url, device = self.comfy_device
+        if url != self.comfy:
+            device = {}
+        name = gpu_name(device.get("name", ""))
+        active = ""
+        if not remote and device.get("type") == "cuda":
+            label = name.removeprefix("NVIDIA GeForce ").casefold()
+            matches = [card for card in cards if card["name"].casefold() == label]
+            if applied and any(card["uuid"] == applied for card in matches):
+                active = applied
+            elif len(matches) == 1:
+                active = matches[0]["uuid"]
+        return {"managed": managed, "remote": remote, "selected": configured, "applied": applied,
+                "pending": managed and configured != applied, "active_name": name, "active_uuid": active}
+
+    async def h_comfy_gpu_set(self, req):
+        if self.config.get("engine") != "managed":
+            raise web.HTTPBadRequest(text="Для своего ComfyUI видеокарту выбирают при запуске самого движка.")
+        if getattr(self, "comfy_restarting", False):
+            raise web.HTTPConflict(text="Дождитесь окончания перезапуска ComfyUI.")
+        value = (await req.json()).get("uuid")
+        cards = await asyncio.to_thread(self.monitor.gpus)
+        if not isinstance(value, str) or (value and value not in {card["uuid"] for card in cards}):
+            raise web.HTTPBadRequest(text="Эта видеокарта сейчас недоступна.")
+        self.config.update(comfy_gpu_uuid=value)
+        return web.json_response(self.gpu_settings(cards))
 
     # ---------- first-run setup ----------
 
@@ -2094,9 +2164,9 @@ class App:
             graph, seed = rhlib.build(cid, {k: form.get(k) for k in ("prompt", "duration", "aspect", "mp", "speed", "dmad", "seed", "ref_size")}, files)
         except (ValueError, KeyError) as e:
             return web.json_response({"error": f"Неверные значения: {e}"}, status=400)
-        return await self.rh_launch(rh, cid, graph, seed, wf_id, form.get("instance"), form.get("prompt", ""), form.get("aspect", "16:9"), form.get("duration"))
+        return await self.rh_launch(rh, cid, graph, seed, wf_id, form.get("instance"), form.get("prompt", ""), form.get("aspect", "16:9"), form.get("duration"), form=form)
 
-    async def rh_launch(self, rh, cid, graph, seed, wf_id, inst, prompt, aspect, duration, final_mp=None, sub=None, extra=None):
+    async def rh_launch(self, rh, cid, graph, seed, wf_id, inst, prompt, aspect, duration, final_mp=None, sub=None, extra=None, *, form=None):
         """Send a ready graph of a library card to RunningHub and watch the task."""
         inst = inst if inst in cloud.INSTANCE_TYPES else "default"
         ids = dict(self.config.get("rh_cards") or {})
@@ -2120,6 +2190,9 @@ class App:
                        "t0": datetime.now().timestamp(), "wf": wf_id, "out": rhlib.CARDS[cid].get("out")}}
         if extra:
             meta.update(extra)
+        if project := studio_project_of(form or {}):
+            workspace = {"studio": "rhlong", "video": "video", "lipsync": "lipsync"}.get(cid, "rh" + cid)
+            meta["studio_project"] = {**project, "folder": self.studio_project_folder(project), "workspace": workspace}
         self.jobs[pid] = {"prompt_id": pid, "state": "queued", "stages": {}, "stage": None, "meta": meta, "task": task}
         asyncio.create_task(self.poll_cloud(rh, pid))
         return web.json_response({"prompt_id": pid, "seed": seed})
@@ -2146,7 +2219,7 @@ class App:
                                                  "speed": 0.0 if speed is None else speed}, files)
         except (ValueError, KeyError) as e:
             return web.json_response({"error": f"Неверные значения: {e}"}, status=400)
-        return await self.rh_launch(rh, "action", graph, seed, wf_id, form.get("instance"), prompt, aspect, seconds)
+        return await self.rh_launch(rh, "action", graph, seed, wf_id, form.get("instance"), prompt, aspect, seconds, form=form)
 
     async def h_generate_rhactionsc(self, req):
         """The «Экшн-видеостудия» page of the RunningHub library: also serves the RunningHub «Видеостудия» and «Создание клипа». The UI sends one scene per task (part=k); scene k>0 gets the last
@@ -2251,7 +2324,7 @@ class App:
                 return web.json_response({"error": f"Неверные значения: {e}"}, status=400)
             return await self.rh_launch(rh, cid, graph, seed, wf_id, form.get("instance"), text, aspect, total, final_mp=width * height / 1048576,
                                         sub=f"сцена {int(part) + 1} из {len(raw)} · RunningHub",
-                                        extra={"long": {"run": form.get("run", ""), "part": int(part), "n": len(raw), "draft": False, "test": False, "kind": "action"}})
+                                        extra={"long": {"run": form.get("run", ""), "part": int(part), "n": len(raw), "draft": False, "test": False, "kind": "action"}}, form=form)
         try:
             graph, seed = rhlib.build(cid, {"prompt": wf.lipsync_prompt(text, len(images), 0, cam, n_voice, ([""] * 0 + labs) if cid == "studio" else (), n_rmv if cid == "studio" else 0), "width": width, "height": height,
                                                    "frames": wf.frames(total), "model": amodel, "pika": form.get("apika") == "1",
@@ -2261,7 +2334,7 @@ class App:
             return web.json_response({"error": f"Неверные значения: {e}"}, status=400)
         return await self.rh_launch(rh, cid, graph, seed, wf_id, form.get("instance"), text, aspect, total, final_mp=width * height / 1048576,
                                     sub=(f"экшн · сцена {int(part) + 1} из {len(raw)} · RunningHub" if one else None),
-                                    extra=({"long": {"run": form.get("run", ""), "part": int(part), "n": len(raw), "draft": False, "test": False, "kind": "action"}} if one else None))
+                                    extra=({"long": {"run": form.get("run", ""), "part": int(part), "n": len(raw), "draft": False, "test": False, "kind": "action"}} if one else None), form=form)
 
     async def h_generate_rhlipsync(self, req):
         """The «Lipsync» page of the RunningHub library: the same form as the local page (the audio clip is already cut there)."""
@@ -2300,7 +2373,7 @@ class App:
                                                   "accel": form.get("rh_accel") == "1"}, rfiles)
         except (ValueError, KeyError) as e:
             return web.json_response({"error": f"Неверные значения: {e}"}, status=400)
-        return await self.rh_launch(rh, "lipsync", graph, seed, wf_id, form.get("instance"), prompt, aspect, seconds, final_mp)
+        return await self.rh_launch(rh, "lipsync", graph, seed, wf_id, form.get("instance"), prompt, aspect, seconds, final_mp, form=form)
 
     async def h_generate_rhvideo(self, req):
         """The «Image-to-Video» page of the RunningHub library (Fast Video): text, first frame, first + last frame, a loop."""
@@ -2325,7 +2398,7 @@ class App:
         except (ValueError, KeyError) as e:
             return web.json_response({"error": f"Неверные значения: {e}"}, status=400)
         sub = "Зацикленное видео" if loop else "Кадр → кадр" if last else "Изображение → видео" if first else "Текст → видео"
-        return await self.rh_launch(rh, "video", graph, seed, wf_id, form.get("instance"), prompt, aspect, seconds, sub=sub + " · RunningHub")
+        return await self.rh_launch(rh, "video", graph, seed, wf_id, form.get("instance"), prompt, aspect, seconds, sub=sub + " · RunningHub", form=form)
 
     async def h_generate_rhrefs(self, req):
         """The «Референсы» page of the RunningHub library: the same form as the local page, the graph is the ready RunningHub workflow."""
@@ -2349,7 +2422,7 @@ class App:
                                                "accel": form.get("rh_accel") == "1"}, files)
         except (ValueError, KeyError) as e:
             return web.json_response({"error": f"Неверные значения: {e}"}, status=400)
-        return await self.rh_launch(rh, "refs", graph, seed, wf_id, form.get("instance"), prompt, aspect, seconds)
+        return await self.rh_launch(rh, "refs", graph, seed, wf_id, form.get("instance"), prompt, aspect, seconds, form=form)
 
     async def rh_finish(self, rh, item, video):
         """The facts about one finished RunningHub video: time, cost (Wallet before/after), card, size, task number."""
@@ -2435,7 +2508,10 @@ class App:
                     video = (next((o for o in vids if str(o.get("nodeId")) == str(out_node)), None) or (vids[-1] if vids else None)) if out_node else (vids[0] if vids else None)
                     if not video:
                         raise cloud.CloudError("RunningHub не вернул видео")
-                    dest = DATA_DIR / "cloud" / f'{pid}.mp4'
+                    folder = DATA_DIR / "cloud"
+                    if project := job["meta"].get("studio_project"):
+                        folder = self.project_results_path(project["id"]) or (self.results_dir() / "Проекты" / project["folder"])
+                    dest = folder / f'{pid}.mp4'
                     dest.parent.mkdir(parents=True, exist_ok=True)
                     async with self.session.get(video["fileUrl"]) as r:
                         dest.write_bytes(await r.read())
@@ -2521,7 +2597,7 @@ class App:
         for i, o in enumerate(pics):
             folder = DATA_DIR / "cloud"
             if project := job["meta"].get("studio_project"):
-                folder = folder / "Проекты" / project["folder"]
+                folder = self.project_results_path(project["id"]) or (folder / "Проекты" / project["folder"])
             dest = folder / f"{pid}_{i + 1}.{ext(o)}"
             dest.parent.mkdir(parents=True, exist_ok=True)
             async with self.session.get(o["fileUrl"]) as r:
@@ -2679,7 +2755,9 @@ class App:
             try:
                 await self.comfy_json("POST", "/free", json={"unload_models": True, "free_memory": True})
                 await asyncio.sleep(1.5)
-                gpu = await asyncio.to_thread(self.monitor.gpu)
+                cards = await asyncio.to_thread(self.monitor.gpus)
+                active_uuid = self.gpu_settings(cards)["active_uuid"]
+                gpu = next((card for card in cards if card["uuid"] == active_uuid), None)
                 used = (gpu or {}).get("vram_used_gb")
                 if used is not None and used > 2.5:  # right after /free ComfyUI itself holds well under this
                     await self.broadcast({"type": "notice", "text": (
@@ -2687,6 +2765,8 @@ class App:
                         "(браузер, Adobe, игры). Закройте их, иначе генерация может идти медленнее.")})
             except Exception:
                 pass
+        if getattr(self, "comfy_restarting", False):
+            raise web.HTTPServiceUnavailable(text="ComfyUI перезапускается. Повторите запуск после подключения.")
         status, res = await self.comfy_json("POST", "/prompt", json={
             "prompt": graph, "client_id": CLIENT_ID,
             "extra_data": {"preview_method": "auto"}})
@@ -3339,6 +3419,45 @@ class App:
             "mode": "qwen", "sub": sub, "prompt": prompt, "aspect": form.get("aspect", "") if form.get("kind") != "sheet" else "",
             "q": "", "len": 0.0, "res": res, "seed": seed})
 
+    async def finish_inpaint_blend(self, job, outputs):
+        from inpaint_blend import blend
+
+        pid = job["prompt_id"]
+        meta = dict(job["meta"])
+        edit = meta.pop("_inpaint_blend")
+
+        async def read_image(file):
+            params = {key: file[key] for key in ("filename", "subfolder", "type") if key in file}
+            async with self.session.get(self.comfy + "/view", params=params) as response:
+                response.raise_for_status()
+                return await response.read()
+
+        def input_file(name):
+            directory, _, filename = name.rpartition("/")
+            return {"filename": filename, "subfolder": directory, "type": "input"}
+
+        try:
+            patch = outputs["11"]["images"][0]
+            original, generated, mask = await asyncio.gather(
+                read_image(input_file(edit["image"])), read_image(patch), read_image(input_file(edit["mask"])))
+            encoded = await asyncio.to_thread(blend, original, generated, mask, edit["x"], edit["y"])
+            folder = self.results_dir()
+            if project := meta.get("studio_project"):
+                folder = self.project_results_path(project["id"]) or (folder / "Проекты" / project["folder"])
+            folder.mkdir(parents=True, exist_ok=True)
+            iid = uuid.uuid4().hex[:12]
+            path = folder / f"Инпейнт_{iid}.png"
+            path.write_bytes(encoded)
+            item = dict(meta, id=iid, prompt_id=pid, date=datetime.now().isoformat(timespec="seconds"),
+                        kind="image", ext="png", fav=False,
+                        file={"type": "local", "path": str(path), "filename": path.name})
+            self.library.add(item)
+            public = self.public(item)
+            await self.broadcast({"type": "done", "prompt_id": pid, "item": public, "items": [public]})
+        except Exception as error:
+            self.note_error(f"Инпейнт: не удалось согласовать цвет дорисовки: {error}")
+            await self.broadcast({"type": "error", "prompt_id": pid, "message": "Не удалось обработать дорисовку Инпейнта."})
+
     async def h_generate_inpaint(self, req):
         form, image, seed = await self.read_image_form(req)
         await self.need_models("qwen")
@@ -3358,12 +3477,26 @@ class App:
             cw, ch = int(form.get("cw", "0")), int(form.get("ch", "0"))
         except ValueError:
             cw = ch = 0
+        fill = form.get("fill_color") or ("#000000" if form.get("black_fill") == "1" else "")
+        if fill and not re.fullmatch(r"#[0-9a-fA-F]{6}", fill):
+            raise web.HTTPBadRequest(text="Укажите цвет заливки в формате #RRGGBB.")
+        size = (cw, ch) if cw > 0 and ch > 0 else None
+        try:
+            mask_width, mask_height = int(form.get("mw", "0")), int(form.get("mh", "0"))
+        except ValueError:
+            mask_width, mask_height = 0, 0
+        max_feather = 16 if fill else 3
+        feather = min(max_feather, min(mask_width, mask_height) // 24) if mask_width > 0 and mask_height > 0 else max_feather
         graph, stages = wf.qwen_inpaint_graph(self.model_names, prompt, image, form["_crop"], form["_mask"], x, y, mp, seed,
-                                              (cw, ch) if cw > 0 and ch > 0 else None)
+                                             size, fill_color=int(fill[1:], 16) if fill else None, feather=feather)
         graph = self.tuned(graph, "qwen")
-        return await self.queue(graph, stages, {
+        meta = {
             "mode": "qwen", "sub": "Инпейнт", "prompt": prompt, "aspect": "",
-            "q": "", "len": 0.0, "res": "", "seed": seed})
+            "q": "", "len": 0.0, "res": "", "seed": seed}
+        if not fill and size and not self.rh() and not RH_IMAGE.get():
+            graph["11"] = {"class_type": "PreviewImage", "inputs": {"images": ["23", 0]}}
+            meta["_inpaint_blend"] = {"image": image, "mask": form["_mask"], "x": x, "y": y}
+        return await self.queue(graph, stages, meta)
 
     async def h_generate_video(self, req):
         await self.need_models("video")
@@ -4298,6 +4431,9 @@ class App:
         if not ff:
             raise web.HTTPBadRequest(text="ffmpeg не найден")
         form, files, music_bytes, aud_files = await self._montage_form(req)
+        project = studio_project_of(form)
+        if project:
+            project["folder"] = self.studio_project_folder(project)
         try:
             ids = [i for i in json.loads(form.get("ids") or "[]") if isinstance(i, str)]
             durs = json.loads(form.get("durs") or "[]")
@@ -4391,6 +4527,8 @@ class App:
             iid = uuid.uuid4().hex[:12]
             now = datetime.now()
             d = self.results_dir()
+            if project:
+                d = self.project_results_path(project["id"]) or (d / "Проекты" / project["folder"])
             d.mkdir(parents=True, exist_ok=True)
             dest = d / f"{now.strftime('%Y%m%d')}_{iid}_montage.mp4"
             args = vmix.build_args(ff, jobdir, clips, (W, H), fps, tracks, grain, quality, no_audio, dest)
@@ -4399,6 +4537,8 @@ class App:
             raise
         meta = {"mode": "montage", "sub": f"{len(clips)} клипов", "prompt": "", "aspect": (first_item or {}).get("aspect", ""), "q": "",
                 "len": round(total, 1), "res": f"{W}×{H}", "seed": 0}
+        if project:
+            meta["studio_project"] = project
         self.ff_procs[pid] = {}
         asyncio.create_task(self._montage_ff_run(ff, args, pid, jobdir, dest, iid, now, meta, total))
         return web.json_response({"prompt_id": pid})
@@ -4537,9 +4677,14 @@ class App:
                 continue
         graph, stages = wf.montage_graph(names, sizes, cuts, timing, music, starts, mute, tracks, v_total or None)
         total = sum((cuts[n_] if cuts[n_] is not None else max(0.1, float(it.get("len") or 0) - starts[n_])) for n_, it in enumerate(items))
-        return await self.queue(graph, stages, {
+        meta = {
             "mode": "montage", "sub": f"{len(items)} клипов", "prompt": "", "aspect": items[0].get("aspect", ""), "q": "",
-            "len": round(total, 1), "res": items[0].get("res", ""), "seed": 0}, last_output=True)
+            "len": round(total, 1), "res": items[0].get("res", ""), "seed": 0}
+        if project := studio_project_of(form):
+            project["folder"] = self.studio_project_folder(project)
+            tag_studio_outputs(graph, project, "Монтаж")
+            meta["studio_project"] = project
+        return await self.queue(graph, stages, meta, last_output=True)
 
     async def h_grain(self, req):
         """Film grain on ONE clip (a library clip or a file from the computer) as a job of its own: the frames of a clip are decoded
@@ -7061,16 +7206,34 @@ class App:
         """Open the folder where ComfyUI puts the results (the one place of the files; with a copy switched on, the copy folder is next to it)."""
         project_id = req.query.get("project")
         if project_id:
-            d = None
-            for item in self.library.items:
-                if (item.get("studio_project") or {}).get("id") != project_id:
-                    continue
-                path = self.file_path(item)
-                if path and path.is_file():
-                    d = path.parent
-                    break
+            if not re.fullmatch(r"[a-zA-Z0-9]{1,32}", project_id):
+                raise web.HTTPBadRequest(text="Некорректный идентификатор проекта.")
+            body = await req.json() if req.can_read_body else {}
+            d = self.project_results_path(project_id)
             if d is None:
-                raise web.HTTPNotFound(text="Папка проекта недоступна на этом компьютере. Проверьте, есть ли готовые результаты проекта на локальном диске.")
+                name = body.get("name")
+                project = {"id": project_id, "folder_title": safe_project_folder(name if isinstance(name, str) else project_id)}
+                folder = self.studio_project_folder(project)
+                items = [item for item in self.library.items
+                         if (item.get("studio_project") or {}).get("id") == project_id]
+                d = next((path.parent for item in items if (path := self.file_path(item)) and path.is_file()), None)
+                if d is None:
+                    engine_folder = Path(self.output_dir) / "H3Workspace" / "Проекты" / folder if self.output_dir else None
+                    if engine_folder and engine_folder.is_dir():
+                        d = engine_folder
+                    else:
+                        d = self.results_dir() / "Проекты" / folder
+                        try:
+                            d.mkdir(parents=True, exist_ok=True)
+                        except OSError as e:
+                            raise web.HTTPBadRequest(text="Папка результатов недоступна. Выберите другую папку проекта.") from e
+                        self.config.update(studio_project_paths={**(self.config.get("studio_project_paths") or {}), project_id: str(d)})
+                        for item in items:
+                            await self.archive_item(item)
+            try:
+                d.mkdir(parents=True, exist_ok=True)
+            except OSError as e:
+                raise web.HTTPBadRequest(text="Папка результатов недоступна. Выберите другую папку проекта.") from e
         else:
             d = Path(self.output_dir) if self.output_dir else self.results_dir()
         if not d.is_dir():
@@ -7080,6 +7243,27 @@ class App:
         except OSError as e:
             raise web.HTTPServiceUnavailable(text="Не удалось открыть папку в Проводнике.") from e
         return web.json_response({"ok": True, "path": str(d)})
+
+    async def h_project_results_set(self, req):
+        body = await req.json()
+        project_id = body.get("id", "")
+        directory = body.get("path", "")
+        if not isinstance(project_id, str) or not re.fullmatch(r"[a-zA-Z0-9]{1,32}", project_id):
+            raise web.HTTPBadRequest(text="Некорректный идентификатор проекта.")
+        if not isinstance(directory, str) or (directory and not Path(directory).is_absolute()):
+            raise web.HTTPBadRequest(text="Укажите полный путь к папке результатов проекта.")
+        if not directory:
+            name = body.get("name")
+            folder = self.studio_project_folder({"id": project_id, "folder_title": safe_project_folder(name if isinstance(name, str) else project_id)})
+            directory = str(self.results_dir() / "Проекты" / folder)
+        try:
+            path = Path(directory).resolve()
+            path.mkdir(parents=True, exist_ok=True)
+        except (OSError, ValueError) as e:
+            raise web.HTTPBadRequest(text="Не удалось создать или открыть папку результатов проекта.") from e
+        paths = {**(self.config.get("studio_project_paths") or {}), project_id: str(path)}
+        self.config.update(studio_project_paths=paths)
+        return web.json_response({"path": str(path)})
 
     def locked(self):
         """«Я новичок» with the simple view: the model set is fixed. «Для новичков с опытом» (full_mode) opens own models and LoRAs on the same ComfyUI."""
@@ -7838,6 +8022,7 @@ def build_app(comfy_override=None):
         web.get("/", state.h_index),
         web.get("/api/status", state.h_status),
         web.get("/api/system", state.h_system),
+        web.post("/api/settings/comfy-gpu", state.h_comfy_gpu_set),
         web.get("/api/audio/info", state.h_audio_info),
         web.post("/api/audio/separate", state.h_audio_separate),
         web.get("/api/clip/abc/info", state.h_clip_abc_info),
@@ -7890,6 +8075,7 @@ def build_app(comfy_override=None):
         web.post("/api/open-driver-page", state.h_open_driver),
         web.post("/api/dmad/open", state.h_open_dmad),
         web.post("/api/results/open", state.h_results_open),
+        web.post("/api/results/project", state.h_project_results_set),
         web.post("/api/dmad/folder", state.h_dmad_folder),
         web.post("/api/dmad/install", state.h_dmad_install),
         web.post("/api/clipboard", state.h_clipboard),

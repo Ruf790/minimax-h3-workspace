@@ -124,6 +124,16 @@ def clean(v, limit):
     return re.sub(r"\s+", " ", str(v or "")).strip()[:limit]
 
 
+FLAT_BACKGROUNDS = {
+    "grey": "light grey",
+    "white": "pure white",
+    "black": "pure black",
+    "green": "chroma-key green (#00FF00)",
+    "blue": "chroma-key blue (#0000FF)",
+    "purple": "chroma-key magenta (#FF00FF)",
+}
+
+
 def build_prompt(p):
     """The English text for H3: one continuous take; the camera goes through the beats in time."""
     typ = p.get("type") if p.get("type") in TYPES else "character"
@@ -158,7 +168,8 @@ def build_prompt(p):
     texts = " ".join(clean(b.get("text"), 300).lower() for b in beats)
     close = typ == "character" and ("close-up" in texts or "head and shoulders" in texts) and "full body" not in texts and "orbit" not in texts
     if typ != "location":   # a flat one-colour backdrop: no floor, no horizon, no shadows, so the figure can be cut out cleanly
-        parts.append("The background is one flat seamless light grey colour everywhere, like a cut-out on a plain sheet: no floor, no floor line, no horizon, "
+        background = FLAT_BACKGROUNDS.get(clean(p.get("background"), 20), FLAT_BACKGROUNDS["grey"])
+        parts.append(f"The background is one flat seamless {background} colour everywhere, like a cut-out on a plain sheet: no floor, no floor line, no horizon, "
                      "no gradient, no vignette, no backdrop edges, no cast shadows, no ground shadow, no reflections, no props. "
                      "The subject is lit evenly from the front. ")
         if close:   # a face sheet: every view is a tight close-up, even when the reference picture shows the whole body

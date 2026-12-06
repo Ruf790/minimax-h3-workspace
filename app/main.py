@@ -234,6 +234,37 @@ class JsApi:
         res = self._window.create_file_dialog(webview.FOLDER_DIALOG, directory=start if os.path.isdir(start) else "")
         return res[0] if res else None
 
+    def clipboard_image(self):
+        """Read a pasted bitmap through Windows when WebView cannot read image clipboard items."""
+        from System import Convert
+        from System.Drawing.Imaging import ImageFormat
+        from System.IO import MemoryStream
+        from System.Threading import ApartmentState, Thread, ThreadStart
+        from System.Windows.Forms import Clipboard
+
+        result = {}
+
+        def read():
+            try:
+                image = Clipboard.GetImage()
+                if image is None:
+                    return
+                stream = MemoryStream()
+                try:
+                    image.Save(stream, ImageFormat.Png)
+                    result["png"] = Convert.ToBase64String(stream.ToArray())
+                finally:
+                    stream.Dispose()
+                    image.Dispose()
+            except Exception:
+                result["error"] = "Не удалось прочитать изображение из буфера обмена"
+
+        thread = Thread(ThreadStart(read))
+        thread.SetApartmentState(ApartmentState.STA)
+        thread.Start()
+        thread.Join()
+        return result
+
     @staticmethod
     def _last_dir():
         """The folder the user saved into last time (Windows "Save as" starts there next time)."""

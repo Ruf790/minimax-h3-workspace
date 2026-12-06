@@ -2041,7 +2041,7 @@ def qwen_edit_graph(m, prompt, image, megapixels, seed, size=None, extras=()):
     return _qwen_base(m, image, megapixels, prompt, seed, size, extras)
 
 
-def qwen_inpaint_graph(m, prompt, image, crop, mask, x, y, megapixels, seed, size=None):
+def qwen_inpaint_graph(m, prompt, image, crop, mask, x, y, megapixels, seed, size=None, *, fill_color=None, feather=8):
     """Local edit like the proven crop-and-stitch inpainting: Qwen Image 2.1 redraws only the masked area.
     `crop`/`mask` are the picture cut around the painted region (client-side), `x`/`y` its place in the original
     `image`, `size` = (width, height) of that crop. The crop is scaled to ~megapixels for the model, so the redrawn
@@ -2051,12 +2051,26 @@ def qwen_inpaint_graph(m, prompt, image, crop, mask, x, y, megapixels, seed, siz
                                 "the redrawn part must continue the existing lines seamlessly.")
     g, stages = _qwen_base(m, crop, megapixels, prompt, seed)
     g["19"] = {"class_type": "InvertMask", "inputs": {"mask": ["21", 1]}}   # LoadImage's MASK is 1-alpha: invert = «painted area»
-    # a hard edge cuts the lines at the border of the paint: grow the mask a little and soften its edge, so the redrawn
-    # part melts into the original instead of leaving a seam (the edge zone is only a few pixels wide)
-    g["24"] = {"class_type": "GrowMask", "inputs": {"mask": ["19", 0], "expand": 6, "tapered_corners": True}}
-    g["25"] = {"class_type": "MaskToImage", "inputs": {"mask": ["24", 0]}}
-    g["26"] = {"class_type": "ImageBlur", "inputs": {"image": ["25", 0], "blur_radius": 5, "sigma": 2.5}}
-    g["27"] = {"class_type": "ImageToMask", "inputs": {"image": ["26", 0], "channel": "red"}}
+    blend_mask = ["19", 0]
+    if fill_color is not None and size:
+        width, height = size
+        g["24"] = {"class_type": "EmptyImage", "inputs": {"width": width, "height": height, "batch_size": 1, "color": fill_color}}
+        g["25"] = {"class_type": "ImageCompositeMasked", "inputs": {
+            "destination": ["5", 0], "source": ["24", 0], "mask": blend_mask, "x": 0, "y": 0, "resize_source": False}}
+        g["6"]["inputs"]["image"] = ["25", 0]
+        stages.update({"24": "encode", "25": "encode"})
+    # Feather into the selection to hide the colour step without touching the original outside it.
+    if feather:
+        g["26"] = {"class_type": "GrowMask", "inputs": {
+            "mask": blend_mask, "expand": -feather, "tapered_corners": True}}
+        g["27"] = {"class_type": "MaskToImage", "inputs": {"mask": ["26", 0]}}
+        g["28"] = {"class_type": "ImageBlur", "inputs": {
+            "image": ["27", 0], "blur_radius": feather, "sigma": max(0.5, feather / 2.5)}}
+        g["29"] = {"class_type": "ImageToMask", "inputs": {"image": ["28", 0], "channel": "red"}}
+        g["30"] = {"class_type": "MaskComposite", "inputs": {
+            "destination": blend_mask, "source": ["29", 0], "x": 0, "y": 0, "operation": "multiply"}}
+        blend_mask = ["30", 0]
+        stages.update({str(node): "encode" for node in range(26, 31)})
     g["20"] = {"class_type": "LoadImage", "inputs": {"image": image}}
     g["21"] = {"class_type": "LoadImage", "inputs": {"image": mask}}
     src = ["10", 0]
@@ -2066,10 +2080,9 @@ def qwen_inpaint_graph(m, prompt, image, crop, mask, x, y, megapixels, seed, siz
         src = ["23", 0]
         stages["23"] = "decode"
     g["22"] = {"class_type": "ImageCompositeMasked", "inputs": {
-        "destination": ["20", 0], "source": src, "mask": ["27", 0], "x": x, "y": y, "resize_source": False}}
+        "destination": ["20", 0], "source": src, "mask": blend_mask, "x": x, "y": y, "resize_source": False}}
     g["11"]["inputs"]["images"] = ["22", 0]
-    stages.update({"19": "encode", "24": "encode", "25": "encode", "26": "encode", "27": "encode",
-                   "20": "load", "21": "load", "22": "decode"})
+    stages.update({"19": "encode", "20": "load", "21": "load", "22": "decode"})
     return g, stages
 
 
