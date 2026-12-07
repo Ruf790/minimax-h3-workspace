@@ -1760,6 +1760,27 @@ def h3img_edit_graph(m, prompt, images, megapixels, seed, size=None, ref_mp=None
     return g, stages
 
 
+def h3img_init_graph(m, prompt, image, megapixels, seed, likeness, size=None):
+    """MiniMax H3 Image from a picture dropped into the prompt (as SwarmUI does): the picture is <Picture 1> and sets the shape of the
+    result at `megapixels`; `likeness` 0..100: 0 = the picture is only a reference, higher = the result starts from the picture itself
+    (its latent, less noise), so it keeps the composition and only gains detail and resolution."""
+    g, stages = h3img_edit_graph(m, prompt, [image], megapixels, seed, size=size, ref_mp=min(megapixels, 4.0))
+    likeness = max(0, min(100, int(likeness or 0)))
+    if likeness:
+        src = "h3img-edit-size-aligned"
+        if size:   # an own size: the start picture is brought to exactly that size
+            g["h3img-init-fit"] = {"class_type": "ImageScale", "inputs": {"image": ["200", 0], "upscale_method": "lanczos",
+                                                                         "width": size[0], "height": size[1], "crop": "center"}}
+            stages["h3img-init-fit"] = "encode"
+            src = "h3img-init-fit"
+        g["h3img-init-latent"] = {"class_type": "VAEEncode", "inputs": {"pixels": [src, 0], "vae": ["3", 0]}}
+        stages["h3img-init-latent"] = "encode"
+        g["7"]["inputs"]["latent_image"] = ["h3img-init-latent", 0]
+        g["7"]["inputs"]["denoise"] = round(1 - likeness / 100 * 0.75, 3)
+    g["9"]["inputs"]["filename_prefix"] = "H3Workspace/h3img"
+    return g, stages
+
+
 H3IMG_SHEET_SIZE = (3840, 2176)    # about 8 MP: at 4 MP (the lower limit of the model) the picture is grainy, 8-16 MP is clean
 H3IMG_SHEET6_SIZE = (4352, 1984)
 H3IMG_FRAME_SIZE = (3328, 1856)    # one storyboard frame, about 6 MP

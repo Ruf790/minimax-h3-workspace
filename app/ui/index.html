@@ -1359,6 +1359,7 @@ button[data-generating]::before{content:'';position:absolute;inset:0;border-radi
 button[data-generating]::after{content:attr(data-generating);position:absolute;inset:0;display:grid;place-items:center;padding:0 6px;color:var(--text);font-size:min(1em,13px);line-height:1.15;text-align:center;white-space:normal;pointer-events:none}
 @keyframes generation-sweep{from{background-position:100% 0}to{background-position:0 0}}
 @media(prefers-reduced-motion:reduce){button[data-generating]::before{animation:none}}
+.card.over { outline: 2px dashed var(--accent, #e0405a); outline-offset: 2px; }
 </style>
 </head>
 <body>
@@ -12549,6 +12550,17 @@ const imgSeedForm = (S, fd) => { if (S.seedFixed && S.seed) fd.append('seed', S.
       <div class="card"><div class="card-h"><h3><span class="n">1</span>Промпт</h3><span class="counter kr-count">0 символов</span></div>
         <div class="seg kr-bm" style="grid-template-columns:1fr 1fr;margin-bottom:8px"><button type="button" data-b="0" class="on">Один промпт</button><button type="button" data-b="1">Список промптов<small>серия изображений</small></button></div>
         <textarea class="kr-prompt" placeholder="Опишите изображение: кто или что в кадре, где, какой свет, какой стиль (фото, иллюстрация, постер)…"></textarea>
+        <div class="hint kr-inithint" style="margin-top:4px">🖼️ Можно перетащить сюда картинку (или вставить Ctrl+V): MiniMax H3 Image сделает по ней новую в выбранном размере (4/8/16 МП).</div>
+        <div class="kr-init" hidden style="margin-top:8px;display:flex;gap:12px;align-items:center;padding:8px 10px;border:1px solid var(--line-2);border-radius:10px">
+          <img class="kr-initimg" alt="" style="width:72px;height:72px;object-fit:cover;border-radius:8px">
+          <div style="flex:1;min-width:0">
+            <div style="font-size:13px"><b>Картинка-основа</b> <span class="kr-initname hint"></span></div>
+            <div style="display:flex;gap:8px;align-items:center;margin-top:6px"><span style="font-size:12.5px;white-space:nowrap">Сходство</span>
+              <input type="range" class="kr-initlike" min="0" max="100" step="5" value="50" style="flex:1"><b class="kr-initv" style="min-width:34px;text-align:right">50</b></div>
+            <div class="hint" style="margin-top:2px">0 — картинка только как образец (модель рисует заново), 50 — та же композиция с новыми деталями, 90+ — почти та же картинка, но в большем разрешении. Формат кадра берётся с картинки.</div>
+          </div>
+          <button class="btn mini kr-initx" type="button" title="Убрать картинку">✕</button>
+        </div>
         <div class="kr-batch" hidden style="margin-top:10px">
           <div class="hint" style="margin-bottom:6px">Вставьте промпты одним куском: каждый отделите <b>пустой строкой</b> (или пронумеруйте: «1.», «Кадр 2:»). Приложение само разделит текст и поставит каждое изображение в очередь. Модель, формат и размер общие для всех.</div>
           <div style="display:flex;justify-content:space-between;align-items:center"><b class="kr-bcount"></b></div>
@@ -12579,8 +12591,49 @@ const imgSeedForm = (S, fd) => { if (S.seedFixed && S.seed) fd.append('seed', S.
   gridResize($('.grid', root));
   $('.kr-asp', root).innerHTML = IMG_ASPECTS.map(([id, name, w, h]) => { const k = 18 / Math.max(w, h);
     return `<button class="chip" data-a="${id}"><i class="ar" style="width:${w * k}px;height:${h * k}px"></i>${name}${name !== id ? ` <small>${id}</small>` : ''}</button>`; }).join('');
+  /* a picture dropped into the prompt (as in SwarmUI): MiniMax H3 Image makes a new one from it at the chosen size */
+  let krInit = null;
+  const initBox = $('.kr-init', root), initLike = $('.kr-initlike', root);
+  const initFill = () => { initLike.style.setProperty('--p', initLike.value + '%'); $('.kr-initv', root).textContent = initLike.value; };
+  initLike.value = localStorage.getItem('h3-init-like') || '50'; initFill();
+  initLike.oninput = () => { initFill(); localStorage.setItem('h3-init-like', initLike.value); };
+  const setInit = file => {
+    if (krInit?.url) URL.revokeObjectURL(krInit.url);
+    krInit = file ? { file, url: URL.createObjectURL(file) } : null;
+    initBox.hidden = !krInit; initBox.style.display = krInit ? 'flex' : 'none'; $('.kr-inithint', root).hidden = !!krInit;
+    if (!krInit) return;
+    $('.kr-initimg', root).src = krInit.url;
+    const im = new Image(); im.onload = () => { $('.kr-initname', root).textContent = `· ${im.naturalWidth}×${im.naturalHeight}`; }; im.src = krInit.url;
+    if (S.engine !== 'h3img') { S.engine = 'h3img'; upd(); toast('Картинка работает с MiniMax H3 Image — модель переключена'); }
+  };
+  initBox.style.display = 'none';
+  $('.kr-initx', root).onclick = () => setInit(null);
+  const takePic = async dt => {
+    const f = [...(dt?.files || [])].find(x => x.type.startsWith('image/'));
+    if (f) return f;
+    const url = dt?.getData('text/uri-list') || dt?.getData('text/plain') || '';   // a picture dragged from the Library or a page
+    if (/^(\/api\/file\/|https?:\/\/(127\.0\.0\.1|localhost)[:/])/.test(url.trim())) {
+      try { const b = await (await fetch(url.trim())).blob(); if (b.type.startsWith('image/')) return new File([b], 'image.' + (b.type.split('/')[1] || 'png'), { type: b.type }); } catch (_) {}
+    }
+    return null;
+  };
+  const promptCard = $('.kr-prompt', root).closest('.card');
+  promptCard.addEventListener('dragover', e => { if ([...e.dataTransfer.types].some(t => t === 'Files' || t === 'text/uri-list')) { e.preventDefault(); promptCard.classList.add('over'); } });
+  promptCard.addEventListener('dragleave', e => { if (!promptCard.contains(e.relatedTarget)) promptCard.classList.remove('over'); });
+  promptCard.addEventListener('drop', async e => {
+    promptCard.classList.remove('over');
+    if (![...e.dataTransfer.types].some(t => t === 'Files' || t === 'text/uri-list')) return;
+    e.preventDefault();
+    const f = await takePic(e.dataTransfer);
+    if (f) setInit(f); else toast('Сюда можно перетащить картинку (PNG, JPG, WebP)');
+  });
+  $('.kr-prompt', root).addEventListener('paste', e => {
+    const f = [...(e.clipboardData?.files || [])].find(x => x.type.startsWith('image/'));
+    if (f) { e.preventDefault(); setInit(f); }
+  });
   const krForm = (text, project = imageProject, options = {}) => {
     const fd = new FormData(), engine = options.engine || S.engine;
+    if (krInit && engine === 'h3img') { fd.append('image', krInit.file, krInit.file.name || 'image.png'); fd.append('likeness', initLike.value); }
     fd.append('prompt', text); projectFields(fd, project);
     fd.append('aspect', options.aspect || S.aspect);
     fd.append('style', engine === 'krea' ? S.style : 'plain');

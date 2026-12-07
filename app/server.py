@@ -3362,7 +3362,7 @@ class App:
             "src_file": {"filename": res["name"], "subfolder": res.get("subfolder", ""), "type": "input"}})
 
     async def h_generate_krea(self, req):
-        form, _, seed = await self.read_image_form(req)
+        form, image, seed = await self.read_image_form(req)
         prompt = form.get("prompt", "").strip()
         if not prompt:
             raise web.HTTPBadRequest(text="Напишите промпт")
@@ -3386,6 +3386,14 @@ class App:
             await self.need_models("h3img")
             mp = wf.H3IMG_MP.get(form.get("mp", "4"), 4.0)
             width, height = round_size(form, high=8192, max_px=H3IMG_MAX_PX) or wf.h3img_size(aspect, mp)   # the own size is not cut to 2 MP here
+            if image:   # a picture dropped into the prompt: the result follows it, at the chosen megapixels
+                own = round_size(form, high=8192, max_px=H3IMG_MAX_PX)
+                like = int(form["likeness"]) if form.get("likeness", "").isdigit() else 50
+                graph, stages = wf.h3img_init_graph(self.model_names, wf.image_ref_prompt(prompt, "h3img"), image, mp, seed, like, size=own)
+                graph = self.with_loras(graph, "h3img")
+                return await self.queue(graph, stages, {
+                    "mode": "krea", "sub": f"Изображение по картинке (MiniMax H3 Image · сходство {like})", "prompt": prompt, "aspect": "",
+                    "q": f"{mp:g} МП", "len": 0.0, "res": f"{own[0]}×{own[1]}" if own else f"около {mp:g} МП", "seed": seed, **lab})
             graph, stages = wf.h3img_t2i_graph(self.model_names, prompt, width, height, seed)
             graph = self.with_loras(graph, "h3img")
             return await self.queue(graph, stages, {
