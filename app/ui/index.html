@@ -5514,10 +5514,12 @@ function renderLib() {
   for (const [id, name] of projects) projectSelect.append(new Option(name || 'Проект Видеостудии', id));
   projectSelect.value = libProject;
   renderLibraryFolder();
-  const items = LIB.filter(libMatch);
+  const found = LIB.filter(libMatch);   // the program's own results first, files from the added folders after them (newest first)
+  const items = found.filter(it => !it.imported).concat(found.filter(it => it.imported).sort((x, y) => y.date - x.date));
+  const firstImp = items.findIndex(it => it.imported);
   const lib = $('#lib');
   lib.classList.toggle('selecting', selecting);
-  lib.innerHTML = items.length ? items.map(it => `
+  lib.innerHTML = items.length ? items.map((it, i) => (i === firstImp && i > 0 ? '<div class="lib-sep" style="grid-column:1/-1;display:flex;align-items:center;gap:10px;margin:14px 0 4px;font-weight:600;color:var(--muted)">📂 Из других папок<span style="flex:1;height:1px;background:var(--line-2)"></span></div>' : '') + `
     <div class="li${selected.has(it.id) ? ' sel' : ''}" data-id="${it.id}">
       <div class="li-th" data-act="open">
         ${it.missing ? '<div class="li-gone">файл не найден<small>видео удалили с диска</small></div>'
