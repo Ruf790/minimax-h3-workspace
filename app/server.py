@@ -982,6 +982,8 @@ class App:
                 item["res"] = f'{meta["width"]}×{meta["height"]}'
             if videos:
                 self.name_studio_output(item)
+                if item.pop("to4k", None):   # «До 4K»: RelayVSR's result scaled to 3840 by ffmpeg (frame by frame, little memory)
+                    item = await self.make_4k(item, pid)
             self.library.add(item)
             await self.archive_item(item)
             items.append(self.public(item))
@@ -3000,7 +3002,68 @@ class App:
         meta["sub"] = meta.get("sub", "") + self.post_sub(out_fps, up)
         if out_fps:
             meta["fps"] = out_fps
+        if up is not None and form.get("to4k") == "1":
+            meta["to4k"] = True
         return meta
+
+    @staticmethod
+    def size_4k(w, h):
+        """3840 on the long side, the same shape, even numbers (what video encoders need)."""
+        if w <= 0 or h <= 0:
+            return 0, 0
+        if w >= h:
+            return 3840, max(2, round(3840 * h / w / 2) * 2)
+        return max(2, round(3840 * w / h / 2) * 2), 3840
+
+    async def make_4k(self, item, pid):
+        """The finished video scaled to 4K with ffmpeg (lanczos). On any trouble the 2x video itself stays in the Library."""
+        import tempfile
+        ff = self.ffmpeg()
+        if not ff:
+            await self.broadcast({"type": "ffprog", "prompt_id": pid, "pct": 100, "text": "ffmpeg не найден: осталось видео ×2"})
+            return item
+        tmp = None
+        try:
+            src = self.file_path(item)
+            if not src or not src.exists():
+                tmp = Path(tempfile.mkdtemp(prefix="h3_4k_"))
+                src = tmp / f"src.{item.get('ext') or 'mp4'}"
+                src.write_bytes(await self.item_bytes(item))
+            size = vmix.probe(ff, str(src))
+            if not size:
+                return item
+            W, H = self.size_4k(size[0], size[1])
+            if max(size[0], size[1]) >= 3840:
+                return item
+            d = self.results_dir()
+            d.mkdir(parents=True, exist_ok=True)
+            dest = d / f"{datetime.now().strftime('%Y%m%d')}_{item['id']}_4k.mp4"
+            enc = vmix.encoder(ff)
+            args = ["-hide_banner", "-v", "error", "-nostdin", "-y", "-i", str(src), "-vf", f"scale={W}:{H}:flags=lanczos",
+                    "-map", "0:v:0", "-map", "0:a?"]
+            args += (["-c:v", "h264_nvenc", "-preset", "p5", "-rc", "vbr", "-cq", "18", "-b:v", "0"] if enc == "h264_nvenc"
+                     else ["-c:v", "libx264", "-preset", "medium", "-crf", "16"])
+            args += ["-pix_fmt", "yuv420p", "-c:a", "copy", "-movflags", "+faststart", "-progress", "pipe:1", "-nostats", str(dest)]
+            total = float(item.get("len") or 0) or 5.0
+            box = {}
+
+            async def prog(x):
+                await self.broadcast({"type": "ffprog", "prompt_id": pid, "pct": round(x * 100), "text": f"Масштабируем до 4K: {round(x * 100)}%"})
+            await self.broadcast({"type": "ffprog", "prompt_id": pid, "pct": 0, "text": "Масштабируем до 4K…"})
+            rc, tail = await vmix.run(ff, args, total, prog, box)
+            if rc != 0 or not dest.exists():
+                dest.unlink(missing_ok=True)
+                self.note_error(f"4K ffmpeg: {tail}")
+                return item
+            out = dict(item, file={"type": "local", "path": str(dest), "filename": dest.name}, ext="mp4", res=f"{W}×{H}")
+            out["sub"] = re.sub(r"\s*·\s*×2 RelayVSR", "", str(out.get("sub", ""))) + " · 4K"
+            return out
+        except Exception as e:
+            self.note_error(f"4K: {e}")
+            return item
+        finally:
+            if tmp:
+                shutil.rmtree(tmp, ignore_errors=True)
 
     @staticmethod
     def post_sub(out_fps, upscale):
@@ -3260,7 +3323,8 @@ class App:
         return await self.queue(graph, stages, {
             "mode": "upscale", "sub": "Быстрое увеличение ×2 (RelayVSR)" if relay else f"Увеличение ×{body.get('scale', '1.5')}", "prompt": item.get("prompt", "") or "Увеличение",
             "aspect": item.get("aspect", ""), "q": item.get("q", ""), "len": item.get("len", 0.0), "res": res, "seed": seed,
-            "src": item.get("id", ""), "src_file": src_file, **({"fps": item["fps"]} if item.get("fps") else {})})
+            "src": item.get("id", ""), "src_file": src_file, **({"fps": item["fps"]} if item.get("fps") else {}),
+            **({"to4k": True} if relay and str(body.get("to4k")) in ("1", "true", "True") else {})})
 
     async def _smooth_core(self, body, item, content, suffix):
         """«Плавность»: RIFE in-between frames for a finished video (x2 or up to 60 fps), length and sound stay."""
@@ -3690,7 +3754,8 @@ class App:
             sub += " · ×2 RelayVSR"
         return await self.queue(graph, stages, {
             "mode": "video", "sub": sub, "prompt": prompt, "aspect": aspect, "q": quality,
-            "len": seconds, "res": f"{width * k}×{height * k}", "seed": seed, **({"fps": out_fps} if out_fps else {})})
+            "len": seconds, "res": f"{width * k}×{height * k}", "seed": seed, **({"fps": out_fps} if out_fps else {}),
+            **({"to4k": True} if k == 2 and form.get("to4k") == "1" else {})})
 
     async def h_generate_lipsync(self, req):
         await self.need_models("lipsync")
@@ -4492,6 +4557,7 @@ class App:
                 "mode": "long", "sub": sub + (" · черновик" if draft else f" · проба {width}×{height}" if test else ""), "prompt": scenes[k][0], "aspect": aspect, "q": quality,
                 "len": round((plan[k]["total"] - plan[k]["ov"]) / wf.FPS, 1), "res": f"{width}×{height}", "seed": seed,
                 "long": {"run": run, "part": k, "n": len(scenes), "draft": draft, "test": test, "anchored": anchored},
+                **({"to4k": True} if post_up is not None and form.get("to4k") == "1" else {}),
                 **({**project_meta, "studio_video_name": name} if project else {})},
                 studio_tune=tune, studio_lora=dmad if draft else fin)
         graph, stages = wf.long_graph(models, scenes, width, height, seed, images, audio, start,
@@ -4507,6 +4573,7 @@ class App:
         sub = f"{len(scenes)} сцен · {len(images)} карт." + (", музыка" if audio else ", звук от модели") + (" · черновик" if draft else "") + self.post_sub(post_fps, post_up)
         meta = {"mode": "long", "sub": sub, "prompt": "\n\n".join(sc[0] for sc in scenes), "aspect": aspect, "q": quality,
                 "len": round(total, 1), "res": f"{width}×{height}", "seed": seed,
+                **({"to4k": True} if post_up is not None and form.get("to4k") == "1" else {}),
                 **({**project_meta, "studio_video_name": name} if project else {})}
         if run:
             meta["long"] = {"run": run, "part": len(scenes) - 1, "n": len(scenes), "all": True}
