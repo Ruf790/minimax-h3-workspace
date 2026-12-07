@@ -545,6 +545,8 @@ class App:
                 self.watch_task = asyncio.create_task(self.watch_start())
         self.ws_task = asyncio.create_task(self.comfy_ws_loop())
         self.watchdog_task = asyncio.create_task(self.jobs_watchdog())
+        if self.config.get("lib_folders"):   # new files in the user's folders show up in the Library at each start
+            asyncio.create_task(self.scan_lib_folders())
         self.poller_task = asyncio.create_task(self.jobs_poller())
 
     def missing_node_packs(self):
@@ -1044,6 +1046,8 @@ class App:
 
     async def archive_item(self, item):
         """Copy the finished file of a library item into the program's own results folder."""
+        if item.get("imported"):   # a file from the user's own folder (Библиотека → Папки) is never copied
+            return False
         project = item.get("studio_project")
         chosen = self.project_results_path(project["id"]) if project else None
         existing = self.file_path(item) if project and not chosen else None
@@ -7417,8 +7421,178 @@ class App:
             return web.json_response({"error": "Не удалось переместить файл в корзину"}, status=500)
         return web.json_response({"ok": True, "recycled": res["recycled"]})
 
+    # ---------- the user's own folders in the Library (Библиотека → Папки) ----------
+
+    LIB_VIDEO = (".mp4", ".webm", ".mov", ".mkv", ".m4v")
+    LIB_IMAGE = (".png", ".jpg", ".jpeg", ".webp")
+
+    def lib_folders(self):
+        return [f for f in (self.config.get("lib_folders") or []) if isinstance(f, str)]
+
+    @staticmethod
+    def _norm(p):
+        try:
+            return os.path.normcase(str(Path(p).resolve()))
+        except OSError:
+            return os.path.normcase(str(p))
+
+    @staticmethod
+    def _media_info(path, video):
+        """(width, height, seconds) of a file found in a folder; zeros when it cannot be read."""
+        try:
+            import cv2
+            if video:
+                cap = cv2.VideoCapture(str(path))
+                try:
+                    fps = cap.get(cv2.CAP_PROP_FPS) or 0
+                    n = cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0
+                    return int(cap.get(cv2.CAP_PROP_FRAME_WIDTH) or 0), int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT) or 0), (n / fps if fps > 0 else 0.0), fps
+                finally:
+                    cap.release()
+            import numpy as np
+            data = np.fromfile(str(path), dtype=np.uint8)
+            img = cv2.imdecode(data, cv2.IMREAD_REDUCED_COLOR_8)
+            if img is None:
+                return 0, 0, 0.0, 0
+            h, w = img.shape[:2]
+            return w * 8, h * 8, 0.0, 0   # read at 1/8 for speed: the size is close enough for the list
+        except Exception:
+            return 0, 0, 0.0, 0
+
+    def _scan_folder_sync(self, folder, known, hidden, limit=3000):
+        """New media files under one folder (not in the Library yet, not hidden): Library items, newest first."""
+        found = []
+        root = Path(folder)
+        if not root.is_dir():
+            return found
+        for dirpath, dirnames, filenames in os.walk(root):
+            dirnames[:] = [d for d in dirnames if not d.startswith(".") and d.lower() not in ("temp", "tmp", "__pycache__")]
+            for fn in filenames:
+                ext = os.path.splitext(fn)[1].lower()
+                video = ext in self.LIB_VIDEO
+                if not video and ext not in self.LIB_IMAGE:
+                    continue
+                p = Path(dirpath) / fn
+                key = self._norm(p)
+                if key in known or key in hidden:
+                    continue
+                try:
+                    st = p.stat()
+                except OSError:
+                    continue
+                if st.st_size < 10 * 1024:
+                    continue
+                found.append((st.st_mtime, p, video))
+                if len(found) >= limit:
+                    break
+            if len(found) >= limit:
+                break
+        found.sort(key=lambda x: x[0])
+        items = []
+        for mtime, p, video in found:
+            w, h, secs, fps = self._media_info(p, video)
+            it = {"id": uuid.uuid4().hex[:12], "date": datetime.fromtimestamp(mtime).isoformat(timespec="seconds"), "fav": False,
+                  "mode": "import", "sub": f"Папка: {root.name}", "prompt": p.stem, "aspect": "", "q": "",
+                  "len": round(secs, 1), "res": f"{w}×{h}" if w and h else "", "seed": 0, "imported": True,
+                  "file": {"type": "local", "path": str(p), "filename": p.name}, "ext": p.suffix.lstrip(".").lower()}
+            if not video:
+                it["kind"] = "image"
+            elif fps and abs(fps - 24) > 1:
+                it["fps"] = round(fps, 2)
+            items.append(it)
+        return items
+
+    async def scan_lib_folders(self, only=None):
+        """Brings new files of the user's folders into the Library. Returns how many were added."""
+        folders = [only] if only else self.lib_folders()
+        if not folders:
+            return 0
+        known = set()
+        for x in self.library.items:
+            try:
+                p = self.file_path(x)
+                if p:
+                    known.add(self._norm(p))
+            except Exception:
+                pass
+        hidden = {os.path.normcase(h) for h in (self.config.get("lib_hidden") or []) if isinstance(h, str)}
+        added = 0
+        for f in folders:
+            new = await asyncio.to_thread(self._scan_folder_sync, f, known, hidden)
+            for it in new:
+                self.library.items.insert(0, it)
+                known.add(self._norm(it["file"]["path"]))
+            added += len(new)
+        if added:
+            self.library.save()
+            await self.broadcast({"type": "library_changed", "added": added})
+        return added
+
+    async def h_lib_folders(self, req):
+        """GET: the folders; POST {add} / {remove} / {rescan}: change them (adding one brings its files in at once)."""
+        if req.method == "POST":
+            b = await req.json()
+            folders = self.lib_folders()
+            add = str(b.get("add") or "").strip().strip('"')
+            rem = str(b.get("remove") or "").strip()
+            added = 0
+            if add:
+                if not Path(add).is_dir():
+                    return web.json_response({"error": "Папка не найдена"}, status=400)
+                if self._norm(add) not in {self._norm(f) for f in folders}:
+                    folders.append(add)
+                    self.config.update(lib_folders=folders)
+                added = await self.scan_lib_folders(add)
+            elif rem:
+                folders = [f for f in folders if self._norm(f) != self._norm(rem)]
+                self.config.update(lib_folders=folders)
+                if b.get("drop_items"):   # take its files out of the list (the files themselves stay on disk)
+                    root = self._norm(rem).rstrip("\\/") + os.sep
+                    keep = [x for x in self.library.items
+                            if not (x.get("imported") and self._norm(x["file"].get("path", "")).startswith(root))]
+                    if len(keep) != len(self.library.items):
+                        self.library.items = keep
+                        self.library.save()
+            elif b.get("rescan"):
+                added = await self.scan_lib_folders()
+            return web.json_response({"folders": self.lib_info(), "added": added, "suggest": self.lib_suggest()})
+        return web.json_response({"folders": self.lib_info(), "added": 0, "suggest": self.lib_suggest()})
+
+    def lib_suggest(self):
+        """Other folders next to the program's own one in ComfyUI's output (OutputSwarmUI, video, …), not added yet."""
+        out = []
+        try:
+            if self.output_dir and Path(self.output_dir).is_dir():
+                have = {self._norm(f) for f in self.lib_folders()}
+                for d in sorted(Path(self.output_dir).iterdir()):
+                    if d.is_dir() and d.name.lower() not in ("h3workspace", "temp", "tmp", "_output_images_will_be_put_here") \
+                            and not d.name.startswith(".") and self._norm(d) not in have:
+                        out.append(str(d))
+        except OSError:
+            pass
+        return out[:20]
+
+    def lib_info(self):
+        out = []
+        for f in self.lib_folders():
+            root = self._norm(f).rstrip("\\/") + os.sep
+            n = sum(1 for x in self.library.items if x.get("imported") and self._norm(x["file"].get("path", "")).startswith(root))
+            out.append({"path": f, "count": n, "exists": Path(f).is_dir()})
+        return out
+
     async def delete_items(self, items):
-        """Library items to the Recycle Bin (the original and the program's own copy), all files in one go."""
+        """Library items to the Recycle Bin (the original and the program's own copy), all files in one go.
+        A file from the user's own folder is not touched: it is only hidden from the Library."""
+        imported = [x for x in items if x.get("imported")]
+        if imported:
+            hidden = list(self.config.get("lib_hidden") or [])
+            for x in imported:
+                hidden.append(self._norm(x["file"].get("path", "")))
+                self.library.remove(x["id"])
+            self.config.update(lib_hidden=hidden[-20000:])
+            items = [x for x in items if not x.get("imported")]
+            if not items:
+                return {"done": [x["id"] for x in imported], "failed": [], "recycled": False}
         todo, files = [], {}
         for item in items:
             paths = {p for p in (self.file_path(item), Path(item["local"]) if item.get("local") else None) if p and p.exists()}
@@ -8457,6 +8631,8 @@ def build_app(comfy_override=None):
         web.patch("/api/library/{id}", state.h_library_patch),
         web.delete("/api/library/{id}", state.h_library_delete),
         web.post("/api/library/delete", state.h_library_delete_many),
+        web.get("/api/library/folders", state.h_lib_folders),
+        web.post("/api/library/folders", state.h_lib_folders),
         web.post("/api/frame", state.h_frame_save),
         web.get("/api/rhlib", state.h_rhlib_get),
         web.post("/api/rhlib/id", state.h_rhlib_id),

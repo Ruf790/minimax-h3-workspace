@@ -1985,6 +1985,7 @@ button[data-generating]::after{content:attr(data-generating);position:absolute;i
           <button class="chip" data-f="action">Экшн</button>
           <button class="chip" data-f="long">Длинное</button>
           <button class="chip" data-f="custom">Свои</button>
+          <button class="chip" data-f="import">📂 Из папок</button>
           <button class="chip" data-f="fav">★ Избранное</button>
         </div>
         <select id="libProject" class="dl-in" aria-label="Проект в Библиотеке"><option value="">Все результаты</option></select>
@@ -1994,6 +1995,7 @@ button[data-generating]::after{content:attr(data-generating);position:absolute;i
         <button class="btn" id="bulkSave" hidden>Сохранить выбранные</button>
         <button class="btn danger" id="bulkDel" hidden>Удалить выбранные</button>
         <span class="zoom-btns" title="Размер значков (или Ctrl + колесо мыши)"><button class="btn" id="libSm" type="button">−</button><button class="btn" id="libLg" type="button">+</button></span>
+        <button class="btn" id="libFolders" type="button" title="Показывать в Библиотеке видео и картинки из других папок (например, OutputSwarmUI или video в output ComfyUI)">📂 Папки</button>
         <button class="btn" id="selToggle">Выбрать</button>
       </div>
       <div class="lib" id="lib"></div>
@@ -2349,6 +2351,7 @@ function connectEvents() {
     if (m.type === 'agent_setup') { onAgentSetup(m); return; }
     if (m.type === 'mdl') { onMdl(m); return; }
     if (m.type === 'td_dl') { window.tdOnDl?.(m); return; }
+    if (m.type === 'library_changed') { reloadLib(); return; }
     qHandle(m);
     const fn = promptHandlers.get(m.prompt_id);
     if (fn) fn(m);
@@ -5140,7 +5143,7 @@ $('.nav[data-view="models"]').addEventListener('click', async () => {
 });
 
 /* ---------- LIBRARY ---------- */
-const MODE_NAME = { td: '3D-модель', rh: 'Облако RunningHub', frame: 'Кадр из видео', montage: 'Монтаж', icons: '2D Game Animation', tgsticker: 'Стикер Telegram', custom: 'Свой workflow', video: 'Видео', lipsync: 'Lipsync', refs: 'Референсы', actor: 'Актёрская игра', swap: 'Замена персонажа', action: 'Экшн', long: 'Видеостудия', krea: 'Изображение по тексту', qwen: 'Правка изображения', upscale: 'Увеличение', relayvsr: 'Увеличение' };
+const MODE_NAME = { td: '3D-модель', rh: 'Облако RunningHub', frame: 'Кадр из видео', montage: 'Монтаж', icons: '2D Game Animation', tgsticker: 'Стикер Telegram', custom: 'Свой workflow', video: 'Видео', lipsync: 'Lipsync', refs: 'Референсы', actor: 'Актёрская игра', swap: 'Замена персонажа', action: 'Экшн', long: 'Видеостудия', import: 'Из папки', krea: 'Изображение по тексту', qwen: 'Правка изображения', upscale: 'Увеличение', relayvsr: 'Увеличение' };
 const LIB = [];
 let libraryLoaded = !API;
 const IMG_PANELS = [];  // refresh functions of the picture result windows
@@ -5182,6 +5185,57 @@ $('#repBtn').onclick = async () => {
   } catch (e) { toast('Не удалось собрать отчёт: ' + e.message); }
   b.disabled = false;
 };
+/* ---------- Библиотека → Папки: other folders shown in the Library ---------- */
+async function reloadLib() {
+  try { const items = await (await fetch('/api/library')).json(); LIB.length = 0; items.forEach(it => LIB.push(normItem(it))); renderLib(); } catch (_) {}
+}
+async function libFoldersDialog() {
+  const m = document.createElement('div'); m.className = 'modal'; m.style.zIndex = 90; document.body.append(m);
+  let data = { folders: [], suggest: [] }, busy = false;
+  const call = async body => {
+    busy = true; draw();
+    try {
+      const r = body ? await postJSON('/api/library/folders', body) : await (await fetch('/api/library/folders')).json();
+      data = r; if (r.added) { toast(`Добавлено в Библиотеку: ${r.added}`); await reloadLib(); }
+      else if (body?.rescan || body?.add) toast('Новых файлов нет');
+    } catch (err) { toast(err.message); }
+    busy = false; draw();
+  };
+  const row = (f, add) => `<div style="display:flex;gap:8px;align-items:center;padding:7px 0;border-top:1px solid var(--line-2)">
+      <span style="flex:1;word-break:break-all;font-size:13px">${add ? '' : (f.exists ? '📁' : '⚠️')} ${esc(add ? f : f.path)}${add ? '' : ` <span style="opacity:.6">· файлов: ${f.count}</span>`}</span>
+      ${add ? `<button class="btn mini pri" data-add="${esc(f)}" type="button">Добавить</button>`
+            : `<button class="btn mini" data-rm="${esc(f.path)}" type="button">Убрать</button>`}</div>`;
+  const draw = () => {
+    m.innerHTML = `<div class="box" style="padding:22px;max-width:620px;width:92vw">
+      <h3 style="margin:0 0 6px">Папки в Библиотеке</h3>
+      <p style="margin:0 0 12px;font-size:13px;opacity:.75;line-height:1.5">Видео и картинки из этих папок (и их подпапок) видны в Библиотеке с меткой «Из папки». Новые файлы появляются при каждом запуске или по кнопке «Обновить». Удаление такой записи только скрывает её — сам файл на диске остаётся.</p>
+      ${data.folders.length ? data.folders.map(f => row(f)).join('') : '<div style="opacity:.6;font-size:13px;padding:6px 0">Пока ни одной папки</div>'}
+      ${data.suggest?.length ? `<div style="margin-top:14px;font-weight:600;font-size:13px">Рядом в output ComfyUI</div>${data.suggest.map(f => row(f, true)).join('')}` : ''}
+      <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:18px;flex-wrap:wrap">
+        <button class="btn" data-lpick type="button" ${busy ? 'disabled' : ''}>Добавить папку…</button>
+        <button class="btn" data-rescan type="button" ${busy || !data.folders.length ? 'disabled' : ''}>${busy ? 'Ищу файлы…' : 'Обновить'}</button>
+        <button class="btn pri" data-close type="button">Готово</button></div></div>`;
+  };
+  const close = () => { document.removeEventListener('keydown', key, true); m.remove(); };
+  const key = e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
+  document.addEventListener('keydown', key, true);
+  m.onclick = async e => {
+    if (busy) return;
+    const t = e.target;
+    if (t === m || t.closest('[data-close]')) return close();
+    if (t.closest('[data-rescan]')) return call({ rescan: true });
+    const a = t.closest('[data-add]'); if (a) return call({ add: a.dataset.add });
+    const r = t.closest('[data-rm]');
+    if (r) { if (await askYes('Убрать папку из Библиотеки?\nЕё файлы пропадут из списка, но останутся на диске.', 'Убрать')) { await call({ remove: r.dataset.rm, drop_items: true }); reloadLib(); } return; }
+    if (t.closest('[data-lpick]')) {
+      const p = window.pywebview?.api?.pick_folder ? await window.pywebview.api.pick_folder(data.suggest?.[0] || '') : prompt('Путь к папке с видео:');
+      if (p) call({ add: p });
+    }
+  };
+  draw(); call(null);
+}
+$('#libFolders').onclick = libFoldersDialog;
+
 function askYes(text, yes = 'Да') {
   return new Promise(res => {
     const m = document.createElement('div'); m.className = 'modal'; m.style.zIndex = 90; document.body.append(m);
