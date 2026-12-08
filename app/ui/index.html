@@ -3594,7 +3594,7 @@ async function vAccCheck() {
     hint.hidden = false; hint.textContent = 'pi-H3 1.5: видео за 2 или 4 шага вместо 8. Работает по тексту, первому и последнему кадру. Проверяю файлы…';
     try {
       const r = await (await fetch('/api/pih3_check?steps=' + (V.accel === 'pih3_4' ? 4 : 2))).json();
-      hint.innerHTML = r.ok ? '✅ pi-H3 готов. Пишите подробный промпт (кто, что делает, камера, звук): с короткими промптами pi-H3 1.5 работает хуже.'
+      hint.innerHTML = r.ok ? '✅ pi-H3 готов' + (r.spark ? ' · ускорение внимания Spark-H3 включено' : ' · внимание плотное (Spark-H3 не найден)') + '. Пишите подробный промпт (кто, что делает, камера, звук): с короткими промптами pi-H3 1.5 работает хуже.'
                             : '⚠️ ' + esc(r.error || 'pi-H3 недоступен');
     } catch { hint.textContent = 'Не удалось проверить pi-H3: запущен ли ComfyUI?'; }
     return;

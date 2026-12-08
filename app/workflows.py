@@ -195,11 +195,12 @@ def video_graph(m, prompt, width, height, seconds, seed, first=None, last=None, 
 PIH3_BASE = "minimax_h3_fl2va_pruned_int8_convrot.safetensors"
 PIH3_ADAPTERS = {2: "pi_h3_1_5_2step_dwd_adapter_int8_convrot.safetensors", 4: "pi_h3_1_5_4step_dwd_adapter_int8_convrot.safetensors"}
 PIH3_NODES = ("Load LakonLab Adapter", "pi-Flow Scheduler", "DWD Decode")
+SPARK_NODES = ("MiniMaxH3SparkAttentionSM120", "MiniMaxH3SparkAttentionSM89", "MiniMaxH3SparkAttentionSM86")   # Spark-H3, one per GPU family
 
 
 def pih3_graph(m, prompt, width, height, seconds, seed, first=None, last=None, steps=2, base=PIH3_BASE, adapter=None,
-               extra_loras=(), smooth=None, upscale=None):
-    """The official pi-H3-1_5-DWD workflow with dense attention (ComfyUI's built-in Sol-Attn visibly degrades pi-H3):
+               extra_loras=(), smooth=None, upscale=None, spark=None):
+    """The official pi-H3-1_5-DWD workflow (with Spark-H3 block-sparse attention when `spark` names its node, else dense attention) (ComfyUI's built-in Sol-Attn visibly degrades pi-H3):
     FL2VA base → own LoRAs → pi-H3 adapter → sigma shift 12/3 → pi-Flow schedule (max_raw_t 1.0, final step 0.5) → euler,
     the video frames come from the DWD head (no VAE decode), the sound from the audio VAE."""
     steps = 4 if steps == 4 else 2
@@ -242,7 +243,15 @@ def pih3_graph(m, prompt, width, height, seconds, seed, first=None, last=None, s
         g["8"]["inputs"][slot] = [scale_id, 0]
     if extra_loras:   # the user's own LoRAs go before the adapter, as in the official workflow
         g["30"]["inputs"]["model"] = _lora_chain(g, ["1", 0], list(extra_loras))
-    stages = {n: "load" for n in ("1", "30", "2", "3", "5", "6", "7")}
+    if spark:   # settings of the official pi-H3-1_5-DWD-Spark workflow: «speed» (every step sparse), top-k 20 %, target video
+        g["4"] = {"class_type": spark, "inputs": {
+            "model": ["3", 0], "mode": "speed", "steps": steps, "warmup_mode": "warmup_ratio", "warmup_ratio": 0.0,
+            "warmup_steps": 4, "topk_mode": "topk_ratio", "topk_ratio": 0.2, "topk_blocks": 228, "dense_layers": 0,
+            "min_tokens": 12288, "strict": False, "dense_backend": "inherit", "tail_granularity": "query",
+            "reblock_layout": "q_reuse_k", "sparse_scope": "target-video"}}
+        g["11"]["inputs"]["model"] = ["4", 0]
+        g["12"]["inputs"]["model"] = ["4", 0]
+    stages = {n: "load" for n in ("1", "30", "2", "3", "4", "5", "6", "7")}
     stages.update({n: "encode" for n in ("8", "20", "21", "22", "23")})
     stages.update({"13": "sample", "14": "decode", "15": "decode", "16": "save", "17": "save"})
     if smooth:
