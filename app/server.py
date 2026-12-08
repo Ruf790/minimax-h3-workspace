@@ -2968,10 +2968,10 @@ class App:
 
     async def h_pih3_check(self, req):
         try:
-            _, _, spark = await self.pih3_setup(4 if req.query.get("steps") == "4" else 2)
+            await self.pih3_setup(4 if req.query.get("steps") == "4" else 2)
         except web.HTTPBadRequest as e:
             return web.json_response({"ok": False, "error": e.text})
-        return web.json_response({"ok": True, "spark": spark})
+        return web.json_response({"ok": True})
 
     async def pih3_setup(self, steps):
         """pi-H3 1.5 needs the ComfyUI-piFlow nodes, the MiniMax H3 FL2VA base model and the DWD adapter of the chosen step count:
@@ -2984,15 +2984,6 @@ class App:
                 opts[node] = (oi or {}).get(node)
         except Exception:
             raise web.HTTPBadRequest(text="ComfyUI не отвечает: запустите его и попробуйте ещё раз.")
-        spark = None
-        for node in wf.SPARK_NODES:   # Spark-H3 is optional: block-sparse attention, faster on long clips
-            try:
-                _, oi = await self.comfy_json("GET", "/object_info/" + node, timeout=aiohttp.ClientTimeout(total=15))
-            except Exception:
-                oi = None
-            if oi and oi.get(node):
-                spark = node
-                break
         if not all(opts.get(n) for n in wf.PIH3_NODES):
             raise web.HTTPBadRequest(text="Для ускорения pi-H3 нужен узел ComfyUI-piFlow. Установите его через ComfyUI-Manager "
                                           "(поиск: piFlow) или командой git clone https://github.com/Lakonik/ComfyUI-piFlow в папке "
@@ -3022,7 +3013,7 @@ class App:
         if miss:
             raise web.HTTPBadRequest(text="Для ускорения pi-H3 не хватает файлов: " + "; ".join(miss)
                                           + ". После загрузки перезапустите ComfyUI или нажмите «Обновить список».")
-        return base, adapter, spark
+        return base, adapter
 
     async def need_rife_node(self, target):
         """«Плавность» uses the custom node pack ComfyUI-Frame-Interpolation (RIFE): explain how to install it instead of a node error."""
@@ -3828,14 +3819,14 @@ class App:
         if pih3:
             graph, stages = wf.pih3_graph(self.model_names, prompt, width, height, seconds, seed, first, last, steps=pih3[0],
                                           base=pih3[1], adapter=pih3[2], extra_loras=self.pih3_loras(self.custom_loras("video")),
-                                          smooth=smooth, upscale=upscale, spark=pih3[3])
+                                          smooth=smooth, upscale=upscale)
         else:
             graph, stages = wf.video_graph(self.model_names, prompt, width, height, seconds, seed, first, last, self.custom_loras("video"), fast, smooth, upscale)
         sub = "Зацикленное видео" if loop else "Кадр → кадр" if last else "Изображение → видео" if first else "Текст → видео"
         if fast:
             sub += " · быстрый черновик"
         if pih3:
-            sub += f" · pi-H3 {pih3[0]} шага" + (" · Spark" if pih3[3] else "")
+            sub += f" · pi-H3 {pih3[0]} шага"
         out_fps = wf.rife_plan(wf.FPS, smooth)[2] if smooth else None
         if out_fps:
             sub += f" · {out_fps:g} fps"
