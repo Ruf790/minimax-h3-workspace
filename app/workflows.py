@@ -191,6 +191,73 @@ def video_graph(m, prompt, width, height, seconds, seed, first=None, last=None, 
     return g, stages
 
 
+# ---------- pi-H3 1.5 (Lakonik, ComfyUI-piFlow): MiniMax H3 FL2VA in 2 or 4 steps, frames predicted by the DWD head ----------
+PIH3_BASE = "minimax_h3_fl2va_pruned_int8_convrot.safetensors"
+PIH3_ADAPTERS = {2: "pi_h3_1_5_2step_dwd_adapter_int8_convrot.safetensors", 4: "pi_h3_1_5_4step_dwd_adapter_int8_convrot.safetensors"}
+PIH3_NODES = ("Load LakonLab Adapter", "pi-Flow Scheduler", "DWD Decode")
+
+
+def pih3_graph(m, prompt, width, height, seconds, seed, first=None, last=None, steps=2, base=PIH3_BASE, adapter=None,
+               extra_loras=(), smooth=None, upscale=None):
+    """The official pi-H3-1_5-DWD workflow with dense attention (ComfyUI's built-in Sol-Attn visibly degrades pi-H3):
+    FL2VA base → own LoRAs → pi-H3 adapter → sigma shift 12/3 → pi-Flow schedule (max_raw_t 1.0, final step 0.5) → euler,
+    the video frames come from the DWD head (no VAE decode), the sound from the audio VAE."""
+    steps = 4 if steps == 4 else 2
+    g = {
+        "1": {"class_type": "UNETLoader", "inputs": {"unet_name": base, "weight_dtype": "default"}},
+        "30": {"class_type": "Load LakonLab Adapter", "inputs": {
+            "model": ["1", 0], "adapter_name": adapter or PIH3_ADAPTERS[steps], "adapter_strength": 1.0}},
+        "2": {"class_type": "MiniMaxH3SigmaShift", "inputs": {"model": ["30", 0], "shift_video": 12, "shift_audio": 3}},
+        "3": {"class_type": "ModelAttentionBackend", "inputs": {"model": ["2", 0], "attention": "comfy kitchen attention"}},
+        "5": {"class_type": "CLIPLoader", "inputs": {"clip_name": m["text_encoder"], "type": "minimax", "device": "default"}},
+        "6": {"class_type": "VAELoader", "inputs": {"vae_name": m["video_vae"]}},
+        "7": {"class_type": "VAELoader", "inputs": {"vae_name": m["audio_vae"]}},
+        "8": {"class_type": "MiniMaxH3ImageToVideo", "inputs": {
+            "clip": ["5", 0], "vae": ["6", 0], "prompt": prompt,
+            "width": width, "height": height, "length": frames(seconds)}},
+        "9": {"class_type": "RandomNoise", "inputs": {"noise_seed": seed}},
+        "10": {"class_type": "KSamplerSelect", "inputs": {"sampler_name": "euler"}},
+        "11": {"class_type": "pi-Flow Scheduler", "inputs": {
+            "model": ["3", 0], "steps": steps, "min_raw_t": 0.0, "max_raw_t": 1.0, "final_step_size_scale": 0.5}},
+        "12": {"class_type": "BasicGuider", "inputs": {"model": ["3", 0], "conditioning": ["8", 0]}},
+        "13": {"class_type": "SamplerCustomAdvanced", "inputs": {
+            "noise": ["9", 0], "guider": ["12", 0], "sampler": ["10", 0],
+            "sigmas": ["11", 0], "latent_image": ["8", 1]}},
+        "14": {"class_type": "DWD Decode", "inputs": {"samples": ["13", 0]}},
+        "15": {"class_type": "VAEDecodeAudio", "inputs": {"samples": ["13", 0], "vae": ["7", 0]}},
+        "16": {"class_type": "CreateVideo", "inputs": {
+            "images": ["14", 0], "audio": ["15", 0], "fps": float(FPS),
+            "bit_depth": "auto", "color_space": "sRGB", "codec": "none"}},
+        "17": {"class_type": "SaveVideo", "inputs": {
+            "video": ["16", 0], "filename_prefix": "H3Workspace/video",
+            "format": "auto", "format.codec": "auto"}},
+    }
+    for slot, (load_id, scale_id, image) in {
+            "first_frame": ("20", "21", first), "last_frame": ("22", "23", last)}.items():
+        if not image:
+            continue
+        g[load_id] = {"class_type": "LoadImage", "inputs": {"image": image}}
+        g[scale_id] = {"class_type": "ImageScale", "inputs": {
+            "image": [load_id, 0], "upscale_method": "lanczos", "width": width, "height": height, "crop": "center"}}
+        g["8"]["inputs"][slot] = [scale_id, 0]
+    if extra_loras:   # the user's own LoRAs go before the adapter, as in the official workflow
+        g["30"]["inputs"]["model"] = _lora_chain(g, ["1", 0], list(extra_loras))
+    stages = {n: "load" for n in ("1", "30", "2", "3", "5", "6", "7")}
+    stages.update({n: "encode" for n in ("8", "20", "21", "22", "23")})
+    stages.update({"13": "sample", "14": "decode", "15": "decode", "16": "save", "17": "save"})
+    if smooth:
+        ref, out, ids = rife_nodes(g, ["14", 0], FPS, smooth, width, height)
+        g["16"]["inputs"].update(images=ref, fps=float(out))
+        stages.update({i: "decode" for i in ids})
+    if upscale is not None:
+        ref, ids = relay_nodes(g, m, g["16"]["inputs"]["images"], seed, upscale)
+        g["16"]["inputs"]["images"] = ref
+        stages.update({i: "decode" for i in ids})
+    for k in list(g):   # LoRA chain nodes get a stage too
+        stages.setdefault(k, "load")
+    return g, {k: v for k, v in stages.items() if k in g}
+
+
 def _refs(g, cond_node, images, videos=(), audios=(), base=100, vsize=None):
     """LoadImage / VHS_LoadVideo (24 fps) / LoadAudio nodes wired into MiniMaxH3ReferenceToVideo."""
     inputs = g[cond_node]["inputs"]

@@ -3542,9 +3542,9 @@ const vPrev = previewPanel($('#vPreview'), V, {
   extraLabel: 'Режим',
   extra: () => V.first && V.last ? 'Кадр → кадр' : V.first ? 'Изображение → видео' : 'Текст → видео',
   validate: () => RHV.on && rhCheck('video') ? rhCheck('video') : vRm && vRm.check() ? vRm.check() : !$('#vPrompt').value.trim() ? 'Напишите промпт' : '',
-  passes: () => [V.accel === 'sla' ? 4 : 8],
+  passes: () => [V.accel === 'sla' ? 4 : V.accel === 'pih3' ? 2 : V.accel === 'pih3_4' ? 4 : 8],
   get cloud() { return RHV.on; },
-  goLabel: () => RHV.on ? 'Сгенерировать на RunningHub' : V.accel === 'sla' ? 'Сгенерировать черновик' : 'Сгенерировать',
+  goLabel: () => RHV.on ? 'Сгенерировать на RunningHub' : V.accel === 'sla' ? 'Сгенерировать черновик' : String(V.accel).startsWith('pih3') ? 'Сгенерировать (pi-H3)' : 'Сгенерировать',
   target: () => $('#dFirst img'),
   real: {
     get url() { return RHV.on ? '/api/generate/rh_video' : '/api/generate/video?workspace=1'; },
@@ -3556,7 +3556,7 @@ const vPrev = previewPanel($('#vPreview'), V, {
       seedForm(V, fd);
       const rmF = vRm && !$('#dFirst')._file ? vRm.files()[0] : null;   // no first frame of its own: the first picture of the chosen card
       if ($('#dFirst')._file || rmF) fd.append('first', $('#dFirst')._file || rmF);
-      fd.append('accel', V.accel === 'sla' && !RHV.on ? 'sla' : '');
+      fd.append('accel', !RHV.on && ['sla', 'pih3', 'pih3_4'].includes(V.accel) ? V.accel : '');
       if (V.smooth && !RHV.on) fd.append('smooth', V.smooth);
       if (V.up && !RHV.on) { fd.append('upscale', 'relay'); fd.append('up_detail', String((Number.isFinite(+V.upDetail) && V.upDetail != null ? +V.upDetail : 70) / 100)); if (V.up4k) fd.append('to4k', '1'); }
       if (RHV.on) { fd.append('wf', rhWf('video')); fd.append('instance', RHC.instance); }
@@ -3572,7 +3572,7 @@ const vPrev = previewPanel($('#vPreview'), V, {
 $('#vLoop').onchange = () => { $('#dLast').style.opacity = $('#vLoop').checked ? .4 : ''; vPrev(); };
 const vUpd = paramsCard($('#vParams'), V, { n: 3, duration: true, onChange: () => { vAccUpd(); vSmUpd(); vPrev(); vMode(); },
   extraRow: `<div class="row"><div class="row-l">Режим генерации</div>
-    <div class="seg v-accel" style="grid-template-columns:1fr 1fr"><button type="button" data-ac="normal">✨ Нормальное качество<small>для готового видео · 8 шагов</small></button><button type="button" data-ac="sla">⚡ Быстрый черновик<small>только для пробы · качество хуже</small></button></div>
+    <div class="seg v-accel" style="grid-template-columns:1fr 1fr"><button type="button" data-ac="normal">✨ Нормальное качество<small>для готового видео · 8 шагов</small></button><button type="button" data-ac="sla">⚡ Быстрый черновик<small>только для пробы · качество хуже</small></button><button type="button" data-ac="pih3">🚀 pi-H3 · 2 шага<small>очень быстро · нужен подробный промпт</small></button><button type="button" data-ac="pih3_4">🚀 pi-H3 · 4 шага<small>быстро · чище, чем 2 шага</small></button></div>
     <div class="hint v-achint" hidden></div><div class="hint v-acnow" style="margin-top:6px"></div></div>
     <div class="row v-smrow"><div class="row-l">Плавность (fps)</div>
     <div class="seg v-smooth" style="grid-template-columns:1fr 1fr 1fr"><button type="button" data-sm="">24 fps<small>как делает модель</small></button><button type="button" data-sm="x2">48 fps<small>RIFE ×2 · плавно</small></button><button type="button" data-sm="60">60 fps<small>RIFE · дольше</small></button></div>
@@ -3584,11 +3584,21 @@ const vUpd = paramsCard($('#vParams'), V, { n: 3, duration: true, onChange: () =
     <div class="hint v-uphint" style="margin-top:6px"></div></div>` });
 $('#vParams .card-h').after($('#vParams .v-accel').closest('.row'));   // the choice of the mode is the first thing in the settings
 function vAccUpd() {
-  $$('.v-accel button').forEach(b => b.classList.toggle('on', (b.dataset.ac === 'sla') === (V.accel === 'sla')));
+  if (!['normal', 'sla', 'pih3', 'pih3_4'].includes(V.accel)) V.accel = 'normal';
+  $$('.v-accel button').forEach(b => b.classList.toggle('on', b.dataset.ac === V.accel));
   const now = $('.v-acnow'); if (now) now.innerHTML = V.accel === 'sla' ? '<b>Сейчас выбран черновик:</b> картинка будет заметно хуже. Для готового видео нажмите «Нормальное качество».' : 'После запуска программы всегда выбрано «Нормальное качество».';
 }
 async function vAccCheck() {
   const hint = $('.v-achint'); hint.hidden = true; hint.innerHTML = '';
+  if (String(V.accel).startsWith('pih3')) {   // pi-H3: ComfyUI-piFlow, the FL2VA base model and the adapter must be in ComfyUI
+    hint.hidden = false; hint.textContent = 'pi-H3 1.5: видео за 2 или 4 шага вместо 8. Работает по тексту, первому и последнему кадру. Проверяю файлы…';
+    try {
+      const r = await (await fetch('/api/pih3_check?steps=' + (V.accel === 'pih3_4' ? 4 : 2))).json();
+      hint.innerHTML = r.ok ? '✅ pi-H3 готов. Пишите подробный промпт (кто, что делает, камера, звук): с короткими промптами pi-H3 1.5 работает хуже.'
+                            : '⚠️ ' + esc(r.error || 'pi-H3 недоступен');
+    } catch { hint.textContent = 'Не удалось проверить pi-H3: запущен ли ComfyUI?'; }
+    return;
+  }
   if (V.accel !== 'sla') return;
   try {
     const st = await (await fetch('/api/status')).json();

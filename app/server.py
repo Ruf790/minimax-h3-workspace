@@ -2959,6 +2959,55 @@ class App:
             return None
         return out
 
+    async def h_pih3_check(self, req):
+        try:
+            await self.pih3_setup(4 if req.query.get("steps") == "4" else 2)
+        except web.HTTPBadRequest as e:
+            return web.json_response({"ok": False, "error": e.text})
+        return web.json_response({"ok": True})
+
+    async def pih3_setup(self, steps):
+        """pi-H3 1.5 needs the ComfyUI-piFlow nodes, the MiniMax H3 FL2VA base model and the DWD adapter of the chosen step count:
+        returns (base, adapter) as ComfyUI names them, or explains what is missing."""
+        opts = {}
+        try:
+            for node in wf.PIH3_NODES + ("UNETLoader",):
+                _, oi = await self.comfy_json("GET", "/object_info/" + node.replace(" ", "%20"),
+                                              timeout=aiohttp.ClientTimeout(total=15))
+                opts[node] = (oi or {}).get(node)
+        except Exception:
+            raise web.HTTPBadRequest(text="ComfyUI не отвечает: запустите его и попробуйте ещё раз.")
+        if not all(opts.get(n) for n in wf.PIH3_NODES):
+            raise web.HTTPBadRequest(text="Для ускорения pi-H3 нужен узел ComfyUI-piFlow. Установите его через ComfyUI-Manager "
+                                          "(поиск: piFlow) или командой git clone https://github.com/Lakonik/ComfyUI-piFlow в папке "
+                                          "custom_nodes вашего ComfyUI, затем перезапустите ComfyUI.")
+
+        def names(node, field):
+            try:
+                v = opts[node]["input"]["required"][field][0]
+                return [str(x) for x in v] if isinstance(v, list) else []
+            except (KeyError, TypeError, IndexError):
+                return []
+
+        def pick(found, wanted, must):
+            low = {n.replace("\\", "/").split("/")[-1].lower(): n for n in found}
+            if wanted.lower() in low:
+                return low[wanted.lower()]
+            return next((n for b, n in low.items() if all(w in b for w in must)), None)
+
+        base = pick(names("UNETLoader", "unet_name"), wf.PIH3_BASE, ("fl2va", "pruned"))
+        adapter = pick(names("Load LakonLab Adapter", "adapter_name"), wf.PIH3_ADAPTERS[steps], ("pi_h3_1_5", f"{steps}step", "dwd"))
+        miss = []
+        if not base:
+            miss.append(f"базовая модель {wf.PIH3_BASE} (большой файл, десятки ГБ) — в папку models/diffusion_models, "
+                        "скачать: huggingface.co/Comfy-Org/MiniMax-H3, папка diffusion_models")
+        if not adapter:
+            miss.append(f"адаптер {wf.PIH3_ADAPTERS[steps]} — в папку models/loras, скачать: huggingface.co/Lakonik/pi-H3")
+        if miss:
+            raise web.HTTPBadRequest(text="Для ускорения pi-H3 не хватает файлов: " + "; ".join(miss)
+                                          + ". После загрузки перезапустите ComfyUI или нажмите «Обновить список».")
+        return base, adapter
+
     async def need_rife_node(self, target):
         """«Плавность» uses the custom node pack ComfyUI-Frame-Interpolation (RIFE): explain how to install it instead of a node error."""
         st = await self.rife_status()
@@ -3729,7 +3778,13 @@ class App:
             last = first
 
         fast = None
-        if form.get("accel") == "sla":
+        pih3 = None
+        if form.get("accel") in ("pih3", "pih3_4"):   # pi-H3 1.5: 2 or 4 steps on the FL2VA base model (local ComfyUI only)
+            if self.rh():
+                raise web.HTTPBadRequest(text="Ускорение pi-H3 работает только с вашим ComfyUI, не в облаке.")
+            await self.need_models("video")
+            pih3 = (4 if form.get("accel") == "pih3_4" else 2,) + await self.pih3_setup(4 if form.get("accel") == "pih3_4" else 2)
+        elif form.get("accel") == "sla":
             miss = {mm["role"] for mm in self.missing}
             if not self.video_model_override("sla_lora") and ("sla_lora" in miss or "sla_lora" not in self.model_names):
                 raise web.HTTPBadRequest(text="Для быстрого режима нужен файл Turbo-SLA (около 2 ГБ). Нажмите «Скачать» под переключателем «Режим генерации» "
@@ -3754,10 +3809,17 @@ class App:
                 upscale = min(1.0, max(0.0, float(form.get("up_detail", 0.7))))
             except ValueError:
                 upscale = 0.7
-        graph, stages = wf.video_graph(self.model_names, prompt, width, height, seconds, seed, first, last, self.custom_loras("video"), fast, smooth, upscale)
+        if pih3:
+            graph, stages = wf.pih3_graph(self.model_names, prompt, width, height, seconds, seed, first, last, steps=pih3[0],
+                                          base=pih3[1], adapter=pih3[2], extra_loras=self.custom_loras("video"),
+                                          smooth=smooth, upscale=upscale)
+        else:
+            graph, stages = wf.video_graph(self.model_names, prompt, width, height, seconds, seed, first, last, self.custom_loras("video"), fast, smooth, upscale)
         sub = "Зацикленное видео" if loop else "Кадр → кадр" if last else "Изображение → видео" if first else "Текст → видео"
         if fast:
             sub += " · быстрый черновик"
+        if pih3:
+            sub += f" · pi-H3 {pih3[0]} шага"
         out_fps = wf.rife_plan(wf.FPS, smooth)[2] if smooth else None
         if out_fps:
             sub += f" · {out_fps:g} fps"
@@ -8640,6 +8702,7 @@ def build_app(comfy_override=None):
         web.delete("/api/library/{id}", state.h_library_delete),
         web.post("/api/library/delete", state.h_library_delete_many),
         web.get("/api/library/folders", state.h_lib_folders),
+        web.get("/api/pih3_check", state.h_pih3_check),
         web.post("/api/library/folders", state.h_lib_folders),
         web.post("/api/frame", state.h_frame_save),
         web.get("/api/rhlib", state.h_rhlib_get),
