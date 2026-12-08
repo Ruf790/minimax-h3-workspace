@@ -2959,6 +2959,13 @@ class App:
             return None
         return out
 
+    @staticmethod
+    def pih3_loras(loras):
+        """The user's own LoRAs for pi-H3, without other accelerators (turbo / SLA / lightx2v / step LoRAs) and without pi-H3
+        adapters added as an ordinary LoRA: pi-H3 is its own few-step distillation, stacking another one breaks the picture."""
+        bad = ("pi_h3", "turbo", "_sla", "lightx2v", "lightning", "step")
+        return [l for l in loras if not any(w in str(l[0]).lower().replace("\\", "/").split("/")[-1] for w in bad)]
+
     async def h_pih3_check(self, req):
         try:
             await self.pih3_setup(4 if req.query.get("steps") == "4" else 2)
@@ -3811,7 +3818,7 @@ class App:
                 upscale = 0.7
         if pih3:
             graph, stages = wf.pih3_graph(self.model_names, prompt, width, height, seconds, seed, first, last, steps=pih3[0],
-                                          base=pih3[1], adapter=pih3[2], extra_loras=self.custom_loras("video"),
+                                          base=pih3[1], adapter=pih3[2], extra_loras=self.pih3_loras(self.custom_loras("video")),
                                           smooth=smooth, upscale=upscale)
         else:
             graph, stages = wf.video_graph(self.model_names, prompt, width, height, seconds, seed, first, last, self.custom_loras("video"), fast, smooth, upscale)
