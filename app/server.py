@@ -2713,6 +2713,35 @@ class App:
             except Exception:
                 continue
 
+    def _log_prompts(self, graph, meta):
+        """Дописывает промт(ы) каждой генерации в один общий файл — общий список всех промтов.
+        Файл: <output>/H3Workspace/prompts.txt. Любая ошибка лога не срывает генерацию."""
+        try:
+            prompts = []
+            for node in (graph or {}).values():
+                v = node.get("inputs", {}).get("prompt")
+                if isinstance(v, str) and v.strip() and v.strip() not in prompts:
+                    prompts.append(v.strip())
+            if not prompts:   # картиночные графы держат текст в CLIPTextEncode
+                for node in (graph or {}).values():
+                    if str(node.get("class_type", "")).startswith("CLIPTextEncode"):
+                        v = node.get("inputs", {}).get("text")
+                        if isinstance(v, str) and v.strip() and v.strip() not in prompts:
+                            prompts.append(v.strip())
+            if not prompts:
+                return
+            base = (Path(self.output_dir) / "H3Workspace") if self.output_dir else ROOT
+            base.mkdir(parents=True, exist_ok=True)
+            ts   = time.strftime("%Y-%m-%d %H:%M:%S")
+            mode = str((meta or {}).get("mode", "") or "")
+            seed = (meta or {}).get("seed", "")
+            with open(base / "prompts.txt", "a", encoding="utf-8") as f:
+                for pr in prompts:
+                    head = " · ".join(x for x in [ts, mode, (f"seed {seed}" if seed != "" else "")] if x)
+                    f.write(f"{head}\n{pr}\n\n")
+        except Exception as e:
+            self.note_error(f"Лог промтов не записался: {e}")
+
     async def queue(self, graph, stages, meta, last_output=False, titles=None, *, studio_tune=None, studio_lora=None):
         scenes = stages.pop("__scenes__", None)   # which sampler is which scene (long video), for the progress text
         if project := IMAGE_PROJECT.get():
@@ -2779,6 +2808,7 @@ class App:
         if status != 200:
             return web.json_response({"error": comfy_error_text(res)}, status=400)
         pid = res["prompt_id"]
+        self._log_prompts(graph, meta)
         self.jobs[pid] = {"prompt_id": pid, "state": "queued", "stages": stages, "stage": None, "meta": meta, "last_output": last_output, "titles": titles or {},
                           "graph": graph, "scenes": scenes,
                           "t0": asyncio.get_event_loop().time()}
