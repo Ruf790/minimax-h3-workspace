@@ -3250,7 +3250,7 @@ class App:
             dest = d / f"{datetime.now().strftime('%Y%m%d')}_{item['id']}_4k.mp4"
             enc = vmix.encoder(ff)
             args = ["-hide_banner", "-v", "error", "-nostdin", "-y", "-i", str(src), "-vf", f"scale={W}:{H}:flags=lanczos",
-                    "-map", "0:v:0", "-map", "0:a?"]
+                    "-map", "0:v:0", "-map", "0:a?", "-map_metadata", "0"]  # перенести метаданные (вшитый промт) в апскейл
             args += (["-c:v", "h264_nvenc", "-preset", "p5", "-rc", "vbr", "-cq", "18", "-b:v", "0"] if enc == "h264_nvenc"
                      else ["-c:v", "libx264", "-preset", "medium", "-crf", "16"])
             args += ["-pix_fmt", "yuv420p", "-c:a", "copy", "-movflags", "+faststart", "-progress", "pipe:1", "-nostats", str(dest)]
