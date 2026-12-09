@@ -2713,30 +2713,27 @@ class App:
             except Exception:
                 continue
 
-    def _log_prompts(self, graph, meta):
-        """Дописывает промт(ы) каждой генерации в один общий файл — общий список всех промтов.
-        Файл: <output>/H3Workspace/prompts.txt. Любая ошибка лога не срывает генерацию."""
+    async def _log_prompts(self, graph, meta):
+        """Дописывает промт(ы) каждой генерации в один общий файл + шлёт видимое уведомление
+        (куда записал / почему нет). Файл: <output ComfyUI>/H3Workspace/prompts.txt."""
         try:
             prompts = []
-            # 1) промт, который сам хендлер положил в meta — самый надёжный источник
             mp = (meta or {}).get("prompt")
             if isinstance(mp, str) and mp.strip():
                 prompts.append(mp.strip())
-            # 2) плюс промты прямо из графа (ловит мультисцену и режимы без meta-промта)
             for node in (graph or {}).values():
                 v = node.get("inputs", {}).get("prompt")
                 if isinstance(v, str) and v.strip() and v.strip() not in prompts:
                     prompts.append(v.strip())
-            if not prompts:   # картиночные графы держат текст в CLIPTextEncode
+            if not prompts:
                 for node in (graph or {}).values():
                     if str(node.get("class_type", "")).startswith("CLIPTextEncode"):
                         v = node.get("inputs", {}).get("text")
                         if isinstance(v, str) and v.strip() and v.strip() not in prompts:
                             prompts.append(v.strip())
             if not prompts:
+                await self.broadcast({"type": "notice", "text": "Лог промтов: генерация без текстового промта — записывать нечего."})
                 return
-            # Папка output ComfyUI: сначала известный self.output_dir, иначе вычисляем через корень
-            # ComfyUI (важно, когда ComfyUI внешний и output_dir ещё не определён), иначе — в data приложения.
             out = self.output_dir
             if not out:
                 try:
@@ -2746,14 +2743,20 @@ class App:
                     out = None
             base = (Path(out) / "H3Workspace") if out else (DATA_DIR / "H3Workspace")
             base.mkdir(parents=True, exist_ok=True)
+            path = base / "prompts.txt"
             ts   = time.strftime("%Y-%m-%d %H:%M:%S")
             mode = str((meta or {}).get("mode", "") or "")
             seed = (meta or {}).get("seed", "")
-            with open(base / "prompts.txt", "a", encoding="utf-8") as f:
+            with open(path, "a", encoding="utf-8") as f:
                 for pr in prompts:
                     head = " · ".join(x for x in [ts, mode, (f"seed {seed}" if seed != "" else "")] if x)
                     f.write(f"{head}\n{pr}\n\n")
+            await self.broadcast({"type": "notice", "text": f"Промт записан → {path}"})
         except Exception as e:
+            try:
+                await self.broadcast({"type": "notice", "text": f"Лог промтов: ошибка записи — {e}"})
+            except Exception:
+                pass
             self.note_error(f"Лог промтов не записался: {e}")
 
     async def queue(self, graph, stages, meta, last_output=False, titles=None, *, studio_tune=None, studio_lora=None):
@@ -2822,7 +2825,7 @@ class App:
         if status != 200:
             return web.json_response({"error": comfy_error_text(res)}, status=400)
         pid = res["prompt_id"]
-        self._log_prompts(graph, meta)
+        await self._log_prompts(graph, meta)
         self.jobs[pid] = {"prompt_id": pid, "state": "queued", "stages": stages, "stage": None, "meta": meta, "last_output": last_output, "titles": titles or {},
                           "graph": graph, "scenes": scenes,
                           "t0": asyncio.get_event_loop().time()}
