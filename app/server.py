@@ -968,6 +968,11 @@ class App:
                 t = str((job.get("titles") or {}).get(node_of.get(id(f)), ""))
                 return (0 if t.startswith("Лист") else 1, t)
             picked.sort(key=order)
+        if videos:   # вшить промт в метаданные видео до копирования в Библиотеку, чтобы тег уехал вместе с файлом
+            try:
+                await self.embed_prompt_metadata(picked, job.get("meta"))
+            except Exception as e:
+                self.note_error(f"Вшивание промта в видео не удалось: {e}")
         try:   # полная запись в лог промтов: теперь известно и имя готового файла
             await self._log_prompts(job.get("graph"), job.get("meta"), [f.get("filename") for f in picked])
         except Exception as e:
@@ -2745,6 +2750,44 @@ class App:
             base = pref.split("/")[-1]
             name = f"{base}_{slug}" if slug else base
             node["inputs"]["filename_prefix"] = f"H3Workspace/{base}/{date}/{name}"
+
+    async def embed_prompt_metadata(self, picked, meta):
+        """Вшивает промт в метаданные готового видео (поля comment/description) через
+        ffmpeg -c copy — без перекодирования (доли секунды), на время генерации не влияет.
+        Промт потом едет вместе с файлом: VLC → Media Information, или ffprobe -show_entries format_tags.
+        Отключается config embed_prompt_meta=false."""
+        if not self.config.get("embed_prompt_meta", True):
+            return
+        prompt = (meta or {}).get("prompt")
+        if not prompt or not self.output_dir:
+            return
+        ff = self.ffmpeg()
+        if not ff:
+            return
+        for f in picked or []:
+            try:
+                if f.get("type", "output") != "output":
+                    continue
+                name = f.get("filename", "")
+                if not name.lower().endswith((".mp4", ".mkv", ".mov", ".webm")):
+                    continue
+                src = self.output_dir / f.get("subfolder", "") / name
+                if not src.is_file():
+                    continue
+                tmp = src.with_name(src.name + ".meta.tmp" + src.suffix)
+                args = ["-hide_banner", "-v", "error", "-nostdin", "-y", "-i", str(src),
+                        "-map", "0", "-c", "copy", "-movflags", "+use_metadata_tags",
+                        "-metadata", f"comment={prompt}", "-metadata", f"description={prompt}", str(tmp)]
+                proc = await asyncio.create_subprocess_exec(
+                    ff, *args, stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.PIPE)
+                _, err = await proc.communicate()
+                if proc.returncode == 0 and tmp.is_file() and tmp.stat().st_size > 0:
+                    os.replace(tmp, src)
+                else:
+                    Path(tmp).unlink(missing_ok=True)
+                    self.note_error(f"Вшивание промта в видео: ffmpeg rc={proc.returncode} {err.decode('utf-8','ignore')[-200:]}")
+            except Exception as e:
+                self.note_error(f"Вшивание промта в видео не удалось: {e}")
 
     async def _log_prompts(self, graph, meta, outfiles=None):
         """Дописывает запись о каждой генерации в один общий файл + шлёт видимое уведомление
