@@ -2718,6 +2718,11 @@ class App:
         Файл: <output>/H3Workspace/prompts.txt. Любая ошибка лога не срывает генерацию."""
         try:
             prompts = []
+            # 1) промт, который сам хендлер положил в meta — самый надёжный источник
+            mp = (meta or {}).get("prompt")
+            if isinstance(mp, str) and mp.strip():
+                prompts.append(mp.strip())
+            # 2) плюс промты прямо из графа (ловит мультисцену и режимы без meta-промта)
             for node in (graph or {}).values():
                 v = node.get("inputs", {}).get("prompt")
                 if isinstance(v, str) and v.strip() and v.strip() not in prompts:
