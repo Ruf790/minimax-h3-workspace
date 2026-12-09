@@ -968,6 +968,10 @@ class App:
                 t = str((job.get("titles") or {}).get(node_of.get(id(f)), ""))
                 return (0 if t.startswith("Лист") else 1, t)
             picked.sort(key=order)
+        try:   # полная запись в лог промтов: теперь известно и имя готового файла
+            await self._log_prompts(job.get("graph"), job.get("meta"), [f.get("filename") for f in picked])
+        except Exception as e:
+            self.note_error(f"Лог промтов (финал) не записался: {e}")
         items = []
         for f in picked:
             item = dict(job["meta"], id=uuid.uuid4().hex[:12], prompt_id=pid,
@@ -2713,9 +2717,40 @@ class App:
             except Exception:
                 continue
 
-    async def _log_prompts(self, graph, meta):
-        """Дописывает промт(ы) каждой генерации в один общий файл + шлёт видимое уведомление
-        (куда записал / почему нет). Файл: <output ComfyUI>/H3Workspace/prompts.txt."""
+    @staticmethod
+    def _prompt_slug(text, limit=40):
+        """Кусок промта, пригодный как имя файла/папки на Windows (кириллица сохраняется)."""
+        s = re.sub(r"\s+", " ", str(text or "")).strip()[:limit].strip()
+        s = re.sub(r'[\\/:*?"<>|]+', "", s)        # запрещённые в именах Windows
+        s = s.replace(" ", "-")
+        return re.sub(r"-{2,}", "-", s).strip("-. ")
+
+    def organize_output_prefix(self, graph, meta):
+        """Фича: раскладывает сырые выходные файлы ComfyUI по папкам с датой и вставляет
+        кусок промта в имя (чтобы не рыться в куче video_00001.mp4). Длинное видео
+        (сцены по state-файлам) и студийные проекты не трогаем — у них своя раскладка."""
+        if not self.config.get("organize_outputs", True):
+            return
+        m = meta or {}
+        if m.get("mode") == "long" or m.get("studio_project") or IMAGE_PROJECT.get():
+            return
+        date = time.strftime("%Y-%m-%d")
+        slug = self._prompt_slug(m.get("prompt") or "")
+        for node in (graph or {}).values():
+            if node.get("class_type") not in ("SaveVideo", "SaveImage"):
+                continue
+            pref = str((node.get("inputs") or {}).get("filename_prefix", ""))
+            if not pref.startswith("H3Workspace/") or any(x in pref for x in ("long", "state", "Проекты")):
+                continue
+            base = pref.split("/")[-1]
+            name = f"{base}_{slug}" if slug else base
+            node["inputs"]["filename_prefix"] = f"H3Workspace/{base}/{date}/{name}"
+
+    async def _log_prompts(self, graph, meta, outfiles=None):
+        """Дописывает запись о каждой генерации в один общий файл + шлёт видимое уведомление
+        (куда записал / почему нет). Пишется по завершении: время, режим, настройки (seed,
+        шаги, ref_size, разрешение, длительность), сам промт и имя готового файла.
+        Файл: <output ComfyUI>/H3Workspace/prompts.txt."""
         try:
             prompts = []
             mp = (meta or {}).get("prompt")
@@ -2745,12 +2780,34 @@ class App:
             base.mkdir(parents=True, exist_ok=True)
             path = base / "prompts.txt"
             ts   = time.strftime("%Y-%m-%d %H:%M:%S")
-            mode = str((meta or {}).get("mode", "") or "")
-            seed = (meta or {}).get("seed", "")
+            m    = meta or {}
+            def _g(key):   # значение из meta, иначе первое попавшееся из графа
+                v = m.get(key)
+                if v in (None, ""):
+                    for node in (graph or {}).values():
+                        nv = (node.get("inputs") or {}).get(key)
+                        if nv not in (None, ""):
+                            return nv
+                return v
+            res = m.get("res") or (f'{m["width"]}×{m["height"]}' if m.get("width") and m.get("height") else "")
+            dur = m.get("len") or m.get("seconds") or m.get("duration") or ""
+            bits = [ts]
+            for label, val in (("", str(m.get("mode", "") or "")),
+                               ("seed ", _g("seed")),
+                               ("", f'{_g("steps")} шаг.' if _g("steps") else ""),
+                               ("ref_size ", _g("ref_size")),
+                               ("", res),
+                               ("", f"{dur}с" if dur else "")):
+                if val not in (None, ""):
+                    bits.append(f"{label}{val}")
+            head = " · ".join(str(b) for b in bits)
+            outs = ", ".join(str(x) for x in (outfiles or []) if x)
             with open(path, "a", encoding="utf-8") as f:
                 for pr in prompts:
-                    head = " · ".join(x for x in [ts, mode, (f"seed {seed}" if seed != "" else "")] if x)
-                    f.write(f"{head}\n{pr}\n\n")
+                    f.write(f"{head}\n{pr}\n")
+                    if outs:
+                        f.write(f"→ {outs}\n")
+                    f.write("\n")
             await self.broadcast({"type": "notice", "text": f"Промт записан → {path}"})
         except Exception as e:
             try:
@@ -2819,13 +2876,16 @@ class App:
                 pass
         if getattr(self, "comfy_restarting", False):
             raise web.HTTPServiceUnavailable(text="ComfyUI перезапускается. Повторите запуск после подключения.")
+        try:
+            self.organize_output_prefix(graph, meta)   # папки с датой + кусок промта в имя файла
+        except Exception as e:
+            self.note_error(f"Авторазбор имён файлов не применился: {e}")
         status, res = await self.comfy_json("POST", "/prompt", json={
             "prompt": graph, "client_id": CLIENT_ID,
             "extra_data": {"preview_method": "auto"}})
         if status != 200:
             return web.json_response({"error": comfy_error_text(res)}, status=400)
         pid = res["prompt_id"]
-        await self._log_prompts(graph, meta)
         self.jobs[pid] = {"prompt_id": pid, "state": "queued", "stages": stages, "stage": None, "meta": meta, "last_output": last_output, "titles": titles or {},
                           "graph": graph, "scenes": scenes,
                           "t0": asyncio.get_event_loop().time()}
