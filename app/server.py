@@ -2730,7 +2730,16 @@ class App:
                             prompts.append(v.strip())
             if not prompts:
                 return
-            base = (Path(self.output_dir) / "H3Workspace") if self.output_dir else ROOT
+            # Папка output ComfyUI: сначала известный self.output_dir, иначе вычисляем через корень
+            # ComfyUI (важно, когда ComfyUI внешний и output_dir ещё не определён), иначе — в data приложения.
+            out = self.output_dir
+            if not out:
+                try:
+                    cr = self.comfy_root()
+                    out = (cr / "ComfyUI" / "output") if cr else None
+                except Exception:
+                    out = None
+            base = (Path(out) / "H3Workspace") if out else (DATA_DIR / "H3Workspace")
             base.mkdir(parents=True, exist_ok=True)
             ts   = time.strftime("%Y-%m-%d %H:%M:%S")
             mode = str((meta or {}).get("mode", "") or "")
