@@ -2501,6 +2501,7 @@ def icons_api_graph(base, o):
         put("105:104", "prompt", o["prompt"])
         put("105:111", "value", float(o["seconds"]))
         put("105:15", "noise_seed", int(o["seed"]))
+        put("105:125", "value", o.get("steps", 6))
         put("138", "value", folder)
         vs = o.get("vsize")
         put("164", "value", bool(vs))                # own resolution / the picture's own size
@@ -2544,6 +2545,14 @@ def icons_api_graph(base, o):
         if mo.get("keep"):   # a motion video shorter than the model can make: only its own frames go on, the invented rest is dropped
             g["mo:trim"] = {"class_type": "ImageFromBatch", "inputs": {"image": g["mo:17"]["inputs"]["images"], "batch_index": 0, "length": int(mo["keep"])}}
             g["mo:17"]["inputs"]["images"] = ["mo:trim", 0]
+    if o.get("silent") and o["mode"] == "image" and not o.get("telegram"):
+        g["105:91"]["inputs"].pop("audio", None)
+        g.pop("105:23", None)
+        g.pop("105:24", None)
+        if mo:
+            # The reference encoder still takes the audio VAE as an input.
+            g["mo:17"]["inputs"].pop("audio", None)
+            g.pop("mo:16", None)
     # what really runs: everything upstream of the kept outputs
     need, stack = set(), [i for i in want if want[i] and i in g]
     while stack:

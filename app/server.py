@@ -151,6 +151,7 @@ SUPPORT_URL = "https://pay.cloudtips.ru/p/0e4d4824"
 RENT_REFERRAL = "https://immers.cloud/signup/r/20240927-7463913-939/"
 RENT_SITE = "https://immers.cloud/"
 import workflows as wf
+import texture3d
 
 # frozen builds keep code inside the bundle but user data next to the exe
 ROOT = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
@@ -4911,6 +4912,16 @@ class App:
             out["variants"][v] = {"nodes": nodes, "models": lost}
         return out
 
+    async def h_texture_info(self, _req):
+        _, info = await texture3d.check(self, ROOT)
+        return web.json_response(info)
+
+    async def h_texture_prepare(self, req):
+        return await texture3d.prepare(self, ROOT, req)
+
+    async def h_texture_run(self, req):
+        return await texture3d.run(self, ROOT, req)
+
     async def h_td_info(self, _req):
         c = await self.td_check()
         nd = self.dlss_nodes_dir()
@@ -5440,6 +5451,9 @@ class App:
             self.note_error("3D: ComfyUI закончил работу, но файл модели не появился")
             await self.broadcast({"type": "error", "prompt_id": pid, "message": "3D: ComfyUI закончил работу, но файл модели не появился. Проверьте, что ноды s_tools на месте, и повторите."})
             return
+        if td.get("variant") == "texture":
+            await texture3d.finish(self, td, outputs, files)
+            preview = td["preview"]
         await self.broadcast({"type": "done", "prompt_id": pid, "items": [], "td": {**td, "files": files, "preview": preview}})
 
     async def h_td_file(self, req):
@@ -5521,7 +5535,7 @@ class App:
         for role, cls, field, what in (("text_encoder", "CLIPLoader", "clip_name", "понимание текста"), ("video_vae", "VAELoader", "vae_name", "картинка видео"),
                                        ("audio_vae", "VAELoader", "vae_name", "звук видео")):
             m = next(iter(catalog.VARIANTS[role].values()))
-            out.append(("video", cls, field, {"file": m["file"], "sub": m["category"], "folder": "MinimaxH3", "url": m["url"], "size": m["size"], "what": what}))
+            out.append(("video", cls, field, {"role": role, "file": m["file"], "sub": m["category"], "folder": "MinimaxH3", "url": m["url"], "size": m["size"], "what": what}))
         return out
 
     async def icons_check(self):
@@ -5859,7 +5873,11 @@ class App:
         name = re.sub(r"[^\w\-]+", "_", form.get("name") or Path(fname).stem or (item or {}).get("prompt", "")[:30] or "icon", flags=re.UNICODE).strip("_")[:40] or "icon"
         run = uuid.uuid4().hex[:8]
         folder = f"{name}_{run}"
+        steps = form.get("steps", "6") if mode == "image" and not motion and not want["telegram"] else "6"
+        if steps not in ("2", "3", "4", "6"):
+            raise web.HTTPBadRequest(text="Выберите 2, 3, 4 или 6 шагов генерации.")
         o = {"mode": mode, "prompt": prompt, "seconds": seconds, "seed": seed, "with_background": with_background,
+             "steps": int(steps), "silent": form.get("silent") == "1" and not want["telegram"],
              "vsize": vs, "bg": form.get("bg", "") if form.get("bg") in ("green", "pink", "blue", "white", "gray", "black") else "", "cutbg": form.get("cutbg") == "1",
              "method": method, "edge": num("edge", -2, -8, 4), "threshold": num("threshold", 2, 1, 20) / 100, "r_erode": num("r_erode", 0, 0, 20),
              "r_dilate": num("r_dilate", 0, 0, 20), "despill": form.get("despill", "1") == "1", "loop": form.get("loop", "1") == "1", "key": form.get("key", "green"),
@@ -5890,7 +5908,8 @@ class App:
                 raise web.HTTPBadRequest(text="Время ускорения напишите числом, например 1 или 1,5")
             fast = min(30.0, max(0.5, fast)) if fast > 0 else 0.0
         stay = (mode == "image" or motion) and form.get("stay") == "1"   # end where the movement began
-        if (count or fast or slow > 1 or stay) and want["webp"]:
+        export_fps = num("export_fps", 0, 0, 24) if mode == "image" and not (motion or with_background or want["telegram"]) else 0
+        if (export_fps or count or fast or slow > 1 or stay) and want["webp"]:
             o["png"] = True
         graph, stages, need = wf.icons_api_graph(base, o)
         for n in graph.values():   # the saved graph pins video-encoder options ('none' is not accepted by every ComfyUI): leave them out, the node uses its own defaults
@@ -5923,9 +5942,9 @@ class App:
                                                       "на странице «2D Game Animation» нажмите «Скачать и установить всё».")
                     graph[key]["inputs"][field] = alt
             alt = next((n for n in await self.comfy_choices("VAELoader", "vae_name") if n.replace("\\", "/").split("/")[-1].lower() == "minimax_h3_audio_vae_fp32.safetensors"), None)
-            if alt:
+            if alt and "105:24" in graph:
                 graph["105:24"]["inputs"]["vae_name"] = alt
-        icons = {"run": run, "name": name, "folder": folder, "step": num("step", 1, 1, 12), "cols": num("cols", 0, 0, 40), "fps": 24.0,
+        icons = {"export_fps": export_fps, "run": run, "name": name, "folder": folder, "step": num("step", 1, 1, 12), "cols": num("cols", 0, 0, 40), "fps": 24.0,
                  "w": sz[0] if sz else 0, "h": sz[1] if sz else 0, "src": "motion" if motion else mode, "count": count, "loop": o["loop"], "fast": fast, "slow": slow, "stay": stay, **want}
         sub = {"green": "по зелёному", "rmbg": "RMBG", "matanyone": "MatAnyone"}[method]
         meta = {"mode": "icons", "sub": "2D Game Animation · MP4 с фоном" if with_background else "Анимированные иконки · " + sub,
@@ -6114,13 +6133,16 @@ class App:
                         picked = True
                 except Exception as e:
                     notes.append(f"Не получилось вернуть персонажа на то же место: {e}")
-            if total and (count or fast or slow > 1):
+            export_fps = ic.get("export_fps", 0)
+            if total and (export_fps or count or fast or slow > 1):
                 # `count`: only this many frames, evenly over the whole movement; `fast`: the whole movement plays in this many seconds
                 # (`slow`: the motion video was slowed down that many times, without `fast` the animation gets the video's tempo back)
                 length = total / fps
                 dur = fast or length / slow
                 faster = dur < length - 0.01
                 keep = min(total, count or (max(2, round(dur * fps)) if faster else total))
+                if export_fps:
+                    keep = min(keep, max(1, math.floor(dur * export_fps + 1e-8)))
                 if keep < total or abs(dur - length) > 0.01:
                     chosen = thin_frames(frames_dir, name, total, keep, bool(ic.get("loop")) or faster)
                     frames = [frames[i] for i in chosen]
@@ -8609,6 +8631,9 @@ def build_app(comfy_override=None):
         web.post("/api/upscale", state.h_upscale),
         web.post("/api/upscale_file", state.h_upscale_file),
         web.post("/api/grain", state.h_grain),
+        web.get("/api/texture/info", state.h_texture_info),
+        web.post("/api/texture/prepare", state.h_texture_prepare),
+        web.post("/api/texture/run", state.h_texture_run),
         web.get("/api/td/info", state.h_td_info),
         web.post("/api/td/install", state.h_td_install),
         web.post("/api/td/run", state.h_td_run),

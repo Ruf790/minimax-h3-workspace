@@ -605,6 +605,11 @@ select.app-sel:hover{border-color:var(--line-2)}select.app-sel:focus{border-colo
 .ipx-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 14px;background:var(--bg-2);border-bottom:1px solid var(--line)}
 .ipx-bar input[type=range]{width:160px}
 .ipx-bar .seg{width:auto}
+.ipx-brush-label{display:inline-flex;align-items:center;gap:6px}
+.ipx-brush-icon{display:inline-grid;place-items:center;width:21px;height:21px;border-radius:5px;color:#fff;background:var(--brush-color);flex:none}
+.ipx-brush-icon svg{width:15px;height:15px}
+.ipx-brush-redraw{--brush-color:#bf2249}
+.ipx-brush-background{--brush-color:#056ba4}
 .ipx-sp{flex:1}
 .ipx-z{min-width:48px;text-align:center}
 .ipx-view{--ipx-pick-cursor:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2232%22%20height%3D%2232%22%20viewBox%3D%220%200%2032%2032%22%3E%3Cpath%20d%3D%22M17%208l3%203%205-5a3%203%200%200%201%204%204l-5%205%202%202-3%203-2-2-7%207-6%201%201-6%207-7-2-2z%22%20fill%3D%22%2352dfce%22%20stroke%3D%22%23141b26%22%20stroke-width%3D%222%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpath%20d%3D%22M8%2019v4m0%206v2M1%2026h4m6%200h4%22%20fill%3D%22none%22%20stroke%3D%22%23141b26%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M8%2019v4m0%206v2M1%2026h4m6%200h4%22%20fill%3D%22none%22%20stroke%3D%22white%22%20stroke-width%3D%221.35%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E") 8 26,crosshair;position:relative;flex:1;overflow:hidden;touch-action:none;user-select:none;background:repeating-conic-gradient(var(--bg-2) 0 25%,var(--surface-2) 0 50%) 0 0/22px 22px}
@@ -613,6 +618,28 @@ select.app-sel:hover{border-color:var(--line-2)}select.app-sel:focus{border-colo
 .ipx-rect{position:absolute;box-sizing:border-box;border:1px dashed white;background:rgba(232,38,79,.35);pointer-events:none}
 .ipx-ring{position:absolute;border:2px solid #fff;box-shadow:0 0 0 1px #000;border-radius:50%;pointer-events:none}
 .ipx-help{padding:6px 14px;font-size:12px;color:var(--muted);background:var(--bg-2);border-top:1px solid var(--line)}
+.ipx-guide{width:min(720px,calc(100vw - 32px));max-height:calc(100vh - 40px);padding:0;border:1px solid var(--line-2);border-radius:12px;background:var(--bg-2);color:var(--text)}
+.ipx-guide::backdrop{background:rgba(0,0,0,.65)}
+.ipx-guide header{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 20px;background:var(--bg-2);border-bottom:1px solid var(--line)}
+.ipx-guide h2,.ipx-guide h3{margin:0}
+.ipx-guide article{padding:16px 20px}
+.ipx-guide article section+section{margin-top:20px}
+.ipx-guide ol{padding-left:22px}
+.ipx-guide li+li{margin-top:7px}
+.ipx-guide dl{margin:8px 0 0}
+.ipx-guide dt{font-weight:700;margin-top:10px}
+.ipx-guide dd{margin:3px 0 0;color:var(--muted);line-height:1.5}
+.ipx-guide-legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin:9px 0 0}
+.ipx-guide-example{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:12px}
+.ipx-guide-example figure{margin:0}
+.ipx-guide-example figcaption{margin:5px 0;color:var(--muted)}
+.ipx-example-image{position:relative;overflow:hidden;aspect-ratio:380/214;border-radius:6px;background:#000}
+.ipx-example-image img{position:absolute;top:0;left:0;width:329.74%;max-width:none;transform:translate(-40.54%,-16.96%)}
+.ipx-example-mark{position:absolute;border-radius:4px;width:5%;background:var(--ink)}
+.ipx-example-mark.left{left:2.8%}
+.ipx-example-mark.right{right:2.6%}
+.ipx-example-mark.chain{top:0;height:54%;--ink:rgba(25,168,250,.70)}
+.ipx-example-mark.mount{top:53%;height:11%;--ink:rgba(232,38,79,.78)}
 .tokens{display:flex;gap:6px;flex-wrap:wrap}
 .token{font-family:var(--mono);font-size:11.5px;padding:4px 8px;border-radius:7px;background:var(--surface-2);border:1px solid var(--line-2);color:var(--text)}
 .token:hover{border-color:var(--accent)}
@@ -1537,7 +1564,11 @@ dialog.prompt-detail{width:min(720px,calc(100vw - 32px))}
     <!-- 3D is hidden until it is finished: to bring it back remove «hidden» here and on the start page card, the CSS rule «3D hidden» and the filter in OPEN TABS -->
     <button class="nav mv" data-view="td" title="3D-модель персонажа из одной картинки: GLB, FBX или OBJ">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5 20.5 7v10L12 21.5 3.5 17V7z"/><path d="M12 12 3.5 7M12 12l8.5-5M12 12v9.5"/></svg>
-      3D
+      3D моделинг
+    </button>
+    <button class="nav mv" data-view="texture" title="Текстурирование готовой 3D-модели">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5 20.5 7v10L12 21.5 3.5 17V7z"/><path d="M12 12 3.5 7M12 12l8.5-5M12 12v9.5"/></svg>
+      3D текстуринг
     </button>
     <button class="nav mv" data-view="refmode">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 5.5a3 3 0 0 1 0 5.5M18 14.5c1.9.7 3 2.4 3 5.5"/></svg>
@@ -1762,6 +1793,7 @@ dialog.prompt-detail{width:min(720px,calc(100vw - 32px))}
     <section class="view" id="view-voicelab"></section>
     <section class="view" id="view-reflab"></section>
 <section class="view" id="view-td"></section>
+<section class="view" id="view-texture"></section>
 <section class="view" id="view-v2p"></section>
 <section class="view" id="view-refmode"></section>
     <section class="view" id="view-krea"></section>
@@ -2143,6 +2175,18 @@ dialog.prompt-detail{width:min(720px,calc(100vw - 32px))}
             <label id="extUrlL">Адрес вашего ComfyUI на этом компьютере</label>
             <div class="path on"><input id="comfyUrl" value="http://127.0.0.1:8188" spellcheck="false"></div>
             <small class="hint" id="extUrlH">ComfyUI должен быть запущен. Обычно адрес уже верный: http://127.0.0.1:8188</small>
+            <details id="runpodGuide" hidden style="margin:10px 0;padding:10px 14px;border:1px solid var(--accent);border-radius:12px;font-size:14px;line-height:1.55">
+              <summary style="cursor:pointer;color:var(--accent);font-weight:600">RunPod — где взять ссылку и что вводить?</summary>
+              <ol style="padding-left:22px;margin:10px 0">
+                <li>В RunPod откройте <b>Pods</b>, выберите запущенный сервер с ComfyUI и нажмите <b>Connect</b>.</li>
+                <li>В разделе <b>HTTP Services</b> откройте <b>ComfyUI</b> (обычно <b>Port 8188</b>). Дождитесь появления редактора.</li>
+                <li>В открывшейся вкладке нажмите <b>Ctrl+L</b>, затем <b>Ctrl+C</b>. Вставьте ссылку в поле «Адрес ComfyUI на сервере» выше. Пример — <code style="overflow-wrap:anywhere">https://abc123-8188.proxy.runpod.net</code>. Ссылка на панель RunPod или JupyterLab не подойдёт.</li>
+                <li><b>Ключ доступа оставьте пустым</b>, если для ComfyUI вам отдельно не выдали X-API-Key. Ключ от аккаунта RunPod сюда не вводите.</li>
+                <li>Ниже отметьте нужные разделы и нажмите <b>«Подключиться»</b>. Если появятся поля входа, введите логин и пароль от ComfyUI и нажмите кнопку ещё раз.</li>
+              </ol>
+              <div><b>Где взять пароль?</b> Если при создании сервера вы задали COMFYUI_PASSWORD, используйте этот пароль. Логин введите тот же, что при входе в ComfyUI через браузер.</div>
+              <div style="margin-top:6px"><b>Нет ссылки на ComfyUI?</b> Проверьте, что шаблон содержит ComfyUI, запуск завершён и порт ComfyUI открыт для HTTP. Если шаблон использует другой порт, выберите его.</div>
+            </details>
             <div id="extAuthBox" hidden style="margin-top:12px;padding:12px 14px;border-radius:12px;border:1px solid var(--accent);background:var(--bg-2)">
               <b>Сервер просит логин и пароль</b>
               <small class="hint" style="display:block;margin:4px 0 8px">Впишите те, что вы вводите в браузере, когда открываете страницу вашего ComfyUI (окно «Вход»). Они хранятся только на этом компьютере. Потом снова нажмите «Подключиться».</small>
@@ -2150,9 +2194,9 @@ dialog.prompt-detail{width:min(720px,calc(100vw - 32px))}
               <div class="path on" style="margin-top:8px"><input id="comfyPass" type="password" autocomplete="off" spellcheck="false" placeholder="Пароль"></div>
             </div>
             <div id="extKeyBox" hidden>
-              <label id="extKeyL" style="margin-top:10px">Шаг 2. Ключ доступа</label>
+              <label id="extKeyL" style="margin-top:10px">Ключ доступа (необязательно)</label>
               <div class="path on"><input id="comfyKey" type="password" autocomplete="off" spellcheck="false" placeholder="Ключ (X-API-Key)"></div>
-              <small class="hint">Нужно, только если сервис выдал ключ доступа (если у ссылки есть часть «?token=…», ключ возьмётся из неё сам). Если сервер просит логин и пароль, рамка для них появится после нажатия «Подключиться». Модели и ноды должны уже лежать на сервере: приложение их туда не скачивает, но после подключения покажет, чего не хватает.</small>
+              <small class="hint">Заполняйте только при наличии X-API-Key для ComfyUI. Если в ссылке есть «?token=…», программа подставит ключ сама. Если сервер просит логин и пароль, рамка для них появится после нажатия «Подключиться». Модели и ноды должны уже лежать на сервере: приложение их туда не скачивает, но после подключения покажет, чего не хватает.</small>
             </div>
           </div>
           <div class="fld" data-for="new external">
@@ -2504,12 +2548,12 @@ function rhMenuToggle(btn) {
 /* pinned top bar with every video and image section */
 (function () {
   const bar = document.createElement('div'); bar.id = 'modeBar'; $('.workspace-nav', $('#workspaceHeader')).append(bar);
-  const SHORT = { v2p: 'Промпт по видео', td: '3D', refmode: 'Reference Mode', library: 'Библиотека', prompts: 'Промпты', voicelab: 'Voice Lab', drama3: 'Fish Audio Drama 3', icons: '2D Game Animation', reflab: 'Студия референсов', video: 'Видео', lipsync: 'Lipsync', refs: 'Референсы', actor: 'Актёр', swap: 'Замена', long: 'Видеостудия', action: 'Экшн', krea: 'Изображение по тексту', imgedit: 'Редактирование', upfile: 'Увеличить' };
+  const SHORT = { v2p: 'Промпт по видео', td: '3D моделинг', texture: '3D текстуринг', refmode: 'Reference Mode', library: 'Библиотека', prompts: 'Промпты', voicelab: 'Voice Lab', drama3: 'Fish Audio Drama 3', icons: '2D Game Animation', reflab: 'Студия референсов', video: 'Видео', lipsync: 'Lipsync', refs: 'Референсы', actor: 'Актёр', swap: 'Замена', long: 'Видеостудия', action: 'Экшн', krea: 'Изображение по тексту', imgedit: 'Редактирование', upfile: 'Увеличить' };
   // editing of images is ONE page of cards (edit by description, inpaint, remove background, outpaint, character sheet, storyboard)
-  const DDS = { vid: { label: 'Генерация видео', items: ['video', 'long', 'clip', 'refs', 'action', 'actionsc', 'swap', 'lipsync', 'actor', 'v2p'] }, img: { label: 'Генерация изображений', items: ['krea', 'imgedit'] }, voice: { label: 'Voice Lab', items: ['voicelab'] } };
-  const DDN = { v2p: 'Промпт по видео', video: 'Image to Video', long: 'Видеостудия', clip: 'Создание клипа', refs: 'Референсы', action: 'Экшн-видео', actionsc: 'Экшн-видеостудия', swap: 'Замена персонажа', lipsync: 'Липсинг (Lipsync)', actor: 'Актёр', krea: 'Изображение по тексту', imgedit: 'Редактирование изображений' };
+  const DDS = { models3d: { label: '3D', items: ['td', 'texture'] }, vid: { label: 'Генерация видео', items: ['video', 'long', 'clip', 'refs', 'action', 'actionsc', 'swap', 'lipsync', 'actor', 'v2p'] }, img: { label: 'Генерация изображений', items: ['krea', 'imgedit'] }, voice: { label: 'Voice Lab', items: ['voicelab'] } };
+  const DDN = { td: '3D моделинг', texture: '3D текстуринг', v2p: 'Промпт по видео', video: 'Image to Video', long: 'Видеостудия', clip: 'Создание клипа', refs: 'Референсы', action: 'Экшн-видео', actionsc: 'Экшн-видеостудия', swap: 'Замена персонажа', lipsync: 'Липсинг (Lipsync)', actor: 'Актёр', krea: 'Изображение по тексту', imgedit: 'Редактирование изображений' };
   const navOf = v => $(`.nav[data-view="${v === 'imgedit' ? 'qwen' : v}"]`);
-  const GROUPS = [['presets'], ['dd:vid'], ['dd:img'], ['td'], ['dd:voice', 'icons', 'reflab', 'refmode'], ['upfile', 'library', 'prompts']];
+  const GROUPS = [['presets'], ['dd:vid'], ['dd:img'], ['dd:models3d'], ['dd:voice', 'icons', 'reflab', 'refmode'], ['upfile', 'library', 'prompts']];
   function paint() {
     let cur = ($('.view.active')?.id || '').replace('view-', '');
     if (cur === 'qwen' || cur === 'inpaint') cur = 'imgedit';
@@ -2584,7 +2628,7 @@ function rhMenuToggle(btn) {
   $('#workspaceHeader').append(row);
   const bar = $('#openTabs', row), menu = $('.workspace-tab-menu', row), layoutSelect = $('select', menu);
   const NAMES = { video: 'Image to Video', long: 'Видеостудия', clip: 'Создание клипа', refs: 'Референсы', action: 'Экшн-видео', swap: 'Замена персонажа', lipsync: 'Lipsync', actor: 'Актёр',
-    krea: 'Изображение по тексту', qwen: 'Редактирование', inpaint: 'Инпейнт', imgedit: 'Редактирование', icons: '2D Game Animation', tgsticker: 'Стикеры Telegram', td: '3D',
+    krea: 'Изображение по тексту', qwen: 'Редактирование', inpaint: 'Инпейнт', imgedit: 'Редактирование', icons: '2D Game Animation', tgsticker: 'Стикеры Telegram', td: '3D моделинг', texture: '3D текстуринг',
     voicelab: 'Voice Lab', reflab: 'Студия референсов', refmode: 'Reference Mode', upfile: 'Увеличить', library: 'Библиотека', prompts: 'Библиотека промптов', queue: 'Очередь', models: 'Настройки', v2p: 'Промпт по видео' };
   const SKIP = ['presets', 'setup'], MAX_TABS = 8, MAX_PINNED = 5, KEY = 'h3-workspace-tabs';
   const validViews = list => [...new Set((Array.isArray(list) ? list : []).filter(v => typeof v === 'string' && /^[\w-]+$/.test(v) && !SKIP.includes(v) && document.getElementById('view-' + v)))];
@@ -3322,6 +3366,7 @@ function assistKit(a, go, status) {
     if (!out || (!m.length && /\?\s*$/.test(out))) { status.textContent = 'Агент задал вопрос, а не написал промпт: ' + out.slice(0, 300) + ' — ответьте в поле и нажмите ещё раз'; return false; }
     if (a.apply) { await a.apply(out); return true; }
     ta.value = out; kit.last = out; ta.dispatchEvent(new Event('input')); status.textContent = 'Промпт готов, запускаем…';
+    a.onReply?.(m.length ? text.slice(m[m.length - 1].index + m[m.length - 1][0].length).trim() : '');
     return true;
   };
   return kit;
@@ -4461,8 +4506,8 @@ function extKind(k) {
   if (!rent && !url.value.trim()) url.value = 'http://127.0.0.1:8188';
   url.placeholder = rent ? 'Адрес ComfyUI из панели сервиса, например https://…-8188.proxy.runpod.net' : '';
   $('#extUrlL').textContent = rent ? 'Шаг 1. Адрес ComfyUI на сервере' : 'Адрес вашего ComfyUI на этом компьютере';
-  $('#extUrlH').textContent = rent ? 'Вставьте ссылку на ComfyUI из панели сервиса целиком (в RunPod: вкладка Connect, порт 8188). Откройте её сначала в браузере: если там появилось окно «Вход», вам понадобятся логин и пароль.' : 'ComfyUI должен быть запущен. Обычно адрес уже верный: http://127.0.0.1:8188';
-  $('#extKeyBox').hidden = !rent;
+  $('#extUrlH').textContent = rent ? 'Вставьте полный адрес открытого в браузере ComfyUI. Для RunPod обычно достаточно одной ссылки.' : 'ComfyUI должен быть запущен. Обычно адрес уже верный: http://127.0.0.1:8188';
+  $('#runpodGuide').hidden = $('#extKeyBox').hidden = !rent;
   $('#extUrlL').parentElement.classList.toggle('ext-hl', rent);
 }
 $('#extKind').onclick = e => { const b = e.target.closest('button'); if (b) extKind(b.dataset.k); };
@@ -14995,10 +15040,11 @@ const imgSeedForm = (S, fd) => { if (S.seedFixed && S.seed) fd.append('seed', S.
             <label class="cw-chk" title="Вставляет дорисовку без растушёвки границы маски"><input type="checkbox" class="ip-crisp"> Чёткий край</label>
             <label class="cw-chk" title="Мягко смешивает текстуру на стыке и добавляет к маске небольшой запас однотонного фона сверху для тонких деталей"><input type="checkbox" class="ip-sprite"> Чёткий контур, мягкий стык</label>
           </div>
-          <div class="hint" style="margin-top:8px">Редактор открывается на весь экран: масштаб колесом мыши, «рука» для перемещения, кисть, ластик, отмена. Закрасьте то, что нужно переделать, с небольшим запасом, чтобы края слились.</div>
+          <div class="hint" style="margin-top:8px">Розовая кисть «Дорисовать» отмечает место для модели. Голубая «Залить фоном» заменяет пиксели выбранным цветом в том же запуске.</div>
         </div></div>
       <div class="card"><div class="card-h"><h3><span class="n">2</span>Что должно быть на закрашенном месте</h3></div>
         <textarea class="ip-prompt" placeholder="Например: белая майка вместо красной куртки. Лицо, фон и свет оставить как было."></textarea>
+        <div class="hint ip-agent-tip" hidden></div>
         <div class="ta-foot"><span class="hint">Скажите и что нарисовать, и что оставить прежним — так результат точнее</span></div>
         <div class="row" style="margin-top:12px"><div class="row-l">Размер результата</div>
           <div class="seg ip-q" style="grid-template-columns:1fr 1fr"><button data-s="1">Обычный<small>~1 МП, быстро</small></button><button data-s="2">Крупный<small>~2 МП, дольше</small></button></div></div>
@@ -15011,10 +15057,10 @@ const imgSeedForm = (S, fd) => { if (S.seedFixed && S.seed) fd.append('seed', S.
   const sprite = $('.ip-sprite', root);
   const paintFill = () => {
     const colorCode = $('.ip-color-code', root);
-    fillColor.hidden = colorCode.hidden = !fill.checked;
+    fillColor.hidden = colorCode.hidden = !fill.checked && !hasBackground;
     colorCode.textContent = fillColor.value.toUpperCase();
     const swatch = $('.ipx-color-code', ov);
-    swatch.hidden = !fill.checked;
+    swatch.hidden = !fill.checked && !hasBackground;
     swatch.textContent = fillColor.value.toUpperCase();
     swatch.style.borderColor = fillColor.value;
   };
@@ -15032,22 +15078,96 @@ const imgSeedForm = (S, fd) => { if (S.seedFixed && S.seed) fd.append('seed', S.
   };
   const edit = $('.ip-edit', root), imgC = document.createElement('canvas'), overC = document.createElement('canvas');
   const ictx = imgC.getContext('2d'), octx = overC.getContext('2d', { willReadFrequently: true });
-  let mode = 'paint', brush = 36, hasMask = false, restoring = false, pendingMask = null, sourceImage = null;
+  const redrawInk = 'rgba(232,38,79,0.85)', backgroundInk = 'rgba(25,168,250,0.85)';
+  const brushLabel = (type, label) => `<span class="ipx-brush-label">
+    <span class="ipx-brush-icon ipx-brush-${type}" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9.5 14.5 8.8-10a2 2 0 0 1 2.9 2.8l-9.7 9.1M13 10.5l3.5 3.5M12 17.5c0 2-1.6 3.5-3.6 3.5H3c1.5-1 1.8-2.1 1.8-3.5a3.6 3.6 0 0 1 7.2 0Z"/></svg></span>${label}</span>`;
+  const redrawLabel = brushLabel('redraw', 'Дорисовать'), backgroundLabel = brushLabel('background', 'Залить фоном');
+  let mode = 'paint', brush = 36, hasMask = false, hasRedraw = false, hasBackground = false;
+  let restoring = false, pendingMask = null, sourceImage = null;
   const maskBlob = () => new Promise(r => overC.width ? overC.toBlob(r, 'image/png') : r(null));
   const saveInp = () => WIP.save('inpaint', async () => ({ img: drop._file || null, mask: hasMask ? await maskBlob() : null, prompt: $('.ip-prompt', root).value, size: S.size, fill: fill.checked, fillColor: fillColor.value, crisp: crisp.checked, sprite: sprite.checked }));
   /* full-screen editor: zoom (wheel / buttons), hand (space, middle button or the «Рука» tool), brush, eraser, undo */
   const ov = document.createElement('div'); ov.className = 'ipx'; ov.hidden = true;
   ov.innerHTML = `<div class="ipx-bar">
-      <div class="seg ipx-mode" style="grid-template-columns:repeat(5,auto)"><button data-m="paint" class="on" type="button">Кисть</button><button data-m="erase" type="button">Ластик</button><button data-m="rect" type="button">Прямоугольник</button><button data-m="hand" type="button">Рука</button><button data-m="pick" type="button" title="Щёлкните по фону исходного изображения">Пипетка</button></div>
+      <div class="seg ipx-mode" style="grid-template-columns:repeat(6,auto)"><button data-m="paint" class="on" type="button">${redrawLabel}</button><button data-m="background" type="button">${backgroundLabel}</button><button data-m="erase" type="button">Ластик</button><button data-m="rect" type="button">Прямоугольник</button><button data-m="hand" type="button">Рука</button><button data-m="pick" type="button" title="Щёлкните по фону исходного изображения">Пипетка</button></div>
       <output class="ipx-color-code hint" style="border-left:10px solid;padding-left:4px" hidden></output><span class="hint">Размер</span><input type="range" class="ipx-brush" min="4" max="300" value="36"><b class="ipx-bv">36</b>
       <button class="btn ipx-undo" type="button" title="Ctrl+Z">Отменить</button><button class="btn ipx-clear" type="button">Очистить</button>
       <span class="ipx-sp"></span>
       <button class="btn ipx-zout" type="button" title="Уменьшить">−</button><b class="ipx-z">100%</b><button class="btn ipx-zin" type="button" title="Увеличить">+</button>
       <button class="btn ipx-fit" type="button">Вписать</button><button class="btn ipx-100" type="button">100%</button>
+      <button class="btn ipx-guide-open" type="button" aria-haspopup="dialog">Инструкция</button>
       <button class="btn pri ipx-done" type="button">Готово</button></div>
     <div class="ipx-view"><div class="ipx-world"></div><div class="ipx-rect" hidden></div><div class="ipx-ring" hidden></div></div>
-    <div class="ipx-help">Колесо мыши — масштаб · пробел или средняя кнопка мыши — двигать картинку · Ctrl+Z — отменить · Esc — закрыть</div>`;
+    <div class="ipx-help">Колесо мыши — масштаб · пробел или средняя кнопка мыши — двигать картинку · Ctrl+Z — отменить · Esc — закрыть</div>
+    <dialog class="ipx-guide" aria-labelledby="ipx-guide-title">
+      <header><h2 id="ipx-guide-title">Как пользоваться закраской</h2><form method="dialog"><button class="btn" autofocus>Закрыть</button></form></header>
+      <article>
+        <section><h3>Какой фон выбрать</h3><p>Для Инпейнта лучше всего подходит <strong>однотонный фон</strong> — например, зелёный, серый или чёрный. Если у вас PNG с прозрачным фоном, перед загрузкой лучше залить прозрачные области одним цветом. Иначе после дорисовки на фоне могут появиться цветные пятна и шум.</p></section>
+        <section>
+          <h3>Пример: убрать цепи и оставить парящую платформу</h3>
+          <div class="ipx-guide-example">
+            <figure>
+              <div class="ipx-example-image"><img src="/ui/previews/inpaint-guide-platform.png" alt="Пиксельная платформа на чёрном фоне. По краям платформу удерживают две цепи."></div>
+              <figcaption>Исходник</figcaption>
+            </figure>
+            <figure>
+              <div class="ipx-example-image">
+                <img src="/ui/previews/inpaint-guide-platform.png" alt="Пример закраски: голубым выделены цепи на чёрном фоне, розовым — крепления в земле.">
+                <span class="ipx-example-mark chain left" aria-hidden="true"></span><span class="ipx-example-mark chain right" aria-hidden="true"></span>
+                <span class="ipx-example-mark mount left" aria-hidden="true"></span><span class="ipx-example-mark mount right" aria-hidden="true"></span>
+              </div>
+              <figcaption>Пример разметки двумя кистями</figcaption>
+            </figure>
+          </div>
+          <div class="ipx-guide-legend"><span>${redrawLabel} · розовая маска</span><span>${backgroundLabel} · голубая маска</span></div>
+          <ol>
+            <li><b>Пипеткой</b> возьмите цвет с чистого фона рядом с платформой.</li>
+            <li>Кистью <b>«Дорисовать»</b> закрасьте металлическое крепление целиком, включая уголок под травой. Захватите немного земли, чтобы модель могла восстановить текстуру и край.</li>
+            <li>Кистью <b>«Залить фоном»</b> закрасьте звенья над платформой и лишние фрагменты на фоне. Доведите закраску до края картинки, если там есть обрывок.</li>
+            <li>Нажмите <b>«Готово»</b>. В поле промпта опишите дорисовку, например «Восстанови траву и землю на месте креплений, сохрани ту же пиксельную фактуру». Нажмите <b>«Сгенерировать»</b> один раз.</li>
+          </ol>
+        </section>
+        <section>
+          <h3>Инструменты</h3>
+          <dl>
+            <dt>${redrawLabel}</dt>
+            <dd>Модель переделывает розовый участок по промпту. Например, закрасьте старый камень с небольшим запасом и попросите продолжить траву на его месте.</dd>
+            <dt>${backgroundLabel}</dt>
+            <dd>Workspace закрашивает голубой участок выбранным цветом. Например, уберите отдельный обрывок цепи на чистом чёрном фоне. Используйте вместе с розовой разметкой в одном запуске.</dd>
+            <dt>Прямоугольник</dt>
+            <dd>Выделяет ровную прямоугольную область для дорисовки. Например, обведите полосу с надписью, которую нужно заменить фактурой стены.</dd>
+            <dt>Ластик</dt>
+            <dd>Стирает розовую и голубую разметку. Например, снимите закраску с листа, который хотите сохранить.</dd>
+            <dt>Пипетка</dt>
+            <dd>Берёт цвет с исходной картинки и включает «Однотонный фон». Например, щёлкните по чистому чёрному участку рядом с цепью, чтобы взять цвет для голубой кисти.</dd>
+            <dt>Рука</dt>
+            <dd>Двигает изображение. Например, после увеличения перетащите картинку, чтобы добраться до левого края. То же можно сделать с пробелом или средней кнопкой мыши.</dd>
+            <dt>Размер кисти</dt>
+            <dd>Уменьшите кисть, чтобы обвести крепление, и увеличьте, чтобы закрыть большой участок фона.</dd>
+            <dt>Отменить и Очистить</dt>
+            <dd>«Отменить» или Ctrl+Z убирает последнее изменение закраски. «Очистить» снимает всю разметку с картинки. Очистку тоже можно отменить.</dd>
+            <dt>Масштаб</dt>
+            <dd>Увеличьте колесом или «+», чтобы проверить мелкие обломки. «100%» показывает один пиксель изображения на пиксель редактора, а «Вписать» возвращает в кадр всю картинку.</dd>
+            <dt>Готово</dt>
+            <dd>Сохраняет закраску и возвращает во вкладку «Инпейнт». Например, после разметки можно нажать «Агент», чтобы подготовить промпт по исходнику и закраске.</dd>
+          </dl>
+        </section>
+        <section>
+          <h3>Настройки края во вкладке «Инпейнт»</h3>
+          <dl>
+            <dt>Однотонный фон</dt>
+            <dd>Используйте, когда правка выходит на фон одного цвета. Например, выберите чёрный для изображения платформы на чёрном фоне.</dd>
+            <dt>Чёткий край</dt>
+            <dd>Вставляет дорисовку по границе розовой закраски без растушёвки. Например, подходит для ровной полосы на однотонном фоне.</dd>
+            <dt>Чёткий контур, мягкий стык</dt>
+            <dd>Смягчает переход внутри текстуры и сохраняет чёткость силуэта на однотонном фоне. Например, подходит для края земли с травинками. Работает с локальным ComfyUI.</dd>
+          </dl>
+        </section>
+      </article>
+    </dialog>`;
   document.body.append(ov);
+  const guide = $('.ipx-guide', ov);
+  $('.ipx-guide-open', ov).onclick = () => guide.showModal();
   const view = $('.ipx-view', ov), world = $('.ipx-world', ov), ring = $('.ipx-ring', ov), rectangle = $('.ipx-rect', ov);
   imgC.className = 'ipx-c'; overC.className = 'ipx-c ipx-over'; world.append(imgC, overC);
   const tf = { s: 1, x: 0, y: 0 }; let undo = [], space = false;
@@ -15056,24 +15176,64 @@ const imgSeedForm = (S, fd) => { if (S.seedFixed && S.seed) fd.append('seed', S.
   const fit = () => { autoFit = true; const w = imgC.width, h = imgC.height; if (!w || !view.clientWidth || !view.clientHeight) return; tf.s = Math.min(view.clientWidth / w, view.clientHeight / h) * 0.96; tf.x = (view.clientWidth - w * tf.s) / 2; tf.y = (view.clientHeight - h * tf.s) / 2; applyTf(); };
   new ResizeObserver(() => { if (autoFit && !ov.hidden) fit(); }).observe(view);
   const zoomAt = (cx, cy, f) => { autoFit = false; const s2 = Math.min(16, Math.max(0.05, tf.s * f)); tf.x = cx - (cx - tf.x) * s2 / tf.s; tf.y = cy - (cy - tf.y) * s2 / tf.s; tf.s = s2; applyTf(); };
-  function effectiveMask() {
-    if (!sprite.checked || !hasMask) return overC;
+  // Both brushes share the saved PNG. Older masks use the same pink ink.
+  const isBackgroundInk = (data, i) => data[i + 2] > data[i];
+  function updateMaskState() {
+    hasRedraw = hasBackground = false;
+    if (overC.width && overC.height) {
+      const { data } = octx.getImageData(0, 0, overC.width, overC.height);
+      for (let i = 0; i < data.length; i += 4) {
+        if (data[i + 3] <= 8) continue;
+        if (isBackgroundInk(data, i)) hasBackground = true;
+        else hasRedraw = true;
+        if (hasRedraw && hasBackground) break;
+      }
+    }
+    hasMask = hasRedraw || hasBackground;
+  }
+  function workingImage() {
+    if (!hasBackground) return imgC;
+    const canvas = document.createElement('canvas');
+    canvas.width = imgC.width; canvas.height = imgC.height;
+    const original = ictx.getImageData(0, 0, canvas.width, canvas.height);
+    const mask = octx.getImageData(0, 0, canvas.width, canvas.height).data;
+    const rgb = Number.parseInt(fillColor.value.slice(1), 16);
+    const color = [rgb >> 16, (rgb >> 8) & 255, rgb & 255, 255];
+    for (let i = 0; i < mask.length; i += 4) {
+      if (mask[i + 3] > 8 && isBackgroundInk(mask, i)) original.data.set(color, i);
+    }
+    canvas.getContext('2d').putImageData(original, 0, 0);
+    return canvas;
+  }
+  function effectiveMask(sourceImage = imgC) {
+    if (!hasBackground && (!sprite.checked || !hasRedraw)) return overC;
     const { width, height } = overC, layer = document.createElement('canvas');
     layer.width = width; layer.height = height;
     const ctx = layer.getContext('2d'), painted = octx.getImageData(0, 0, width, height);
-    const source = ictx.getImageData(0, 0, width, height).data;
-    const rgb = Number.parseInt(fillColor.value.slice(1), 16), red = rgb >> 16, green = (rgb >> 8) & 255, blue = rgb & 255;
-    const margin = Math.min(24, Math.max(8, Math.round(height * 0.026)));
-    // Extend only through the sampled background above each painted column.
-    // Neither gaps between selections nor existing foreground are added to the mask.
-    for (let x = 0; x < width; x++) {
-      let top = 0;
-      while (top < height && painted.data[(top * width + x) * 4 + 3] <= 8) top++;
-      if (top === height) continue;
-      for (let y = top - 1; y >= Math.max(0, top - margin); y--) {
-        const i = (y * width + x) * 4;
-        if (Math.max(Math.abs(source[i] - red), Math.abs(source[i + 1] - green), Math.abs(source[i + 2] - blue)) > 18) break;
-        painted.data.set([232, 38, 79, 150], i);
+    const background = hasBackground ? new Uint8Array(width * height) : null;
+    if (background) {
+      for (let i = 0; i < painted.data.length; i += 4) {
+        if (painted.data[i + 3] > 8 && isBackgroundInk(painted.data, i)) {
+          background[i / 4] = 1;
+          painted.data[i + 3] = 0;
+        }
+      }
+    }
+    if (sprite.checked && hasRedraw) {
+      const source = sourceImage.getContext('2d').getImageData(0, 0, width, height).data;
+      const rgb = Number.parseInt(fillColor.value.slice(1), 16), red = rgb >> 16, green = (rgb >> 8) & 255, blue = rgb & 255;
+      const margin = Math.min(24, Math.max(8, Math.round(height * 0.026)));
+      // Extend through matching background above the selection, stopping at intentional fills.
+      for (let x = 0; x < width; x++) {
+        let top = 0;
+        while (top < height && painted.data[(top * width + x) * 4 + 3] <= 8) top++;
+        if (top === height) continue;
+        for (let y = top - 1; y >= Math.max(0, top - margin); y--) {
+          const pixel = y * width + x, i = pixel * 4;
+          if (background?.[pixel]) break;
+          if (Math.max(Math.abs(source[i] - red), Math.abs(source[i + 1] - green), Math.abs(source[i + 2] - blue)) > 18) break;
+          painted.data.set([232, 38, 79, 150], i);
+        }
       }
     }
     ctx.putImageData(painted, 0, 0);
@@ -15082,11 +15242,13 @@ const imgSeedForm = (S, fd) => { if (S.seedFixed && S.seed) fd.append('seed', S.
   const mini = () => {   // show the same selection that will be sent to generation
     const m = $('.ip-mini', root); if (!imgC.width) { paintFill(); return; }
     const k = Math.min(1, 520 / imgC.width); m.width = Math.round(imgC.width * k); m.height = Math.round(imgC.height * k);
-    const c = m.getContext('2d'); c.drawImage(imgC, 0, 0, m.width, m.height); c.drawImage(effectiveMask(), 0, 0, m.width, m.height); m.hidden = false;
-    $('.ip-state', root).textContent = hasMask ? 'Место закрашено' : 'Ничего не закрашено'; paintFill();
+    const c = m.getContext('2d'); c.drawImage(imgC, 0, 0, m.width, m.height);
+    c.drawImage(hasBackground ? overC : effectiveMask(), 0, 0, m.width, m.height); m.hidden = false;
+    $('.ip-state', root).textContent = [hasRedraw && 'Дорисовка', hasBackground && 'Заливка фоном'].filter(Boolean).join(' и ') || 'Ничего не закрашено';
+    paintFill();
   };
   const openEd = () => { if (!imgC.width) return; ov.hidden = false; setMode('paint'); requestAnimationFrame(fit); };
-  const closeEd = () => { stop(); space = false; ov.hidden = true; ring.hidden = true; hasMask = !!bbox(); mini(); };
+  const closeEd = () => { stop(); space = false; ov.hidden = true; ring.hidden = true; updateMaskState(); mini(); };
   const updateCursor = () => {
     view.style.cursor = space || mode === 'hand' ? 'grab' : mode === 'pick' ? 'var(--ipx-pick-cursor)' : 'crosshair';
   };
@@ -15094,7 +15256,7 @@ const imgSeedForm = (S, fd) => { if (S.seedFixed && S.seed) fd.append('seed', S.
   const setBrush = v => { brush = Math.min(300, Math.max(4, Math.round(v))); $('.ipx-brush', ov).value = brush; $('.ipx-bv', ov).textContent = brush; };
   const snap = () => { undo.push(octx.getImageData(0, 0, overC.width, overC.height)); if (undo.length > 8) undo.shift(); };
   wireDrop(drop, (ok, img) => {
-    if (!ok) { if (!ov.hidden) closeEd(); sourceImage = null; edit.hidden = true; imgC.width = overC.width = 0; hasMask = false; saveInp(); return; }
+    if (!ok) { if (!ov.hidden) closeEd(); sourceImage = null; edit.hidden = true; imgC.width = overC.width = 0; updateMaskState(); saveInp(); return; }
     const setup = () => {
       sourceImage = img;
       let w = img.naturalWidth, h = img.naturalHeight;   // keep the mask light: cap the long side
@@ -15104,8 +15266,14 @@ const imgSeedForm = (S, fd) => { if (S.seedFixed && S.seed) fd.append('seed', S.
       world.style.width = w + 'px'; world.style.height = h + 'px';
       ictx.drawImage(img, 0, 0, w, h);
       octx.clearRect(0, 0, w, h); undo = [];
-      hasMask = false; edit.hidden = false; setMode('paint');
-      if (pendingMask) { const pm = pendingMask; pendingMask = null; createImageBitmap(pm).then(b => { octx.drawImage(b, 0, 0, w, h); hasMask = !!bbox(); mini(); }).catch(() => mini()); } else mini();
+      updateMaskState(); edit.hidden = false; setMode('paint');
+      if (pendingMask) {
+        const saved = pendingMask; pendingMask = null;
+        createImageBitmap(saved).then(bitmap => {
+          if (sourceImage === img) { octx.drawImage(bitmap, 0, 0, w, h); updateMaskState(); mini(); }
+          bitmap.close();
+        }).catch(() => mini());
+      } else mini();
       if (!restoring) { openEd(); saveInp(); }   // the picture opens big at once (not when it is restored after a restart)
     };
     if (img.complete && img.naturalWidth) setup(); else img.onload = setup;
@@ -15114,8 +15282,8 @@ const imgSeedForm = (S, fd) => { if (S.seedFixed && S.seed) fd.append('seed', S.
   $('.ipx-done', ov).onclick = closeEd;
   $$('.ipx-mode button', ov).forEach(b => b.onclick = () => setMode(b.dataset.m));
   $('.ipx-brush', ov).oninput = e => setBrush(+e.target.value);
-  $('.ipx-clear', ov).onclick = () => { snap(); octx.clearRect(0, 0, overC.width, overC.height); hasMask = false; paintFill(); saveInp(); };
-  $('.ipx-undo', ov).onclick = () => { const s = undo.pop(); if (s) { octx.putImageData(s, 0, 0); hasMask = !!bbox(); paintFill(); saveInp(); } };
+  $('.ipx-clear', ov).onclick = () => { snap(); octx.clearRect(0, 0, overC.width, overC.height); updateMaskState(); paintFill(); saveInp(); };
+  $('.ipx-undo', ov).onclick = () => { const s = undo.pop(); if (s) { octx.putImageData(s, 0, 0); updateMaskState(); paintFill(); saveInp(); } };
   $('.ipx-fit', ov).onclick = fit;
   $('.ipx-100', ov).onclick = () => { zoomAt(view.clientWidth / 2, view.clientHeight / 2, 1 / tf.s); };
   $('.ipx-zin', ov).onclick = () => zoomAt(view.clientWidth / 2, view.clientHeight / 2, 1.25);
@@ -15127,7 +15295,7 @@ const imgSeedForm = (S, fd) => { if (S.seedFixed && S.seed) fd.append('seed', S.
   };
   view.addEventListener('wheel', e => { e.preventDefault(); zoomAt(...viewPoint(e), e.deltaY < 0 ? 1.15 : 1 / 1.15); }, { passive: false });
   document.addEventListener('keydown', e => {
-    if (ov.hidden) return;
+    if (ov.hidden || guide.open) return;
     if (e.key === 'Escape') { closeEd(); return; }
     if (e.key === ' ') { space = true; view.style.cursor = 'grab'; e.preventDefault(); return; }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); $('.ipx-undo', ov).onclick(); return; }
@@ -15171,7 +15339,7 @@ const imgSeedForm = (S, fd) => { if (S.seedFixed && S.seed) fd.append('seed', S.
     snap(); drawing = true;
     const [x, y] = point; last = point;
     octx.globalCompositeOperation = mode === 'erase' ? 'destination-out' : 'source-over';
-    octx.fillStyle = octx.strokeStyle = 'rgba(232,38,79,0.85)';
+    octx.fillStyle = octx.strokeStyle = mode === 'background' ? backgroundInk : redrawInk;
     octx.lineWidth = brush; octx.lineCap = octx.lineJoin = 'round';
     dot(x, y);
   });
@@ -15201,8 +15369,8 @@ const imgSeedForm = (S, fd) => { if (S.seedFixed && S.seed) fd.append('seed', S.
       const { x, y, w, h } = rectBounds(rectStart, pos(viewPoint(e)));
       if (w && h) {
         snap(); octx.globalCompositeOperation = 'source-over';
-        octx.fillStyle = 'rgba(232,38,79,0.85)'; octx.fillRect(x, y, w, h);
-        hasMask = true; paintFill(); saveInp();
+        octx.fillStyle = redrawInk; octx.fillRect(x, y, w, h);
+        updateMaskState(); paintFill(); saveInp();
       }
     }
     rectStart = null; rectangle.hidden = true;
@@ -15210,7 +15378,7 @@ const imgSeedForm = (S, fd) => { if (S.seedFixed && S.seed) fd.append('seed', S.
     updateCursor();
     if (!drawing) return;
     drawing = false;
-    hasMask = !!bbox(); paintFill(); saveInp();
+    updateMaskState(); paintFill(); saveInp();
   };
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(type => view.addEventListener(type, stop));
   window.addEventListener('blur', () => { if (!ov.hidden) { space = false; stop(); } });
@@ -15228,13 +15396,13 @@ const imgSeedForm = (S, fd) => { if (S.seedFixed && S.seed) fd.append('seed', S.
     for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
     return new File([arr], name, { type: 'image/png' });
   };
-  const prep = () => {   // cut the picture around the painted area (with margin), like proven inpaint workflows
-    const layer = effectiveMask(), b = bbox(layer); if (!b) return null;
+  const prep = source => {   // cut the picture around the painted area with margin
+    const layer = effectiveMask(source), b = bbox(layer); if (!b) return null;
     const px = Math.max(32, Math.round(b.w * .25)), py = Math.max(32, Math.round(b.h * .25));
     const cx = Math.max(0, b.x - px), cy = Math.max(0, b.y - py);
     const cw = Math.min(overC.width - cx, Math.ceil((b.w + px * 2) / 8) * 8), ch = Math.min(overC.height - cy, Math.ceil((b.h + py * 2) / 8) * 8);
     const cropC = document.createElement('canvas'); cropC.width = cw; cropC.height = ch;
-    cropC.getContext('2d').drawImage(imgC, cx, cy, cw, ch, 0, 0, cw, ch);
+    cropC.getContext('2d').drawImage(source, cx, cy, cw, ch, 0, 0, cw, ch);
     const maskC = document.createElement('canvas'); maskC.width = cw; maskC.height = ch;   // only the painted strokes
     const mctx = maskC.getContext('2d'); mctx.drawImage(layer, cx, cy, cw, ch, 0, 0, cw, ch);
     const md = mctx.getImageData(0, 0, cw, ch), px4 = md.data;   // the shown paint is 85% see-through: the mask itself must be fully solid
@@ -15242,16 +15410,41 @@ const imgSeedForm = (S, fd) => { if (S.seedFixed && S.seed) fd.append('seed', S.
     mctx.putImageData(md, 0, 0);
     return { crop: pngFile(cropC, 'crop.png'), mask: pngFile(maskC, 'mask.png'), x: cx, y: cy, w: cw, h: ch, mw: b.w, mh: b.h };
   };
+  const agentTip = $('.ip-agent-tip', root);
+  const showAgentTip = tip => {
+    if (hasRedraw && hasBackground) {
+      tip = 'Голубые участки Workspace зальёт фоном. Проверьте, что розовая закраска полностью закрывает детали, которые нужно заменить, с небольшим запасом по соседней текстуре.';
+    }
+    agentTip.textContent = tip;
+    agentTip.hidden = !tip;
+  };
+  const agentInstructions = () => `
+
+[Контекст вкладки «Инпейнт» для одного запуска Qwen Image 2.1.
+Если приложены два изображения, первое — исходник, второе — тот же исходник с разметкой, а не образец стиля.
+Розовая кисть «Дорисовать» отдаёт участок модели. Голубая «Залить фоном» заменяет пиксели цветом ${fillColor.value} до генерации и исключает их из дорисовки. Сейчас розовая разметка: ${hasRedraw ? 'есть' : 'нет'}, голубая: ${hasBackground ? 'есть' : 'нет'}.
+Параметры: «Однотонный фон» ${fill.checked ? 'включён' : 'выключен'}, обработка края — ${sprite.checked ? 'чёткий контур, мягкий стык' : crisp.checked ? 'чёткий край' : 'обычная'}.
+Составь один короткий английский блок \`\`\`prompt для модели. Опиши результат в области дорисовки и какие видимые детали сохранить. При удалении перечисли все части предмета внутри этой области, включая мелкие фрагменты и крепления, и укажи, какой текстурой их заменить. Сохрани стиль, цвет и масштаб соседних деталей.
+${hasBackground
+  ? 'Голубое — уже заданная заливка. Указания пользователя о голубых участках описывают действия Workspace. Исключи их из команд для модели, даже если пользователь просит там удалить предмет, создать проём или сделать разрыв. Например, если цепи и разрыв отмечены голубым, а крепления розовым, в английском блоке опиши только замену металлических креплений травой и почвой и сохранение персонажа. Не командуй создавать разрыв или убирать голубые цепи. Оставь уже отмеченные голубые области голубыми. При готовой разметке двумя кистями верни только блок промпта: вкладка сама покажет подсказку.'
+  : 'Опиши нужный фон в промпте, если он входит в дорисовку. После блока дай одну конкретную подсказку по маске по-русски. Укажи, что захватить целиком или где провести границу. Для однотонного фона можно предложить отдельно разметить голубой кистью место под заливку. Если разметки нет, предложи её по описанию и исходнику.'}]`;
+  const agentImages = async () => {
+    if (!drop._file) return [];
+    const original = await fileToDataURL(drop._file);
+    if (!hasMask) return [original];
+    return [original, await fileToDataURL(pngFile($('.ip-mini', root), 'markup.png'))];
+  };
   imgPanel($('.ip-prev', root), {
-    assist: { key: 'img-inpaint', target: 'inpaint', field: () => $('.ip-prompt', root) },
+    assist: { key: 'img-inpaint', target: 'inpaint', field: () => $('.ip-prompt', root),
+      images: agentImages, extra: agentInstructions, onReply: showAgentTip },
     mode: 'qwen', url: '/api/generate/inpaint',
     promptText: () => $('.ip-prompt', root).value.trim(),
-    validate: () => !drop._file ? 'Загрузите изображение' : !hasMask ? 'Закрасьте кисточкой место, которое нужно переделать'
+    validate: () => !drop._file ? 'Загрузите изображение' : !hasRedraw ? 'Отметьте кистью «Дорисовать» участок для модели'
       : !$('.ip-prompt', root).value.trim() ? 'Напишите, что должно быть в закрашенном месте' : '',
     form: () => {
-      const p = prep();
+      const source = workingImage(), p = prep(source);
       const fd = new FormData();
-      fd.append('image', pngFile(imgC, 'image.png'));   // the exact picture the mask coordinates belong to
+      fd.append('image', pngFile(source, 'image.png'));   // the exact picture the mask coordinates belong to
       fd.append('crop', p.crop); fd.append('mask', p.mask); fd.append('x', p.x); fd.append('y', p.y); fd.append('cw', p.w); fd.append('ch', p.h);
       fd.append('mw', p.mw); fd.append('mh', p.mh);
       if (fill.checked) fd.append('fill_color', fillColor.value);
@@ -15266,17 +15459,19 @@ const imgSeedForm = (S, fd) => { if (S.seedFixed && S.seed) fd.append('seed', S.
   $('.ip-prompt', root).addEventListener('input', saveInp);
   $$('.ip-q button', root).forEach(b => b.addEventListener('click', saveInp));
   $('.ip-clr', root).onclick = () => {
-    octx.clearRect(0, 0, overC.width, overC.height); hasMask = false;
+    octx.clearRect(0, 0, overC.width, overC.height); updateMaskState();
     restoreFill({});
     const x = $('.x', drop); if (x) x.click();
-    $('.ip-prompt', root).value = ''; WIP.del('inpaint'); toast('Очищено');
+    $('.ip-prompt', root).value = ''; showAgentTip(''); WIP.del('inpaint'); toast('Очищено');
   };
   let projectRevision = 0;
   IMG.inpaint = {
+    agent: { images: agentImages, extra: agentInstructions, onReply: showAgentTip },
     snapshot: async () => ({ img: drop._file || null, mask: hasMask ? await maskBlob() : null, prompt: $('.ip-prompt', root).value, size: S.size, seed: S.seed, seedFixed: S.seedFixed, fill: fill.checked, fillColor: fillColor.value, crisp: crisp.checked, sprite: sprite.checked }),
     restore: (st = {}) => {
       const revision = ++projectRevision;
       $('.x', drop)?.click();
+      showAgentTip('');
       restoreFill(st);
       $('.ip-prompt', root).value = st.prompt || '';
       $(`.ip-q button[data-s="${st.size || '1'}"]`, root)?.click();
@@ -17219,9 +17414,12 @@ window.agPull = async view => {
     let vid = null;   // frames of the reference video
     const before = ta.value, auto = !!motionOf && !before.trim();
     if (auto) ta.value = 'Перенеси движения из видео на мою картинку';
+    const inpaintAgent = view === 'inpaint' ? IMG.inpaint.agent : null;
     const kit = assistKit({ target: t, field: () => ta, dur: () => vid ? vid.sec : durOf(view), progress: bar.set,
+      onReply: inpaintAgent?.onReply,
       ctx: () => ({ model: motionOf ? 'motion' : IMG[view]?.get?.()?.engine, frames: view === 'qwen' && IMG.qwen.get().kind === 'story' && IMG.qwen.get().frames, refmodes: rmc.length ? rmc.map(c => ({ name: RMODE.tok(c.name), type: c.type, what: c.what, features: c.features, voice: !!c.voice })) : undefined, ...(view === 'qwen' ? IMG.qwen.agentReferences() : {}) }),
       images: async () => {
+        if (inpaintAgent) return inpaintAgent.images();
         const pics = await Promise.all(picsOf(view).map(f => fileToDataURL(f)));
         if (!motionOf) return pics;
         const m = await motionOf(), got = await agVideoFrames(m.file, 12, m.limit);
@@ -17234,6 +17432,7 @@ window.agPull = async view => {
 
 [ЗВУК: ${SND[$('#vSound').value].agent}]` : '';
         const fix = (snd) + (edit ? `\n\n[ПРАВКА ГОТОВОГО ПРОМПТА. Выше текущий промпт. Внеси в него только эти изменения: «${wish}». Всё остальное оставь как есть и верни полный обновлённый промпт целиком, одним блоком.]` : '');
+        if (inpaintAgent) return inpaintAgent.extra() + fix;
         if (view !== 'lipsync' || !L.dur0 || !abuf || !AG.status?.speech_ready) return seen + fix;
         try { const j = await transcribeWav(wavSlice(abuf, L.start, L.end)); return `\n\n[Аудио для клипа: ${L.len().toFixed(1)} с. ` + (j.text ? `Слова из аудио: «${j.text.trim()}»]` : 'Слов в аудио нет.]') + fix; } catch { return fix; }
       } }, b, fake);
@@ -17546,8 +17745,9 @@ window.needs = (() => {
         const chosen = st.dir ? [st.dir] : where;
         return `<div class="nd-ask" style="margin-top:12px;padding:12px 14px;border:1px solid var(--accent);border-radius:12px;display:grid;gap:8px"><b>Куда положить</b>`
           + (chosen.length ? `<div class="hint">${st.dir ? 'Выбранная вами папка:' : 'Рекомендуется (это папка вашего ComfyUI):'}${chosen.map(w => `<code style="display:block;margin-top:3px;word-break:break-all">${esc(w)}</code>`).join('')}</div>` : '<div class="hint">Папку ComfyUI программа сама не нашла. Нажмите «Выбрать папку» и укажите папку ComfyUI, в которой лежат models и custom_nodes.</div>')
-          + (a.kind !== 'node' ? '<div class="hint">Модели кладутся в папку models вашего ComfyUI. Если вы держите модели в отдельной общей папке, выберите её.</div>' : '')
-          + (a.kind !== 'file' ? `<div class="hint">Ноды кладутся в custom_nodes. Если ноды у вас лежат в другой папке (extra_model_paths.yaml), выберите её. ${o.page === 'icons' ? 'Библиотеки нод ставятся в Python вашего ComfyUI, PyTorch не меняется. ' : ''}Во время установки ничего не генерируйте.</div>` : '')
+          + (o.page === 'texture' ? '<div class="hint">Выберите папку ComfyUI с подпапками models и custom_nodes. Для общего хранилища укажите его корень с такими же подпапками. Библиотеки устанавливаются в Python ComfyUI.</div>' : '')
+          + (o.page !== 'texture' && a.kind !== 'node' ? '<div class="hint">Модели кладутся в папку models вашего ComfyUI. Если вы держите модели в отдельной общей папке, выберите её.</div>' : '')
+          + (o.page !== 'texture' && a.kind !== 'file' ? `<div class="hint">Ноды кладутся в custom_nodes. Если ноды у вас лежат в другой папке (extra_model_paths.yaml), выберите её. ${o.page === 'icons' ? 'Библиотеки нод ставятся в Python вашего ComfyUI, PyTorch не меняется. ' : ''}Во время установки ничего не генерируйте.</div>` : '')
           + `<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn mini pri nd-yes"${chosen.length ? '' : ' disabled'}>Скачать сюда</button><button type="button" class="btn mini nd-pick">Выбрать папку</button><button type="button" class="btn mini nd-no">Отмена</button></div></div>`;
       };
       o.box.hidden = false;
@@ -17671,7 +17871,7 @@ window.needs = (() => {
         <div class="hint" style="margin-top:6px">Для 2D-игр обычно хватает 6–12 кадров на действие: файлы получаются намного легче. Кадры берутся равномерно по всему движению и попадают в PNG, спрайт-лист и WEBP. Если число задано, список «Брать кадры» не используется.</div>
         <label class="fld" style="margin-top:16px">Название для файлов<input type="text" class="dl-in ic-name" placeholder="например: knight_attack" style="width:280px"></label>
       </div>`;
-    const HELP_IC = '<div class=\"ic-help\"><h3 style=\"margin:0 0 10px;font-size:14px\">Как пользоваться</h3><ol style=\"margin:0;padding-left:20px;display:grid;gap:9px;font-size:13px;line-height:1.45;color:var(--muted)\"><li><b>Источник.</b> «По изображению» — H3 оживит вашу картинку. «Из видео» — H3 не нужен, из готового видео просто удалится фон. «Повтор движений из видео» — персонаж с картинки повторит движения из вашего видео (удары, прыжки), и сразу удалится фон. «Фон у картинки» — только вырезать фон у картинки и получить прозрачный PNG.</li><li><b>Картинка и промпт.</b> Загрузите картинку персонажа. В поле промпта опишите словами, что он делает, и нажмите «Агент»: он напишет готовый промпт для H3. Свой готовый промпт можно вставить как есть.</li><li><b>Длительность и размер.</b> Для зацикленной анимации хватает 3–5 секунд. Размер видео оставьте как есть: больше — дольше и тяжелее.</li><li><b>Вырезка фона.</b> «MatAnyone» — самый чистый край, если фон не однотонный. «RMBG» — быстрее. «Зелёный ключ» — когда персонаж на ровном зелёном фоне. Если по краю остаётся кайма, сдвиньте «Край» к минусу.</li><li><b>Подрезать шов цикла.</b> Оставьте галочку, чтобы анимация зациклилась без скачка. Если движение пропало и осталась статичная картинка, галочку уберите.</li><li><b>Что сохранить.</b> Отметьте PNG-кадры, спрайт-лист и/или WEBP, при желании задайте имя. Нажмите «Сделать анимацию» и подождите: результат появится здесь, а файлы лягут в папку результатов (кнопка «Открыть папку с результатом»).</li></ol></div>', HELP_TG = '<div class=\"ic-help\"><h3 style=\"margin:0 0 10px;font-size:14px\">Как пользоваться</h3><ol style=\"margin:0;padding-left:20px;display:grid;gap:9px;font-size:13px;line-height:1.45;color:var(--muted)\"><li><b>Источник.</b> «По изображению» — H3 оживит вашу картинку. «Из видео» — из готового видео просто удалится фон.</li><li><b>Картинка и промпт.</b> Загрузите персонажа. Опишите словами действие и нажмите «Агент»: он напишет промпт для H3.</li><li><b>Вырезка фона.</b> «MatAnyone» — самый чистый край. «RMBG» — быстрее. «Зелёный ключ» — для ровного зелёного фона.</li><li><b>Результат.</b> Размер 512 px и вес до 256 КБ подбираются сами. Нажмите «Сделать стикер»: готовый WebM появится здесь и в папке результатов (кнопка «Открыть папку с результатом»). Его можно сразу загружать в бота @Stickers.</li></ol></div>';
+    const HELP_IC = '<div class=\"ic-help\"><h3 style=\"margin:0 0 10px;font-size:14px\">Как пользоваться</h3><ol style=\"margin:0;padding-left:20px;display:grid;gap:9px;font-size:13px;line-height:1.45;color:var(--muted)\"><li><b>Источник.</b> «По изображению» — H3 оживит вашу картинку. «Из видео» — H3 не нужен, из готового видео просто удалится фон. «Повтор движений из видео» — персонаж с картинки повторит движения из вашего видео (удары, прыжки), и сразу удалится фон. «Фон у картинки» — только вырезать фон у картинки и получить прозрачный PNG.</li><li><b>Картинка и промпт.</b> Загрузите картинку персонажа. В поле промпта опишите словами, что он делает, и нажмите «Агент»: он напишет готовый промпт для H3. Свой готовый промпт можно вставить как есть.</li><li><b>Длительность и размер.</b> Для зацикленной анимации хватает 3–5 секунд. Для проб по изображению выберите 2–4 шага. На 2–3 шагах движение может исказиться. Для финала оставьте 6 шагов. Чем больше размер видео, тем дольше генерация. Поле «FPS (до)» ограничивает число кадров в секунду при экспорте без изменения длительности. Например, 12 FPS за 3 секунды дают до 36 кадров. Другие ограничения кадров могут дополнительно снизить частоту.</li><li><b>Вырезка фона.</b> «MatAnyone» — самый чистый край, если фон не однотонный. «RMBG» — быстрее. «Зелёный ключ» — когда персонаж на ровном зелёном фоне. Если по краю остаётся кайма, сдвиньте «Край» к минусу.</li><li><b>Подрезать шов цикла.</b> Оставьте галочку, чтобы анимация зациклилась без скачка. Если движение пропало и осталась статичная картинка, галочку уберите.</li><li><b>Что сохранить.</b> Отметьте PNG-кадры, спрайт-лист и/или WEBP, при желании задайте имя. Нажмите «Сделать анимацию» и подождите: результат появится здесь, а файлы лягут в папку результатов (кнопка «Открыть папку с результатом»).</li></ol></div>', HELP_TG = '<div class=\"ic-help\"><h3 style=\"margin:0 0 10px;font-size:14px\">Как пользоваться</h3><ol style=\"margin:0;padding-left:20px;display:grid;gap:9px;font-size:13px;line-height:1.45;color:var(--muted)\"><li><b>Источник.</b> «По изображению» — H3 оживит вашу картинку. «Из видео» — из готового видео просто удалится фон.</li><li><b>Картинка и промпт.</b> Загрузите персонажа. Опишите словами действие и нажмите «Агент»: он напишет промпт для H3.</li><li><b>Вырезка фона.</b> «MatAnyone» — самый чистый край. «RMBG» — быстрее. «Зелёный ключ» — для ровного зелёного фона.</li><li><b>Результат.</b> Размер 512 px и вес до 256 КБ подбираются сами. Нажмите «Сделать стикер»: готовый WebM появится здесь и в папке результатов (кнопка «Открыть папку с результатом»). Его можно сразу загружать в бота @Stickers.</li></ol></div>';
     root.innerHTML = `
     <style>.ic-wrap input[type=checkbox]{accent-color:var(--accent);width:17px;height:17px;flex:none}.ic-wrap .seg2{grid-template-columns:repeat(2,1fr);max-width:380px;margin-bottom:14px}.ic-wrap .seg2.seg3{grid-template-columns:repeat(3,1fr);max-width:620px}.ic-wrap .seg2.seg4{grid-template-columns:repeat(4,1fr);max-width:760px}.ic-wrap .ic-nocut[hidden]{display:none!important}.ic-wrap .card-h:empty{display:none}.ic-wrap .ic-stop[hidden],.ic-wrap .ic-live[hidden]{display:none!important}.ic-wrap .ic-stop{margin-top:10px}.ic-wrap .ic-mbox{display:flex;flex-wrap:wrap;gap:14px;margin-top:10px;align-items:flex-start}.ic-wrap .ic-mvid{flex:1 1 260px;min-width:0;display:grid}.ic-wrap .ic-mvid video{width:100%;max-height:340px;object-fit:contain;border-radius:11px;border:1px solid var(--line);background:#000}.ic-wrap .ic-mempty{display:grid;place-content:center;text-align:center;gap:4px;min-height:250px;padding:12px;border-radius:11px;border:1px dashed var(--line-2);color:var(--muted);font-size:13px}.ic-wrap .ic-mvid video:not([hidden])+.ic-mempty{display:none}.ic-wrap .ic-mctl{flex:0 1 300px;display:grid;gap:12px;align-content:start}.ic-wrap .ic-seg{grid-template-columns:repeat(4,1fr);margin:0}.ic-wrap .ic-two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.ic-wrap .ic-two .dl-in{width:100%;min-width:0}.ic-wrap .ic-tg{display:flex;gap:8px;align-items:center;justify-content:center;cursor:pointer}.ic-wrap .ic-tg input{display:none}.ic-wrap .ic-tg.on span::before{content:"✓ "}.ic-wrap [data-only][hidden]{display:none!important}.ic-wrap .ic-live{display:block;width:100%;max-height:420px;object-fit:contain;margin-top:10px;border-radius:12px;border:1px solid var(--line);background:#000}.ic-wrap[data-icsrc="cut"] .ag-open,.ic-wrap[data-icsrc="cut"] .ag-edit-box{display:none!important}.ic-wrap [data-blk][hidden],.ic-wrap [data-only][hidden],.ic-wrap .ic-rv[hidden],.ic-wrap .ic-vv[hidden]{display:none!important}.ic-wrap .row{display:flex;gap:14px;flex-wrap:wrap;align-items:center}.ic-wrap .fld{display:grid;gap:6px;font-size:12.5px;color:var(--muted)}.ic-wrap .fld .dl-in{width:auto;min-width:90px}.ic-wrap .mcol{display:grid;gap:8px}.ic-wrap .mcol .chip{display:grid;gap:3px;text-align:left;padding:12px 14px;cursor:pointer}.ic-wrap .mcol .chip small{white-space:normal;line-height:1.4}.ic-wrap .ic-opt{display:grid;gap:2px;padding:10px 12px;border-radius:11px;background:var(--bg-2);border:1px solid var(--line)}.ic-wrap .ic-opt.on{border-color:var(--accent);background:var(--accent-soft)}.ic-wrap .ic-opt>label{display:flex;gap:10px;align-items:center;cursor:pointer;font-size:13.5px}.ic-wrap .ic-opt .hint{margin-left:27px}.ic-wrap .ic-sub{display:flex;gap:14px;flex-wrap:wrap;margin:8px 0 2px 27px;align-items:end}</style>
     <div class="ic-wrap">
@@ -17714,7 +17914,9 @@ window.needs = (() => {
               <div class="row">
                 ${tg ? '' : '<label class="fld" data-only="image">Длительность, с<input type="number" class="dl-in ic-dur" min="3" max="10" step="1" value="3" style="width:80px"></label>'}
                 ${tg ? '' : '<label class="fld" data-only="image" title="Модель делает минимум 3 секунды, а потом всё движение целиком проигрывается за это время: меньше число, и оно быстрее, больше, и медленнее">Анимация длится, с<input type="text" inputmode="decimal" class="dl-in ic-fast" placeholder="как есть" style="width:150px"></label>'}
-                <label class="fld">Размер видео<select class="dl-in ic-q"><option value="pic" selected>Как у картинки (до 768 px)</option><option value="128">Самый маленький: 128 px по длинной стороне</option><option value="256">Маленький: 256 px по длинной стороне</option><option value="384">Меньше: 384 px по длинной стороне</option><option value="512">Меньше: 512 px по длинной стороне</option><option value="1024">Больше: до 1024 px</option></select></label>
+                ${tg ? '' : '<label class="fld ic-fps-field" data-only="image" title="Максимум кадров в секунду для PNG, спрайт-листа и WEBP. Длительность сохраняется. Исходное видео — 24 FPS.">FPS (до)<input type="number" class="dl-in ic-fps" min="1" max="24" step="1" placeholder="Авто" style="width:90px"></label>'}
+                ${tg ? '' : '<label class="fld" data-only="image">Шаги генерации<select class="dl-in ic-steps"><option value="2">2 — набросок</option><option value="3">3 — черновик</option><option value="4">4 — быстро</option><option value="6" selected>6 — качество</option></select></label>'}
+                <label class="fld">Размер видео<select class="dl-in ic-q"><option value="pic" selected>Как у картинки (до 768 px)</option><option value="256">Маленький: 256 px по длинной стороне</option><option value="384">Меньше: 384 px по длинной стороне</option><option value="512">Меньше: 512 px по длинной стороне</option><option value="1024">Больше: до 1024 px</option></select></label>
               </div>
               ${tg ? '' : '<div data-only="image"><label class="cw-chk" style="cursor:pointer"><input type="checkbox" class="ic-iroom"> <span>Свободное место вокруг персонажа</span></label><div class="hint" style="margin-top:6px">Добавляет запас по краям, чтобы прыжок, выпад или взмах не обрезались. Персонаж в кадре станет чуть меньше. Если делаете набор анимаций для одного персонажа, используйте одинаковую настройку и одну исходную картинку во всём наборе, чтобы исходный масштаб совпадал.</div></div>'}
                    ${tg ? '' : '<label class="chip ic-tg" data-only="image" style="justify-self:start" title="В конце персонаж стоит там же и того же размера, что в начале. Ставьте, если он заканчивает стоя, как начинал"><input type="checkbox" class="ic-stay"><span>Вернуть на то же место</span></label>'}
@@ -17753,6 +17955,8 @@ window.needs = (() => {
           <label class="fld ic-seed-field" hidden>Значение <input class="dl-in ic-seed" inputmode="numeric" maxlength="16" spellcheck="false"></label>
           <button type="button" class="btn mini ic-seed-last" hidden></button></div>
         <label class="cw-chk" style="margin-top:10px"><input type="checkbox" class="ic-with-bg"> Рендер с фоном · MP4</label>
+        <label class="cw-chk" style="margin-top:10px"><input type="checkbox" class="ic-silent"> Без звука</label>
+        <small class="hint">Пропустить декодирование звука и сохранить MP4 без аудиодорожки.</small>
       </div>`}
       <div class="card ic-nocut ic-alpha">
         <div class="card-h"><h3>Убрать фон</h3></div>
@@ -17805,11 +18009,13 @@ window.needs = (() => {
     };
     const withBackground = () => !tg && ['image', 'motion'].includes(S.src) && q('.ic-with-bg').checked;
     const paintBackground = () => {
+      if (!tg) q('.ic-fps-field').hidden = S.src !== 'image' || withBackground();
       qa('.ic-alpha').forEach(el => { el.hidden = S.src === 'cut' || withBackground(); });
       paintNote();
     };
     const needNodes = () => S.src === 'cut' ? ['RMBG'] : (withBackground() ? [] : ['LoopCleanup', 'JoinImageWithAlpha', 'RMBG', 'MatAnyone2']).concat(tg ? ['TelegramStickerWebM'] : [], S.src === 'image' ? ['MiniMaxH3ImageToVideo'] : [], S.src === 'motion' ? ['MiniMaxH3ReferenceToVideo', 'VHS_LoadVideo'] : []);
-    const needFiles = () => (S.src === 'image' ? S.info?.files || [] : []);
+    const silentVideo = () => !tg && ['image', 'motion'].includes(S.src) && q('.ic-silent').checked;
+    const needFiles = () => S.src === 'image' ? (S.info?.files || []).filter(f => !silentVideo() || f.role !== 'audio_vae') : [];
     const missingNow = () => needNodes().some(c => !S.info.nodes[c]) || needFiles().some(f => f.missing);
     // the step-by-step memo for the two third-party nodes: where to download, where to put, what to do after
     const copyLine = t => `<code style="display:block;margin:4px 0;font-size:11.5px;word-break:break-all;user-select:all">${esc(t)}</code><button type="button" class="btn mini nd-copy" data-u="${esc(t)}">Скопировать</button>`;
@@ -17885,6 +18091,7 @@ window.needs = (() => {
       paintBackground(); };
     if (!tg) {
       q('.ic-with-bg').onchange = paintBackground;
+      q('.ic-silent').onchange = () => paintNote();
       q('.ic-seed-mode').onchange = () => { q('.ic-seed-field').style.display = q('.ic-seed-mode').value === 'fixed' ? 'grid' : 'none'; };
       q('.ic-seed-field').hidden = false; q('.ic-seed-mode').onchange();
       q('.ic-seed').oninput = e => { e.target.value = e.target.value.replace(/\D/g, ''); };
@@ -18025,6 +18232,7 @@ window.needs = (() => {
       if (S.src === 'video' && !S.vid && !S.vfile) { setSt('Выберите видео.'); return; }
       const fixed = !tg && ['image', 'motion'].includes(S.src) && q('.ic-seed-mode').value === 'fixed';
       const seed = fixed ? q('.ic-seed').value.trim() : '';
+      if (!tg && S.src === 'image' && !withBackground() && !q('.ic-fps').reportValidity()) return;
       if (fixed && (!/^\d+$/.test(seed) || !Number.isSafeInteger(Number(seed)))) { setSt('Введите целый Seed от 0 до 9007199254740991.'); q('.ic-seed').focus(); return; }
       await loadInfo(); if (!S.info.comfy || !S.info.local) { setSt('ComfyUI не готов, см. подсказку вверху.'); return; }
       if (S.busy) return;
@@ -18036,9 +18244,10 @@ window.needs = (() => {
         const fd = new FormData(); fd.append('src', S.src);
         if (fixed) fd.append('seed', String(Number(seed)));
         if (withBackground()) fd.append('with_background', '1');
+        if (silentVideo()) fd.append('silent', '1');
         if (S.src === 'motion') { fd.append('file', S.img, S.img.name); if (S.rid) fd.append('refid', S.rid); else fd.append('ref', S.rfile, S.rfile.name); fd.append('room', on('.ic-room') ? '1' : '0'); fd.append('mlen', q('.ic-mlen').value.trim()); }
         else if (S.src === 'image') { fd.append('file', S.img, S.img.name); if (on('.ic-iroom')) fd.append('room', '1'); } else if (S.vid) fd.append('id', S.vid); else fd.append('file', S.vfile, S.vfile.name);
-        Object.entries({ prompt: q('.ic-prompt').value.trim(), duration: tg ? '3' : (q('.ic-dur').value || '3'), vsize: q('.ic-q').value, bg: q('.ic-bg').value, cutbg: on('.ic-cutbg') ? '1' : '0',
+        Object.entries({ prompt: q('.ic-prompt').value.trim(), duration: tg ? '3' : (q('.ic-dur').value || '3'), export_fps: !tg && S.src === 'image' && !withBackground() ? q('.ic-fps').value : '', steps: !tg && S.src === 'image' ? q('.ic-steps').value : '6', vsize: q('.ic-q').value, bg: q('.ic-bg').value, cutbg: on('.ic-cutbg') ? '1' : '0',
           method: S.method, edge: q('.ic-edge').value, threshold: q('.ic-th').value, r_erode: q('.ic-er').value, r_dilate: q('.ic-di').value,
           despill: on('.ic-despill') ? '1' : '0', loop: on('.ic-loop') ? '1' : '0', key: q('.ic-key').value, name: q('.ic-name').value.trim(),
           size: tg ? '0' : q('.ic-size').value, png: !tg && on('.ic-o-png') ? '1' : '0', sprite: !tg && on('.ic-o-sprite') ? '1' : '0', webp: !tg && on('.ic-o-webp') ? '1' : '0',
@@ -18281,7 +18490,7 @@ window.needs = (() => {
   .td-wrap [hidden]{display:none!important}
   .td-wrap .tdsave{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:12px;background:var(--accent-soft);cursor:pointer}</style>
   <div class="td-wrap">
-  <div class="head"><div><h1>3D-модель персонажа</h1><p>Загрузите одну картинку: программа построит 3D-модель и сохранит её файлом GLB, FBX или OBJ</p></div></div>
+  <div class="head"><div><h1>3D моделинг</h1><p>Загрузите одну картинку: программа построит 3D-модель и сохранит её файлом GLB, FBX или OBJ</p></div></div>
   <div class="td-note card" hidden style="margin-bottom:16px;border-color:var(--accent)"></div>
   <div class="grid"><div class="col">
     <div class="card">
@@ -18404,6 +18613,8 @@ window.needs = (() => {
     const a = document.createElement('a'); a.href = url; a.download = clean; a.click(); toast('Модель отправлена на загрузку (папка «Загрузки»)');
   }
   /* the viewer: three.js (MIT), one file in the program; the model is read from a GLB that is made next to the chosen format */
+  function makeViewer(container) {
+  const q = s => $(s,container), qa = s => $$(s,container);
   let V = null;
   const loadLib = () => window.H3Three ? Promise.resolve() : new Promise((res, rej) => { const s = document.createElement('script'); s.src = '/vendor/three-viewer.js'; s.onload = res; s.onerror = () => rej(new Error('нет файла просмотра')); document.head.append(s); });
   async function showModel(name) {
@@ -18437,14 +18648,28 @@ window.needs = (() => {
       };
       qa('.td-vc input, .td-vc select').forEach(el => { el.oninput = apply; el.onchange = apply; }); apply();
       home(); V = { r, stop: false, home };
-      const loop = () => { if (V.stop || !host.isConnected) return; ctl.update(); r.render(scene, cam); requestAnimationFrame(loop); }; loop();
+      const current = V;
+      const loop = () => {
+        if (current.stop || !host.isConnected) return;
+        if (host.offsetWidth) { ctl.update(); r.render(scene, cam); }
+        requestAnimationFrame(loop);
+      }; loop();
     } catch (er) { host.innerHTML = '<div class="hint" style="padding:16px">Просмотр не открылся: ' + esc(er.message || er) + '. Файл модели всё равно сохранён.</div>'; }
   }
   q('.td-reset').onclick = () => V?.home();
+  return showModel;
+  }
+  const showModel = makeViewer(root);
   const show = ev => {
     const box = q('.td-res'), td = ev.td || {}; box.innerHTML = '';
     if (td.seed) q('.td-seed').value = td.seed;   // the number of this model: switch to «Фиксированный» to repeat it
-    if (td.preview) showModel(td.preview);
+    if (td.preview) {
+      showModel(td.preview);
+      const send = document.createElement('button');
+      send.type='button'; send.className='btn pri'; send.textContent='Текстурировать';
+      send.onclick=()=>transferModel(td.preview);
+      box.append(send);
+    }
     (td.files || []).forEach(f => {
       const d = document.createElement('div'); d.className = 'tdf';
       d.innerHTML = `<b>${esc(f.name)}</b><span class="hint">${mb(f.size)} · ${esc(td.format.toUpperCase())}${td.seed ? ' · seed ' + td.seed : ''}${td.autosave ? '' : ' · ещё не сохранена'}</span>` + (td.autosave
@@ -18491,6 +18716,168 @@ window.needs = (() => {
   window.gridResize?.($('.grid', root));   // the divider: drag it left or right to change the width of the right column
   paintVar(); paintAuto();
   $('.nav[data-view="td"]').addEventListener('click', loadInfo);
+  const tx = $('#view-texture');
+  const get = s => $(s,tx);
+  const views = [['front','Спереди · обязательно'],['back','Сзади'],['left','Слева'],['right','Справа']];
+  tx.innerHTML = `
+  <style>
+  #view-texture .tx-stack{display:grid;gap:14px;min-width:0}
+  #view-texture .tx-pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(175px,100%),1fr));gap:12px}
+  #view-texture .tx-input{display:grid;align-content:start;gap:6px;min-width:0}
+  #view-texture .tx-input img{width:100%;height:130px;object-fit:contain}
+  #view-texture .tx-input input[type=file]{font:inherit;width:100%;min-width:0}
+  #view-texture .hint{line-height:1.55;overflow-wrap:anywhere}
+  #view-texture a{color:var(--accent);overflow-wrap:anywhere}
+  #view-texture summary{cursor:pointer;font-weight:600}
+  #view-texture .tx-file{padding:10px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+  #view-texture .tx-file:last-child{border:0}
+  </style>
+  <div class="td-wrap">
+    <div class="head"><div><h1>3D текстуринг</h1><p>UltraTex перенесёт цвета и узоры с изображений на готовую модель.</p></div></div>
+    <details class="card tx-guide" style="margin-bottom:12px">
+      <summary>Инструкция · куда положить модели и ноды</summary>
+      <button type="button" class="btn mini tx-download" style="margin:12px 0">Сохранить инструкцию (.txt)</button>
+      <div class="tx-manual" style="white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6;font-size:14px"></div>
+    </details>
+    <details class="card" style="margin-bottom:16px" open><summary>Что нужно для работы · <span class="tx-ready">Проверяю…</span></summary>
+      <div class="tx-install"></div><div class="tx-deps"></div>
+      <button type="button" class="btn mini tx-check">Проверить снова</button>
+    </details>
+    <div class="grid"><div class="col">
+      <div class="card tx-stack"><div class="card-h"><h3><span class="n">1</span>Готовая модель</h3></div>
+        <div class="hint">Выберите файл GLB, FBX, OBJ, PLY или STL. Можно передать результат из раздела «3D моделинг» кнопкой «Текстурировать».</div>
+        <input type="file" name="mesh" accept=".glb,.fbx,.obj,.ply,.stl" style="max-width:100%">
+        <label class="fld">UV-развёртка<select class="dl-in" name="uv"><option value="new">Создать новую</option><option value="keep">Сохранить свою</option></select></label>
+        <div class="hint">Оставьте «Создать новую», если не уверены, что у модели есть готовая UV-развёртка.</div>
+      </div>
+      <div class="card tx-stack"><div class="card-h"><h3><span class="n">2</span>Изображения для текстуры</h3></div>
+        <div class="hint">Достаточно вида спереди. Для точности добавьте другие ракурсы того же объекта в той же позе. Покажите его целиком.</div>
+        <div class="tx-pair">${views.map(([key,title])=>`<div class="tx-input"><b>${title}</b><label class="drop" style="height:145px"><input hidden type="file" name="${key}" accept=".png,.jpg,.jpeg,.webp"><img hidden alt="${title}"><span>+ Выбрать картинку</span></label><button hidden type="button" class="btn mini">Убрать</button></div>`).join('')}</div>
+      </div>
+      <div class="card tx-stack"><div class="card-h"><h3><span class="n">3</span>Настройки качества</h3></div>
+        <label class="fld">Шаги (Steps)<input class="dl-in" name="steps" type="number" min="1" max="100" required value="16"></label>
+        <div class="hint">4 шага — быстрая проба. Для финального качества выберите 16–25 шагов.</div>
+        <div class="tx-pair"><label class="fld">Seed<select name="mode" class="dl-in"><option value="fixed">Фиксированный</option><option value="random">Случайный</option></select></label>
+        <label class="fld tx-number">Значение<input class="dl-in" name="seed" required type="number" min="0" max="9007199254740991" value="42"></label></div>
+        <div class="hint">Seed 42 фиксирует вариант генерации. Для другого результата с теми же картинками измените число или выберите «Случайный».</div>
+        <label class="fld">Размер карты (texture_size)<select name="size" class="dl-in">${[512,1024,2048,4096,8192].map(n=>`<option value="${n}" ${n===2048?'selected':''}>${n} × ${n} px</option>`).join('')}</select></label>
+        <div class="hint">Это разрешение готовой карты Albedo. Чем оно выше, тем больше нужно памяти.</div>
+        <label class="fld">Количество видов (views)<select name="views" class="dl-in"><option value="6">6 видов</option><option value="10">10 видов</option></select></label>
+        <div class="hint">Столько видов UltraTex проецирует на модель. Обычно хватает 6. Для сложной формы можно попробовать 10 — это дольше, а разница часто незаметна.</div>
+      </div></div>
+    <div class="col"><div class="card tx-stack">
+      <div class="card-h"><h3>Модель и карта Albedo</h3></div>
+      <label class="fld">Имя результата<input class="dl-in" name="name" placeholder="Название модели" maxlength="48"></label>
+      <button type="button" class="btn pri big tx-run">Нанести текстуру</button>
+      <div class="tx-msg" role="status"></div>
+      <div class="tx-result tx-stack" hidden></div>
+      <div class="hint">В отдельной папке сохранятся модель GLB со встроенной текстурой и карта цвета Albedo в PNG. Блеск, свечение и прозрачность отдельных деталей, например кристаллов, можно настроить в Blender с помощью маски или отдельного материала.</div>
+    </div></div></div>
+  </div>`;
+  const manual = "3D текстуринг · Установка UltraTex\n\nАвтоматическая установка\nЗапустите ComfyUI и откройте 3D → 3D текстуринг → Что нужно для работы.\nЕсли чего-то не хватает, нажмите «Скачать и установить всё».\nДля встроенного ComfyUI программа сама выберет папки.\nДля своего ComfyUI проверьте пути. Нажмите «Скачать сюда» или «Выбрать папку».\nВыбирайте папку ComfyUI, внутри которой лежат models и custom_nodes. В Portable она находится рядом с python_embeded.\nЕсли используете общее хранилище, выберите его корень с папками models и custom_nodes. Проверьте, что они подключены в ComfyUI через extra_model_paths.yaml.\nПосле установки нод перезапустите свой ComfyUI и нажмите «Проверить снова».\nЕсли отсутствуют встроенные ноды, обновите ComfyUI.\n\nРучная установка\n1. Модели\nСкачайте каждый файл по ссылке и положите в указанную папку. Отсчёт путей начинается от папки ComfyUI. Создайте недостающие подпапки. Уже найденные файлы перемещать или скачивать повторно не нужно.\n\nmodels/background_removal/3D/birefnet.safetensors\nhttps://huggingface.co/Comfy-Org/BiRefNet/resolve/884af709e9b795d89dafbf97f29c8d6a2386f5c6/background_removal/birefnet.safetensors\n\nmodels/diffusion_models/3D/FLUX-2-Klein-Base-9b-INT4-ConvRot-HQ.safetensors\nhttps://huggingface.co/MonsterMMORPG/Wan_GGUF/resolve/fe4537a137f64b8bd73502e50f54e2f57825fed2/FLUX_2_Models/FLUX-2-Klein-Base-9b-INT4-ConvRot-HQ.safetensors\n\nmodels/vae/3D/ultratex_flux2_vae_fp32.safetensors\nhttps://huggingface.co/Comfy-Org/UltraTex/resolve/42368baa82740df7888146a94989eb9f566651bd/vae/ultratex_flux2_vae_fp32.safetensors\n\nmodels/loras/3D/ultratex_flux2_klein_9b_albedo_lora_bf16.safetensors\nhttps://huggingface.co/Comfy-Org/UltraTex/resolve/42368baa82740df7888146a94989eb9f566651bd/loras/ultratex_flux2_klein_9b_albedo_lora_bf16.safetensors\n\nmodels/loras/3D/flux-2-klein-9b_distill_lora_avg_rank_345_bf16.safetensors\nhttps://huggingface.co/Comfy-Org/UltraTex/resolve/42368baa82740df7888146a94989eb9f566651bd/loras/flux-2-klein-9b_distill_lora_avg_rank_345_bf16.safetensors\n\nmodels/embeddings/3D/flux-2-klein-9b_empty_prompt.safetensors\nhttps://huggingface.co/Comfy-Org/UltraTex/resolve/42368baa82740df7888146a94989eb9f566651bd/embeddings/flux-2-klein-9b_empty_prompt.safetensors\n\nЕсли программа уже нашла совместимый flux2-vae.safetensors, второй VAE не требуется.\n\n2. Ноды\nРаспакуйте ZIP. В каждой указанной папке должен сразу лежать __init__.py. Не оставляйте дополнительную вложенную папку из архива. Старую версию перед заменой сохраните за пределами custom_nodes.\n\ncustom_nodes/s_tools/\nhttps://codeload.github.com/sofiakholina/sofiakholina-s_tools/zip/refs/heads/main\n\ncustom_nodes/ComfyUI-UltraTex/\nhttps://codeload.github.com/visualbruno/ComfyUI-UltraTex/zip/1f2392308e7d08374cb1c3844afe7e3ee2fadbe0\n\n3. Библиотеки Python\nДля Portable откройте PowerShell в папке, где лежит python_embeded, и выполните\n.\\python_embeded\\python.exe -m pip install moderngl glcontext xatlas trimesh scipy\n\nДля другой установки используйте Python, из которого запускается ComfyUI. В активированном окружении выполните\npython -m pip install moderngl glcontext xatlas trimesh scipy\n\n4. Перезапустите ComfyUI и нажмите «Проверить снова». Если пакет отмечен как несовместимый, проверьте его версию и ошибки запуска ComfyUI.";
+  get('.tx-manual').innerHTML=esc(manual).replace(/https:\/\/[^\s]+/g,u=>'<a target="_blank" rel="noopener noreferrer" href="'+u+'">Скачать · '+u.split('/').pop()+'</a>');
+  get('.tx-download').onclick=()=>{
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(new Blob(['\ufeff',manual],{type:'text/plain;charset=utf-8'}));
+    a.download='3D-Texturing-Установка.txt';
+    a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+  };
+  const field = key => get('[name="'+key+'"]');
+  const output = get('.tx-result');
+  const viewer = q('.td-view').cloneNode(true);
+  output.before(viewer);
+  const renderTexture = makeViewer(tx);
+  const msg = text => get('.tx-msg').textContent = text;
+  const install = needs.make({page:'texture',box:get('.tx-install'),url:'/api/texture/prepare',body:()=>({}),reload:inspect});
+  let pending;
+  async function inspect() {
+    if (pending) return pending;
+    const label=get('.tx-ready'), deps=get('.tx-deps'), panel=label.closest('details');
+    label.textContent='Проверяю…';
+    pending=(async()=>{
+      try {
+        const r=await fetch('/api/texture/info');
+        if(!r.ok) throw new Error(await r.text());
+        const d=await r.json();
+        label.textContent=d.ready?'Всё готово · показать модели и ссылки':'Нужна установка';
+        const row=(ok,title,detail)=>`<div class="tx-file"><b style="color:${ok?'#42bc88':'var(--accent)'}">${ok?'✓':'✗'}</b> ${title}<div class="hint">${detail}</div></div>`;
+        const link=(url,title)=>`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(title)}</a>`;
+        deps.innerHTML='<h4>Ноды</h4>'+Object.entries(d.groups).map(([k,bad])=>row(!bad.length,d.packs[k]?link(d.packs[k],k+' · ZIP'):link('https://github.com/Comfy-Org/ComfyUI','ComfyUI'),(bad.length?'Не хватает или несовместимы '+esc(bad.join(', '))+'<br>':'')+(d.packs[k]?(bad.length?'Распакуйте в '+esc(d.nodesDir||'ComfyUI/custom_nodes')+'/'+k:'Пакет загружен в ComfyUI'):'Встроенные ноды ComfyUI'))).join('')
+          +'<h4>Библиотеки Python</h4>'+row(!d.missing.length,d.libs.map(x=>link('https://pypi.org/project/'+x+'/',x)).join(' · '),esc(d.python||'Укажите папку ComfyUI для установки')+(d.missing.length?'<br>Не удалось загрузить '+esc(d.missing.join(', ')):''))
+          +'<h4>Модели</h4>'+d.models.map(m=>row(!!m.found,link(m.url,m.file),esc(m.found?'Найдено в ComfyUI · '+m.sub+'/'+m.found.replaceAll('\\','/'):'Папка для установки · '+[d.modelsDir||'ComfyUI/models',m.sub,m.folder].join('/').replaceAll('\\','/')))).join('')
+          +'<p class="hint">При ручной установке распакуйте каждый пакет так, чтобы __init__.py лежал прямо в папке пакета. Установите библиотеки через pip в Python вашего ComfyUI. После установки перезапустите ComfyUI и нажмите «Проверить снова». Перед заменой пакета автоматическая установка сохраняет его копию рядом с custom_nodes.</p>';
+        const rows=Object.entries(d.groups).filter(([,v])=>v.length).map(([k])=>({text:k,ok:false,update:k==='ComfyUI'}));
+        const lost=d.models.filter(m=>!m.found);
+        if(lost.length)rows.push({text:'Отсутствуют модели ('+lost.length+')',ok:false});
+        if(d.missing.length)rows.push({text:'Библиотеки Python',ok:false});
+        get('.tx-check').hidden=!!rows.length;
+        install.show({...d,rows,auto:!!(lost.length||d.missing.length||Object.keys(d.packs).some(k=>d.groups[k].length)),size:lost.reduce((a,m)=>a+m.size,0)});
+        if(!d.ready || !panel.dataset.checked) panel.open=!d.ready;
+        panel.dataset.checked='1';
+        return d.ready;
+      } catch(e) {
+        get('.tx-check').hidden=false; label.textContent='Проверка не завершена'; deps.textContent=e.message; panel.open=true; get('.tx-install').hidden=true; return false;
+      } finally {pending=null;}
+    })();
+    return pending;
+  }
+  get('.tx-check').onclick=inspect;
+  $('.nav[data-view="texture"]').addEventListener('click',inspect);
+  field('mode').onchange=()=>{get('.tx-number').hidden=field('seed').disabled=field('mode').value==='random';};
+  field('mesh').onchange=()=>{field('name').value=(field('mesh').files[0]?.name||'').replace(/\.[^.]+$/,'')+'_texture';};
+  for(const [key] of views){
+    const input=field(key), parent=input.closest('.tx-input'), pic=$('img',parent), clear=$('button',parent);
+    input.onchange=()=>{
+      if(pic.src)URL.revokeObjectURL(pic.src);
+      const f=input.files[0]; pic.hidden=clear.hidden=!f; $('span',parent).hidden=!!f;
+      if(f)pic.src=URL.createObjectURL(f);else pic.removeAttribute('src');
+    };
+    clear.onclick=()=>{input.value='';input.onchange();};
+  }
+  async function transferModel(name){
+    try{
+      const r=await fetch('/api/td/file?inline=1&name='+encodeURIComponent(name));
+      if(!r.ok)throw new Error('Файл недоступен. Выберите сохранённую модель.');
+      const dt=new DataTransfer();
+      dt.items.add(new File([await r.blob()],name.replace(/_pv_\d+\.glb$/i,'.glb')));
+      field('mesh').files=dt.files;field('mesh').onchange();goTo('texture');
+    }catch(e){toast(e.message);}
+  }
+  const run=get('.tx-run');
+  run.onclick=async()=>{
+    if(run.disabled)return;
+    if(!field('mesh').files.length||!field('front').files.length){msg('Выберите модель и изображение спереди.');return;}
+    if(!field('steps').reportValidity()||!field('seed').reportValidity())return;
+    run.disabled=true;
+    try{
+      const fd=new FormData();
+      for(const el of $$('[name]',tx)){
+        if(el.type==='file'){if(el.files[0])fd.append(el.name,el.files[0]);}
+        else if(!el.disabled)fd.append(el.name,el.value);
+      }
+      fd.append('random',field('mode').value==='random'?'1':'0');
+      msg('Проверяю файлы и ноды…');
+      if(!await inspect()){msg('Проверьте первый блок вверху страницы.');return;}
+      msg('Передаю модель и изображения в ComfyUI…');
+      const r=await fetch('/api/texture/run',{method:'POST',body:fd});
+      if(!r.ok)throw new Error(await r.text());
+      const job=await r.json();
+      qAdd(job.prompt_id,'td','3D текстуринг · '+fd.get('name'),run);
+      msg('Идёт текстурирование. Ход работы виден в очереди.');
+      const {td}=await waitEv(job);
+      const file=td.files[0],url=n=>'/api/td/file?inline=1&name='+encodeURIComponent(n);
+      msg(td.warning||'Готово. Модель и карта сохранены.');
+      output.hidden=false;
+      output.innerHTML=`<b>Seed ${td.seed}</b><div class="row"><button class="btn mini tx-repeat">Зафиксировать этот Seed</button><button class="btn mini tx-open">Открыть папку</button></div>
+        <div class="hint">${esc(file.path)}</div><a download="${esc(file.name)}" href="${url(td.preview)}">Скачать GLB</a>
+        ${td.map?`<b>Albedo · ${td.pixels} × ${td.pixels} px</b><img style="width:100%;border-radius:10px" alt="Карта Albedo" src="${url(td.map)}"><a download="${esc(td.name)}_Albedo.png" href="${url(td.map)}">Скачать PNG</a>`:''}`;
+      get('.tx-open').onclick=()=>openDir(file.path);
+      get('.tx-repeat').onclick=()=>{field('mode').value='fixed';field('mode').onchange();field('seed').value=td.seed;msg('Зафиксирован Seed '+td.seed);};
+      renderTexture(td.preview);
+    }catch(e){msg('Не получилось. '+e.message);}
+    finally{run.disabled=false;}
+  };
+
 })();
 })();
 

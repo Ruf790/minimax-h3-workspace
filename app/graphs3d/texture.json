@@ -1,0 +1,412 @@
+{
+  "1": {
+    "inputs": {
+      "image": ""
+    },
+    "class_type": "LoadImage"
+  },
+  "48": {
+    "inputs": {
+      "autosave": true,
+      "format": "glb",
+      "filename_prefix": "texture",
+      "folder": "",
+      "save_units": "mm",
+      "input_units": [
+        "61",
+        3
+      ],
+      "trimesh": [
+        "44:23",
+        0
+      ],
+      "source_topology": [
+        "61",
+        4
+      ]
+    },
+    "class_type": "SSave3D"
+  },
+  "61": {
+    "inputs": {
+      "mesh_path": "",
+      "uv_mode": "New UV"
+    },
+    "class_type": "SUltraTexMeshAuto"
+  },
+  "62": {
+    "inputs": {
+      "image": ""
+    },
+    "class_type": "SLoadImageOptional"
+  },
+  "63": {
+    "inputs": {
+      "image": ""
+    },
+    "class_type": "SLoadImageOptional"
+  },
+  "64": {
+    "inputs": {
+      "image": ""
+    },
+    "class_type": "SLoadImageOptional"
+  },
+  "44:3": {
+    "inputs": {
+      "bg_removal_name": "3D\\birefnet.safetensors"
+    },
+    "class_type": "LoadBackgroundRemovalModel"
+  },
+  "44:4": {
+    "inputs": {
+      "resolution": 1024,
+      "bg_removal_model": [
+        "44:3",
+        0
+      ],
+      "image": [
+        "1",
+        0
+      ]
+    },
+    "class_type": "RemoveBackground"
+  },
+  "44:6": {
+    "inputs": {
+      "unet_name": "3D\\FLUX-2-Klein-Base-9b-INT4-ConvRot-HQ.safetensors",
+      "weight_dtype": "default"
+    },
+    "class_type": "UNETLoader"
+  },
+  "44:9": {
+    "inputs": {
+      "vae_name": "3D\\flux2-vae.safetensors"
+    },
+    "class_type": "VAELoader"
+  },
+  "44:10": {
+    "inputs": {
+      "lora_name": "3D texturing\\ultratex_flux2_klein_9b_albedo_lora_bf16.safetensors",
+      "strength_model": 1,
+      "model": [
+        "44:6",
+        0
+      ]
+    },
+    "class_type": "LoraLoaderModelOnly"
+  },
+  "44:12": {
+    "inputs": {
+      "conditioning_name": "3D texturing\\flux-2-klein-9b_empty_prompt.safetensors"
+    },
+    "class_type": "ConditioningLoader"
+  },
+  "44:14": {
+    "inputs": {
+      "mesh_path": "",
+      "render_size": 2048,
+      "atlas_size": 4096,
+      "uv_mode": [
+        "61",
+        1
+      ],
+      "reference_alignment": "fit_front_silhouette",
+      "mask_meaning": "foreground",
+      "reference_image": [
+        "1",
+        0
+      ],
+      "reference_mask": [
+        "44:4",
+        0
+      ],
+      "trimesh": [
+        "61",
+        0
+      ]
+    },
+    "class_type": "UltraTexPrep"
+  },
+  "44:23": {
+    "inputs": {
+      "view_count": "6",
+      "texture_size": 2048,
+      "view_weight_power": 4,
+      "best_view_mix": 0.5,
+      "edge_feather_px": 6,
+      "fusion": "two_band",
+      "detail_sharpness": 32,
+      "exposure_match": true,
+      "hole_fill": "mesh",
+      "views_2_weight": 0.6,
+      "generated_view_bias": 1,
+      "prep": [
+        "44:14",
+        0
+      ],
+      "albedo_views": [
+        "44:95",
+        0
+      ],
+      "prep_2": [
+        "44:49",
+        0
+      ],
+      "albedo_views_2": [
+        "44:51",
+        0
+      ]
+    },
+    "class_type": "SUltraTexBake"
+  },
+  "44:49": {
+    "inputs": {
+      "azimuth": 45,
+      "elevation": 0,
+      "elevation_mode": "per view",
+      "prep": [
+        "44:14",
+        0
+      ]
+    },
+    "class_type": "UltraTexRotateRig"
+  },
+  "44:50": {
+    "inputs": {
+      "resolution": 1024,
+      "keep_above": 0.75,
+      "keep_feather": 0.1,
+      "texture": "albedo",
+      "prep": [
+        "44:49",
+        0
+      ],
+      "source_prep": [
+        "44:14",
+        0
+      ],
+      "source_views": [
+        "44:95",
+        0
+      ]
+    },
+    "class_type": "UltraTexRenderViews"
+  },
+  "44:51": {
+    "inputs": {
+      "resolution": 1024,
+      "steps": 16,
+      "seed": 12345,
+      "guidance": 4,
+      "drop_background_tokens": true,
+      "memory_factor": 0,
+      "attention": "comfy_default",
+      "sparse_topk": 0.2,
+      "token_chunk": 8192,
+      "denoise": 0.6,
+      "model": [
+        "44:89",
+        0
+      ],
+      "vae": [
+        "44:9",
+        0
+      ],
+      "positive": [
+        "44:12",
+        0
+      ],
+      "prep": [
+        "44:49",
+        0
+      ],
+      "init_views": [
+        "44:50",
+        0
+      ],
+      "keep_mask": [
+        "44:50",
+        1
+      ]
+    },
+    "class_type": "UltraTexSampler"
+  },
+  "44:88": {
+    "inputs": {
+      "lora_name": "3D texturing\\flux-2-klein-9b_distill_lora_avg_rank_345_bf16.safetensors",
+      "strength_model": 0.5,
+      "model": [
+        "44:10",
+        0
+      ]
+    },
+    "class_type": "LoraLoaderModelOnly"
+  },
+  "44:89": {
+    "inputs": {
+      "selection": "sla",
+      "selection.keep_percent": 20,
+      "start_percent": 0,
+      "end_percent": 1,
+      "dense_blocks": "",
+      "min_tokens": 12288,
+      "extra_tokens": 256,
+      "sink_conditioning": "exact_kv_and_rows",
+      "verbose": true,
+      "model": [
+        "44:88",
+        0
+      ]
+    },
+    "class_type": "BlockSparseAttention"
+  },
+  "44:91": {
+    "inputs": {
+      "conditioning": [
+        "44:12",
+        0
+      ],
+      "vae": [
+        "44:9",
+        0
+      ],
+      "prep": [
+        "44:14",
+        0
+      ],
+      "use_back": [
+        "62",
+        1
+      ],
+      "use_left": [
+        "63",
+        1
+      ],
+      "use_right": [
+        "64",
+        1
+      ],
+      "back_image": [
+        "62",
+        0
+      ],
+      "back_mask": [
+        "44:96",
+        0
+      ],
+      "left_image": [
+        "63",
+        0
+      ],
+      "left_mask": [
+        "44:97",
+        0
+      ],
+      "right_image": [
+        "64",
+        0
+      ],
+      "right_mask": [
+        "44:98",
+        0
+      ]
+    },
+    "class_type": "SUltraTexMatchedConditioning"
+  },
+  "44:92": {
+    "inputs": {
+      "width": 1024,
+      "height": 1024,
+      "batch_size": 6
+    },
+    "class_type": "EmptyFlux2LatentImage"
+  },
+  "44:93": {
+    "inputs": {
+      "seed": 12345,
+      "steps": 16,
+      "model": [
+        "44:89",
+        0
+      ],
+      "positive": [
+        "44:91",
+        0
+      ],
+      "latent_image": [
+        "44:92",
+        0
+      ]
+    },
+    "class_type": "SUltraTexMatchedSampler"
+  },
+  "44:94": {
+    "inputs": {
+      "samples": [
+        "44:93",
+        0
+      ],
+      "vae": [
+        "44:9",
+        0
+      ]
+    },
+    "class_type": "VAEDecode"
+  },
+  "44:95": {
+    "inputs": {
+      "prep": [
+        "44:14",
+        0
+      ],
+      "views": [
+        "44:94",
+        0
+      ]
+    },
+    "class_type": "SUltraTexUnifiedViews"
+  },
+  "44:96": {
+    "inputs": {
+      "resolution": 1024,
+      "bg_removal_model": [
+        "44:3",
+        0
+      ],
+      "image": [
+        "62",
+        0
+      ]
+    },
+    "class_type": "RemoveBackground"
+  },
+  "44:97": {
+    "inputs": {
+      "resolution": 1024,
+      "bg_removal_model": [
+        "44:3",
+        0
+      ],
+      "image": [
+        "63",
+        0
+      ]
+    },
+    "class_type": "RemoveBackground"
+  },
+  "44:98": {
+    "inputs": {
+      "resolution": 1024,
+      "bg_removal_model": [
+        "44:3",
+        0
+      ],
+      "image": [
+        "64",
+        0
+      ]
+    },
+    "class_type": "RemoveBackground"
+  }
+}
