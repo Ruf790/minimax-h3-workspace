@@ -9,6 +9,7 @@ Saved voices (a short sample + a name) live in data/voicelab/voices; the last re
 from copy import deepcopy
 import json
 import math
+import os
 import re
 import shutil
 import uuid
@@ -22,6 +23,7 @@ VOICE_PACK = {"name": "ComfyUI-omnivoice-tts", "repo": "Saganaki22/ComfyUI-OmniV
               "commit": "3fe8e42a6d4a03628471aa1ba8506657e2e96dea"}
 # voice conversion «Своя интонация» (Chatterbox VC): the recording is re-voiced, the words and the delivery stay
 VC_PACK = {"name": "ComfyUI-Chatterbox", "repo": "wildminder/ComfyUI-Chatterbox", "commit": "7175b1e42d652e12482da57c1b44f74194649c4a"}
+DRAMA3_PACK = {"name": "ComfyUI-Drama3", "repo": "PedroMarinhoDev/ComfyUI-Drama3", "commit": "HEAD"}
 NODES = ("OmniVoiceVoiceDesignTTS", "OmniVoiceVoiceCloneTTS", "OmniVoiceLongformTTS", "OmniVoiceMultiSpeakerTTS")
 AUD_EXT = {".wav", ".mp3", ".flac", ".m4a", ".ogg", ".aac"}
 MAX_UPLOAD = 60 * 1024 * 1024
@@ -60,6 +62,53 @@ DRAMA3_FILES = {
 }
 
 DRAMA3_PROMPT = DRAMA3_WORKFLOW.with_name("ГЕНЕРАЛЬНЫЙ_ПРОМПТ.md")
+
+
+def drama_component(name):
+    if not name.lower().endswith(".safetensors"):
+        return None
+    if re.search(r"qwen3[-_ ]?asr", name, re.I):
+        return "asr"
+    if re.search(r"drama[-_ ]?3", name, re.I):
+        return "codecs" if re.search(r"codec|vae", name, re.I) else "models"
+
+
+def drama_scan(folder):
+    found = []
+    for index, (base, dirs, files) in enumerate(os.walk(folder)):
+        if index >= 5000 or len(found) >= 100:
+            return found, True
+        dirs[:] = [d for d in dirs if not (Path(base) / d).is_symlink()
+                   and not getattr(os.path, "isjunction", lambda _: False)(Path(base) / d)]
+        for name in files:
+            key = drama_component(name)
+            path = Path(base) / name
+            if key and path.is_file() and path.stat().st_size:
+                found.append({"path": str(path), "key": key})
+    return found, False
+
+
+def drama_link(src, folder):
+    """Expose one selected file. Never replace a file or duplicate its contents."""
+    dest = folder / "Fish Audio" / src.name
+    if src.is_relative_to(folder):
+        return str(src.relative_to(folder))
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    if os.path.lexists(dest):
+        if dest.samefile(src):
+            return str(dest.relative_to(folder))
+        raise ValueError("В папке Fish Audio уже есть другой файл с таким именем. Замена отменена.")
+    try:
+        os.link(src, dest)
+    except FileExistsError:
+        raise
+    except OSError:
+        try:
+            dest.symlink_to(src)
+        except OSError:
+            raise ValueError(f"Система не разрешила создать ссылку. Добавьте папку {src.parent} "
+                             f"в extra_model_paths.yaml для {folder.name} и перезапустите ComfyUI.") from None
+    return str(dest.relative_to(folder))
 
 QUALITY = {"fast": 16, "normal": 32, "best": 64}
 

@@ -381,7 +381,7 @@ body.cloud-on #mdCloudBox{display:block!important}
 #modeBar{flex:1;min-width:0;height:40px;display:flex;align-items:flex-start;gap:3px;overflow-x:auto;overflow-y:hidden;white-space:nowrap;scrollbar-width:thin}
 /* «Я новичок» (own engine of the app): everything is set up and fixed; nothing that can break it is shown (own model / LoRA, Pika switch, own Gemma and whisper) */
 body.beginner .mdl-pick,body.beginner #clCard,body.beginner #agOwn,body.beginner #agWh,body.beginner .lm-acc,body.beginner .lm-acc+.hint,body.beginner #mdRentCard,body.beginner #mdNodesCard,body.beginner #mdOwnCard,body.beginner #setCustomBox,body.beginner #mdReset{display:none!important}
-#resSimple{display:flex}body.beginner #resSimple{display:none!important}
+#resSimple{display:flex}
 #mdExpert,#mdSimple,#mdFlagsCard{display:none}body.beginner #mdExpert,body.fullmgd #mdSimple,body.fullmgd #mdFlagsCard{display:block}
 .mdl-hint{display:none;margin:0 0 12px;font-size:12.5px}body.beginner .mdl-hint{display:block}
 #modeBar .mb{flex:none;display:inline-flex;align-items:center;gap:3px;height:30px;padding:0 5px;border-radius:9px;border:1px solid var(--line-2);background:var(--surface);color:var(--text);font-size:12px;font-weight:600;cursor:pointer;opacity:.85}
@@ -1562,6 +1562,7 @@ dialog.prompt-detail{width:min(720px,calc(100vw - 32px))}
     </button>
 
     <!-- 3D is hidden until it is finished: to bring it back remove «hidden» here and on the start page card, the CSS rule «3D hidden» and the filter in OPEN TABS -->
+    <button class="nav mv" data-view="motion" hidden>Студия движений</button>
     <button class="nav mv" data-view="td" title="3D-модель персонажа из одной картинки: GLB, FBX или OBJ">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5 20.5 7v10L12 21.5 3.5 17V7z"/><path d="M12 12 3.5 7M12 12l8.5-5M12 12v9.5"/></svg>
       3D моделинг
@@ -1792,6 +1793,7 @@ dialog.prompt-detail{width:min(720px,calc(100vw - 32px))}
     <section class="view" id="view-tgsticker"></section>
     <section class="view" id="view-voicelab"></section>
     <section class="view" id="view-reflab"></section>
+<section class="view" id="view-motion"><iframe title="Студия движений" style="width:100%;height:85vh;border:0"></iframe></section>
 <section class="view" id="view-td"></section>
 <section class="view" id="view-texture"></section>
 <section class="view" id="view-v2p"></section>
@@ -2121,7 +2123,7 @@ dialog.prompt-detail{width:min(720px,calc(100vw - 32px))}
     <section class="view" id="view-models">
       <div class="head">
         <div>
-          <h1 id="setupTitle">Установка</h1>
+          <h1 id="setupTitle">Установка</h1><button type="button" class="btn mini" data-local-models="catalog">Подключить модели с диска</button>
           <p id="setupSub">Приложению нужен ComfyUI и модели. Всё поставится само — или подключите то, что уже есть</p>
         </div>
       </div>
@@ -2356,7 +2358,8 @@ equirements.txt</code><br>
               Затем снова перезапустите ComfyUI. Без ноды <b>VideoHelperSuite</b> не работает референс-видео (ошибка «VHS_LoadVideo not found»).</span></div>
         </div>
         <div class="card" id="clCard" style="margin-bottom:16px" hidden>
-          <div class="card-h"><h3>Свои LoRA <small class="hint" id="clCount"></small></h3><span><button class="btn" id="clRe" type="button">Обновить список</button> <button class="btn pri" id="clAdd" type="button">+ Добавить LoRA</button></span></div>
+          <div class="card-h"><h3>Свои LoRA <small class="hint" id="clCount"></small></h3><span><button type="button" class="btn mini" style="margin-bottom:10px" data-local-models="lora">LoRA с диска</button>
+  <button class="btn" id="clRe" type="button">Обновить список</button> <button class="btn pri" id="clAdd" type="button">+ Добавить LoRA</button></span></div>
           <div class="hint" style="margin-bottom:10px">Добавьте файл из папки <b>ComfyUI\models\loras</b> и включите его в нужном режиме. При удалении записи файл остаётся на диске.</div>
           <div id="clPicker" hidden style="margin-bottom:12px">
             <input class="dl-in" id="clPickSearch" type="search" placeholder="Найти файл LoRA" aria-label="Найти файл LoRA">
@@ -2548,16 +2551,17 @@ function rhMenuToggle(btn) {
 /* pinned top bar with every video and image section */
 (function () {
   const bar = document.createElement('div'); bar.id = 'modeBar'; $('.workspace-nav', $('#workspaceHeader')).append(bar);
-  const SHORT = { v2p: 'Промпт по видео', td: '3D моделинг', texture: '3D текстуринг', refmode: 'Reference Mode', library: 'Библиотека', prompts: 'Промпты', voicelab: 'Voice Lab', drama3: 'Fish Audio Drama 3', icons: '2D Game Animation', reflab: 'Студия референсов', video: 'Видео', lipsync: 'Lipsync', refs: 'Референсы', actor: 'Актёр', swap: 'Замена', long: 'Видеостудия', action: 'Экшн', krea: 'Изображение по тексту', imgedit: 'Редактирование', upfile: 'Увеличить' };
+  const SHORT = { motion: 'Студия движений', v2p: 'Промпт по видео', td: '3D моделинг', texture: '3D текстуринг', refmode: 'Reference Mode', library: 'Библиотека', prompts: 'Промпты', voicelab: 'Voice Lab', drama3: 'Fish Audio Drama 3', icons: '2D Animation', reflab: 'Студия референсов', video: 'Видео', lipsync: 'Lipsync', refs: 'Референсы', actor: 'Актёр', swap: 'Замена', long: 'Видеостудия', action: 'Экшн', krea: 'Изображение по тексту', imgedit: 'Редактирование', upfile: 'Увеличить' };
   // editing of images is ONE page of cards (edit by description, inpaint, remove background, outpaint, character sheet, storyboard)
-  const DDS = { models3d: { label: '3D', items: ['td', 'texture'] }, vid: { label: 'Генерация видео', items: ['video', 'long', 'clip', 'refs', 'action', 'actionsc', 'swap', 'lipsync', 'actor', 'v2p'] }, img: { label: 'Генерация изображений', items: ['krea', 'imgedit'] }, voice: { label: 'Voice Lab', items: ['voicelab'] } };
-  const DDN = { td: '3D моделинг', texture: '3D текстуринг', v2p: 'Промпт по видео', video: 'Image to Video', long: 'Видеостудия', clip: 'Создание клипа', refs: 'Референсы', action: 'Экшн-видео', actionsc: 'Экшн-видеостудия', swap: 'Замена персонажа', lipsync: 'Липсинг (Lipsync)', actor: 'Актёр', krea: 'Изображение по тексту', imgedit: 'Редактирование изображений' };
+  const motionEnabled = document.documentElement.hasAttribute('data-motion');
+  if(motionEnabled) document.querySelector('.nav[data-view="motion"]').hidden=false;
+  const DDS = { models3d: { label: '3D', items: motionEnabled ? ['td', 'texture','motion'] : ['td','texture'] }, vid: { label: 'Генерация видео', items: ['video', 'long', 'clip', 'refs', 'action', 'actionsc', 'swap', 'lipsync', 'actor', 'v2p'] }, img: { label: 'Генерация изображений', items: ['krea', 'imgedit'] }, voice: { label: 'Voice Lab', items: ['voicelab'] }, anim2d: { label: '2D Animation', items: ['icons', 'tgsticker'] } };
+  const DDN = { motion: 'Студия движений', td: '3D моделинг', texture: '3D текстуринг', v2p: 'Промпт по видео', video: 'Image to Video', long: 'Видеостудия', clip: 'Создание клипа', refs: 'Референсы', action: 'Экшн-видео', actionsc: 'Экшн-видеостудия', swap: 'Замена персонажа', lipsync: 'Липсинг (Lipsync)', actor: 'Актёр', krea: 'Изображение по тексту', imgedit: 'Редактирование изображений', icons: 'Анимация иконок, персонажей', tgsticker: 'Стикеры для Телеграм' };
   const navOf = v => $(`.nav[data-view="${v === 'imgedit' ? 'qwen' : v}"]`);
-  const GROUPS = [['presets'], ['dd:vid'], ['dd:img'], ['dd:models3d'], ['dd:voice', 'icons', 'reflab', 'refmode'], ['upfile', 'library', 'prompts']];
+  const GROUPS = [['presets'], ['dd:vid'], ['dd:img'], ['dd:models3d'], ['dd:voice', 'dd:anim2d', 'reflab', 'refmode'], ['upfile', 'library', 'prompts']];
   function paint() {
     let cur = ($('.view.active')?.id || '').replace('view-', '');
     if (cur === 'qwen' || cur === 'inpaint') cur = 'imgedit';
-    if (cur === 'tgsticker') cur = 'icons';
     let html = '';
     GROUPS.forEach((g, gi) => {
       const part = g.map(v => {
@@ -2628,7 +2632,7 @@ function rhMenuToggle(btn) {
   $('#workspaceHeader').append(row);
   const bar = $('#openTabs', row), menu = $('.workspace-tab-menu', row), layoutSelect = $('select', menu);
   const NAMES = { video: 'Image to Video', long: 'Видеостудия', clip: 'Создание клипа', refs: 'Референсы', action: 'Экшн-видео', swap: 'Замена персонажа', lipsync: 'Lipsync', actor: 'Актёр',
-    krea: 'Изображение по тексту', qwen: 'Редактирование', inpaint: 'Инпейнт', imgedit: 'Редактирование', icons: '2D Game Animation', tgsticker: 'Стикеры Telegram', td: '3D моделинг', texture: '3D текстуринг',
+    krea: 'Изображение по тексту', qwen: 'Редактирование', inpaint: 'Инпейнт', imgedit: 'Редактирование', icons: 'Анимация иконок, персонажей', tgsticker: 'Стикеры для Телеграм', td: '3D моделинг', texture: '3D текстуринг',
     voicelab: 'Voice Lab', reflab: 'Студия референсов', refmode: 'Reference Mode', upfile: 'Увеличить', library: 'Библиотека', prompts: 'Библиотека промптов', queue: 'Очередь', models: 'Настройки', v2p: 'Промпт по видео' };
   const SKIP = ['presets', 'setup'], MAX_TABS = 8, MAX_PINNED = 5, KEY = 'h3-workspace-tabs';
   const validViews = list => [...new Set((Array.isArray(list) ? list : []).filter(v => typeof v === 'string' && /^[\w-]+$/.test(v) && !SKIP.includes(v) && document.getElementById('view-' + v)))];
@@ -3079,6 +3083,8 @@ $$('.nav[data-view]').forEach(b => b.onclick = (_event, montageProject) => {
   }
   if (b.dataset.view !== 'custom') { try { localStorage.setItem('h3-last-view', b.dataset.view); } catch {} }   // the program opens on the page where the user was last
   $$('.nav').forEach(n => n.classList.toggle('active', n === b || (b.classList.contains('sub') && n.dataset.view === 'presets')));   // a section opened from the start page keeps it lit
+  const studioFrame=document.querySelector('#view-motion iframe');
+  if(b.dataset.view==='motion' && !studioFrame.hasAttribute('src')) studioFrame.src='/motion/';
   $$('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + b.dataset.view));
 });
 
@@ -4940,6 +4946,8 @@ async function resLoad(s) {
   try { s = s || await (await fetch('/api/results')).json(); } catch { return; }
   $('#resKeep').checked = s.keep; if (!$('#resDir').value || s.dir) $('#resDir').value = s.dir;
   $('#resPath').dataset.output = s.output || 'output вашего ComfyUI';
+  $('#resPath').dataset.managedOutput = s.managed_output || '';
+  $('#resPath').dataset.pendingOutput = s.managed_output && s.output !== s.managed_output ? s.managed_output : '';
   renderLibraryFolder();
   $('#resBadge').textContent = s.lost ? `· файлов не найдено: ${s.lost}` : '';
   $('#resInfo').textContent = `Без копии: ${s.nocopy} · записей без файла: ${s.lost}`;
@@ -4952,6 +4960,10 @@ function renderLibraryFolder() {
   path.textContent = project.value ? project.selectedOptions[0]?.textContent || '' : path.dataset.output || 'output вашего ComfyUI';
   $('#resOpen').textContent = project.value ? 'Открыть папку проекта' : 'Открыть папку';
   $('#resProjectFolder').hidden = !project.value;
+  $('#resChangeOutput').hidden = !!project.value || !path.dataset.managedOutput;
+  const pending = $('#resPendingOutput');
+  pending.hidden = !!project.value || !path.dataset.pendingOutput;
+  pending.textContent = path.dataset.pendingOutput ? 'После перезапуска Workspace: ' + path.dataset.pendingOutput : '';
 }
 const resProjectFolder = document.createElement('button');
 resProjectFolder.id = 'resProjectFolder';
@@ -4960,6 +4972,35 @@ resProjectFolder.className = 'btn mini';
 resProjectFolder.textContent = 'Выбрать папку проекта…';
 resProjectFolder.hidden = true;
 $('#resOpen').after(resProjectFolder);
+const resChangeOutput = document.createElement('button');
+resChangeOutput.id = 'resChangeOutput';
+resChangeOutput.type = 'button';
+resChangeOutput.className = 'btn mini';
+resChangeOutput.textContent = 'Сменить папку…';
+resChangeOutput.hidden = true;
+$('#resOpen').after(resChangeOutput);
+const resPendingOutput = document.createElement('span');
+resPendingOutput.id = 'resPendingOutput';
+resPendingOutput.className = 'hint';
+resPendingOutput.style.flexBasis = '100%';
+resPendingOutput.hidden = true;
+$('#resSimple').append(resPendingOutput);
+resChangeOutput.onclick = async () => {
+  resChangeOutput.disabled = true;
+  try {
+    const current = $('#resPath').dataset.managedOutput;
+    const path = window.pywebview?.api?.pick_folder
+      ? await window.pywebview.api.pick_folder(current)
+      : prompt('Укажите папку для новых результатов ComfyUI:', current);
+    if (!path?.trim()) return;
+    const result = await postJSON('/api/results/output-folder', { path: path.trim() });
+    await resLoad(result);
+    toast(result.output === result.managed_output
+      ? 'ComfyUI уже сохраняет в эту папку'
+      : 'Папка сохранена. После завершения генераций перезапустите Workspace.');
+  } catch (err) { toast(err.message); }
+  finally { resChangeOutput.disabled = false; }
+};
 resProjectFolder.onclick = async () => {
   const select = $('#libProject'), id = select.value;
   if (!id) return;
@@ -6830,7 +6871,7 @@ function makeRefMode(cfg) {
         $('.sc-act', c).hidden = !parts;
         const done = sigOk(c);
         const stale = c._done && !done;
-        $('.sc-state', c).textContent = done ? '✓ готова, клип в Библиотеке' + (c._done.text != null && c._done.text.trim() !== $('textarea', c).value.trim() ? ' · текст изменён после генерации, клип прежний' : '') : stale ? 'длина изменена: переделайте (следующие тоже)' : i > 0 && !root._canGo(i) ? `сцена ${i} ещё не готова: эта будет сделана как новый план` : '';
+        $('.sc-state', c).textContent = done ? '✓ готова, клип в Библиотеке' + (c._done && c._done.text != null && c._done.text.trim() !== $('textarea', c).value.trim() ? ' · текст изменён после генерации, клип прежний' : '') : stale ? 'длина изменена: переделайте (следующие тоже)' : i > 0 && !root._canGo(i) ? `сцена ${i} ещё не готова: эта будет сделана как новый план` : '';
         $('.sc-state', c).style.color = done ? 'var(--ok, #7bd88f)' : stale ? 'var(--pink)' : '';
         if (!done && c._failed) { $('.sc-state', c).textContent = '✗ не получилась: ' + c._failed + ' · её можно повторить кнопкой «Сделать эту сцену»'; $('.sc-state', c).style.color = 'var(--pink)'; }
         const b = $('.sc-do', c); b.disabled = false; b.style.opacity = ''; $('.sc-undo', c).hidden = !(root._undo && root._undo.length); b.textContent = sceneGoLabel(c, i);
@@ -8161,7 +8202,8 @@ function makeRefMode(cfg) {
         <button class="btn clip-fill" type="button" title="Агент напишет промпты только для сцен, в которых текста ещё нет: по общей идее клипа, музыке сцены, её пожеланию и её картинке. Сцены с текстом не трогаются">Написать промпты пустых сцен</button><button class="btn clip-sundo" type="button" title="Вернуть сцены, какими они были до последнего запуска Агента или очистки">↶ Назад</button><button class="btn clip-sredo" type="button" title="Вернуть отменённые сцены">↷ Вперёд</button><button class="btn clip-next" type="button" title="Выделение переедет на следующий кусок такой же длины. Сцены текущего куска останутся, их клипы уже в Библиотеке">Следующий кусок трека →</button></div>
         <div class="hint clip-mode" style="margin:2px 0 6px;line-height:1.5"></div>
         <label class="clip-sheet-box" style="display:flex;gap:8px;align-items:flex-start;margin:6px 0;cursor:pointer" title="Необязательно. Работает через ComfyUI, нужна небольшая модель (если её нет, программа покажет ссылку)."><input type="checkbox" class="clip-sheet" style="flex:none;margin-top:3px"><span class="hint" style="line-height:1.45"><b>🎼 Разобрать песню по нотам</b> (где поют, где проигрыш, куплет, припев: сцены делятся точнее; идею писать необязательно)</span></label>
-        <div class="hint clip-sheet-note" style="margin:0 0 8px 6px;line-height:1.5" hidden></div>
+        <button type="button" class="btn mini" style="margin-bottom:10px" data-local-models="sheet">Модель SheetSage с диска</button>
+  <div class="hint clip-sheet-note" style="margin:0 0 8px 6px;line-height:1.5" hidden></div>
         <label class="hint" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:4px 0" title="Каждая сцена продолжает конец предыдущей. Когда вы переделываете сцену, её конец меняется, и сцена после неё уже не стыкуется. «Эту и следующую»: переделанная сцена начинается как раньше (с конца предыдущей), а следующая сцена заново продолжает её новый конец; остальные не трогаются (стык следующей с ещё одной после неё может быть резким)."> Когда переделываю сцену, делать заново: <select class="clip-keep"><option value="one">только эту (остальные не трогать)</option><option value="next" selected>эту и следующую (для плавного стыка)</option><option value="all">эту и все следующие</option></select></label>
         <label class="hint" style="display:flex;gap:8px;align-items:center;margin:4px 0;cursor:pointer" title="Как в монтажной программе: сделали одну сцену длиннее, соседние стали короче (и наоборот), общая длина куска не меняется, музыка перестраивается сама"><input type="checkbox" class="clip-rip" checked> Подстраивать соседние сцены, когда меняю длину одной (общая длина не меняется)</label>
         <div class="hint" style="margin:2px 0 8px">Дальше внизу в «Сценах» можно править каждую сцену, менять её длину и ставить метки: 🎤 поёт, 💃 танцы, 🎶 проигрыш.</div>
@@ -9888,6 +9930,53 @@ presetsPaint();
   const DRAMA_MAX_SPEAKERS = 16;
   let dramaMode = 'new', dramaRoleCount = 2, dramaModelsOpen = null, dramaSetupOpen = false, dramaAdvancedOpen = false, dramaPoll = 0, dramaDownload = {};
   let dramaChecking = false, dramaCheckMessage = '';
+  let dramaFound = [], dramaFolder = '';
+  const dramaPending = new Map();
+  async function dramaLocal(index) {
+    if (dramaChecking || S.busy || voiceQueue.length || rec) return;
+    dramaChecking = true;
+    dramaModelsOpen = true;
+    const msg = $('#vlDCheckResult', root);
+    try {
+      const scan = index == null;
+      const item = dramaFound[index];
+      const path = scan ? (window.pywebview?.api?.pick_folder
+        ? await window.pywebview.api.pick_folder(dramaFolder)
+        : prompt('Полный путь к папке с моделями Fish Audio', dramaFolder)) : item.path;
+      if (!path) return;
+      if (scan) { dramaFolder = path; dramaFound = []; }
+      const folder = scan ? '' : S.ready.drama3.download_folders?.[dramaComponents.find(c => c[0] === item.key)[2]];
+      msg.textContent = scan ? 'Ищу модели в папке…' : 'Проверяю файл в ComfyUI…';
+      const response = await fetch('/api/voice/drama3/local', {method:'POST',
+        headers:{'Content-Type':'application/json','X-Workspace':'voice'},
+        body:JSON.stringify({action:scan?'scan':'link', path, folder})});
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Не удалось подключить файл.');
+      if (scan) {
+        dramaFound = data.found;
+        dramaCheckMessage = (data.found.length ? 'Найдено файлов: '+data.found.length : 'Не найдены файлы .safetensors с Drama3 или Qwen3-ASR в названии.')
+          + (data.limited ? ' Поиск ограничен. Выберите вложенную папку.' : '');
+      } else {
+        dramaPending.set(data.key, data.name);
+        await dramaStatus();
+        dramaCheckMessage = 'Файл подключён. Если он ещё не виден, перезапустите ComfyUI и повторите проверку.';
+      }
+    } catch (e) { dramaCheckMessage = e.message; }
+    finally { dramaChecking = false; if (S.tab === 'drama3') paint(); }
+  }
+  function dramaLocalFiles(d) {
+    return `<div style="margin:12px 0"><button class="btn mini" type="button" id="vlDLocal">Выбрать папку с моделями</button>
+      <p class="hint">Уже скачали Fish Audio? Выберите папку программы или моделей. Поиск включает подпапки. Подходят файлы Drama 3 и Qwen3-ASR в формате .safetensors.</p>
+      ${dramaFolder ? '<div class="hint" style="overflow-wrap:anywhere">'+esc(dramaFolder)+'</div>' : ''}
+      ${dramaFound.map(({path,key},i)=>{
+        const [,title,category] = dramaComponents.find(c=>c[0]===key);
+        const folder = d.download_folders?.[category];
+        return `<div class="vl-f" style="margin-top:10px"><b>${title}</b><small style="overflow-wrap:anywhere;user-select:text">${esc(path)}</small>
+          ${d.nodes && folder ? `<small class="hint" style="overflow-wrap:anywhere">Если файл ещё не виден, создадим ссылку в ${esc(folder)} / Fish Audio без копирования.</small>
+            <button class="btn mini" type="button" data-drama-link="${i}">Подключить</button>`
+            : '<small class="hint">Подключите локальный ComfyUI с нодами Drama 3 и проверьте папки.</small>'}</div>`;
+      }).join('')}</div>`;
+  }
   const dramaComponents = [
     ['models', 'Модель Drama 3', 'diffusion_models', 'Выберите одну версию. W4A8 требует меньше памяти.'],
     ['codecs', 'Кодек (VAE)', 'vae', 'Кодек нужен для преобразования результата в звук.'],
@@ -9895,7 +9984,12 @@ presetsPaint();
   ];
   async function dramaStatus() {
     const response = await fetch('/api/voice/drama3/status', { cache: 'no-store' });
-    if (!response.ok) throw new Error('Не удалось получить ответ от Workspace. Повторите проверку.');
+    if (!response.ok) {
+      const files = await fetch('/api/voice/drama3/catalog').then(r=>r.ok?r.json():null).catch(()=>null);
+      S.ready = {...S.ready, drama3:{ready:false, files:files || S.ready?.drama3?.files, connection:'error',
+        reason:'Ошибка проверки Workspace (HTTP '+response.status+'). Повторите проверку.'}};
+      return;
+    }
     S.ready = { ...S.ready, drama3: await response.json() };
   }
   async function checkDramaFiles() {
@@ -9936,7 +10030,7 @@ presetsPaint();
         ? 'В «Настройках» выберите локальный ComfyUI. Затем вернитесь сюда и нажмите «Проверить наличие файлов».'
         : 'Запустите ComfyUI и проверьте его подключение в «Настройках» Workspace. Затем нажмите «Проверить наличие файлов».';
     } else if (!d.nodes) {
-      next = 'Откройте ComfyUI Manager, найдите пакет <b>ComfyUI-Drama3</b> и установите его. Перезапустите ComfyUI, затем нажмите «Проверить наличие файлов». Если Manager отсутствует, воспользуйтесь <a href="https://github.com/PedroMarinhoDev/ComfyUI-Drama3" target="_blank" rel="noopener">инструкцией пакета</a>.';
+      next = 'Нажмите кнопку ниже, чтобы скачать и установить пакет <b>ComfyUI-Drama3</b> автоматически. После установки встроенный ComfyUI перезапустится сам (свой ComfyUI нужно перезапустить вручную) и появятся кнопки скачивания модели и кодека.';
     } else if (!d.models?.length || !d.codecs?.length) {
       const model = d.files?.['drama3_w4a8experts_bf16.safetensors'];
       next = !d.models?.length
@@ -9949,6 +10043,7 @@ presetsPaint();
     return `<div id="vlDFirstRun" style="margin:12px 0"><b>Первый запуск Fish Audio</b>
       <ol style="padding-left:20px;margin:8px 0">${steps.map(([label, done]) => `<li>${label} · <span class="hint">${status(done)}</span></li>`).join('')}</ol>
       <p style="margin:8px 0"><b>Следующий шаг</b> · ${next}</p>
+      ${connection && !d.nodes ? '<div class="vl-row" style="margin:8px 0"><button class="btn pri mini" id="vlDInstallNode" type="button">Скачать и установить ComfyUI-Drama3</button><a class="btn mini" href="https://github.com/PedroMarinhoDev/ComfyUI-Drama3" target="_blank" rel="noopener">Страница пакета</a></div>' : ''}
       <p class="hint" style="margin:8px 0">Qwen3-ASR нужен только для автоматической расшифровки голосового образца. Для первого запуска он необязателен.</p></div>`;
   }
   function dramaSetup() {
@@ -9958,7 +10053,7 @@ presetsPaint();
       const names = new Set((d[key] || []).map(dramaFileName));
       const rows = files.filter(([name, entry]) => entry.group === key && !names.has(name));
       if (!rows.length) return '';
-      const target = d.download_folders?.[folder];
+      const target = d.nodes && d.download_folders?.[folder];
       const location = target ? `Папка загрузки <code style="overflow-wrap:anywhere;user-select:text">${esc(target)}</code>`
         : `В ComfyUI этот тип файлов читается из папки <code>${folder}</code>. Скачайте файл по ссылке и поместите его в каталог на машине, где запущен ComfyUI.`;
       const row = ([name, entry]) => `<div class="vl-row" style="margin-top:6px"><span>${esc(entry.label)} · ${entry.size.toLocaleString('ru-RU')} ГБ</span>
@@ -9969,7 +10064,7 @@ presetsPaint();
         : rows.map(row).join('');
       return `<div class="vl-f" style="margin:12px 0"><b>${title}</b><div class="hint">${guide}</div><div class="hint">${location}</div>${options}</div>`;
     }).join('');
-    if (!d.ready && (!d.nodes || !groups)) return '';
+    if (!d.ready && !groups) return '';
     return `<details class="vl-adv" id="vlDramaSetup"${!d.ready || dramaSetupOpen ? ' open' : ''}>
       <summary>Установка и загрузка компонентов</summary>
 
@@ -9984,8 +10079,10 @@ presetsPaint();
     const labels = { models: ['vlDModel', 'Модель не найдена'], codecs: ['vlDCodec', 'Кодек не найден'], asr: ['vlDAsr', 'ASR не найден'] };
     return `<details class="card" id="vlDramaModels"${(dramaModelsOpen ?? !d.ready) ? ' open' : ''}><summary><b>Модели ComfyUI</b></summary>
       ${dramaFirstRun(d)}
+      ${dramaLocalFiles(d)}
+      ${d.path_warning || d.connection === 'error' ? '<p class="hint">'+esc(d.path_warning || d.reason)+'</p>' : ''}
       <div class="vl-row" style="margin:10px 0"><button class="btn mini" id="vlDCheck" type="button"${dramaChecking ? ' disabled' : ''}>${dramaChecking ? 'Проверяю…' : 'Проверить наличие файлов'}</button></div>
-      ${d.ready ? `<div class="vl-grid">${dramaComponents.filter(([key]) => key !== 'asr' || cloning).map(([key, title]) => {
+      ${d.ready || d.models?.length || d.codecs?.length ? `<div class="vl-grid">${dramaComponents.filter(([key]) => key !== 'asr' || cloning).map(([key, title]) => {
         const [id, empty] = labels[key];
         return `<div class="vl-f"><label for="${id}">${title}</label><select class="dl-in" id="${id}" data-drama-component="${key}"${d[key]?.length ? '' : ' disabled'}>${dramaChoices(d[key], empty, d.defaults?.[key])}</select>
           <small class="hint" data-drama-file-path="${key}" style="overflow-wrap:anywhere;user-select:text"></small></div>`;
@@ -9996,6 +10093,14 @@ presetsPaint();
   function showDramaPaths() {
     $$('[data-drama-component]', root).forEach(select => {
       const key = select.dataset.dramaComponent;
+      const pending = dramaPending.get(key);
+      const match = pending && [...select.options].find(o=>o.value.replaceAll('\\','/')===pending.replaceAll('\\','/'));
+      if (match) {
+        select.value = match.value;
+        dramaPending.delete(key);
+        saveNow();
+        $('#vlDCheckResult', root).textContent = 'Выбран файл '+match.value;
+      }
       const path = S.ready?.drama3?.file_paths?.[key]?.[select.value];
       const info = $('[data-drama-file-path="' + key + '"]', root);
       info.textContent = path || (select.value ? `Файл ${select.value} · точный путь недоступен` : '');
@@ -10025,6 +10130,45 @@ presetsPaint();
       if (running && $('#vlDramaDownloadState', root)) $('#vlDramaDownloadState', root).textContent = 'Не удалось обновить ход загрузки. Проверяю ещё раз…';
     }
     if (dramaDownload.state === 'running') dramaPoll = setTimeout(pollDramaDownload, 1800);
+  }
+  async function installDramaNode(button) {
+    if (S.busy || voiceQueue.length) { toast('Дождитесь окончания озвучки'); return; }
+    const statusEl = $('#vlDCheckResult', root);
+    button.disabled = true;
+    button.textContent = 'Устанавливаю ComfyUI-Drama3…';
+    if (statusEl) statusEl.textContent = 'Скачиваю пакет ComfyUI-Drama3 и устанавливаю зависимости… (может занять около минуты)';
+    try {
+      let dir = '';
+      let r = await fetch('/api/voice/install', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pack: 'drama3', restart: true }),
+      });
+      let j = await r.json().catch(() => ({}));
+      if (r.status === 400 && (j.error || '').includes('custom_nodes')) {
+        dir = await askComfyDir();
+        if (!dir) { button.disabled = false; button.textContent = 'Скачать и установить ComfyUI-Drama3'; return; }
+        r = await fetch('/api/voice/install', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ pack: 'drama3', dir, restart: true }),
+        });
+        j = await r.json().catch(() => ({}));
+      }
+      if (!r.ok || !j.ok) throw new Error(j.error || 'Не удалось установить ComfyUI-Drama3');
+      if (j.restarted) {
+        if (statusEl) statusEl.textContent = 'Пакет установлен, ComfyUI перезапущен. Проверяю компоненты…';
+        await checkDramaFiles();
+      } else {
+        dramaCheckMessage = 'Пакет ComfyUI-Drama3 установлен. Перезапустите ваш ComfyUI и нажмите «Проверить наличие файлов».';
+        if (statusEl) statusEl.textContent = dramaCheckMessage;
+        toast('Пакет установлен — перезапустите ComfyUI');
+      }
+    } catch (err) {
+      if (statusEl) statusEl.textContent = 'Ошибка установки: ' + (err.message || err);
+      toast(err.message || 'Ошибка установки');
+    } finally {
+      button.disabled = false;
+      button.textContent = 'Скачать и установить ComfyUI-Drama3';
+    }
   }
   async function startDramaDownload(button) {
     if (S.busy || voiceQueue.length) { toast('Дождитесь окончания озвучки'); return; }
@@ -10506,7 +10650,7 @@ presetsPaint();
       </div><div class="vl-split" id="vlSplit" title="Потяните, чтобы изменить ширину. Двойной щелчок — вернуть как было"></div><div id="vlFishPane" class="vl-fish-pane"><div id="vlRight">${takesHtml()}</div></div></div>`;
     else body = `<div class="vl-layout"><div class="vl-left">${leftBody()}</div><div class="vl-split" id="vlSplit" title="Потяните, чтобы изменить ширину. Двойной щелчок — вернуть как было"></div><div id="vlRight">${takesHtml()}</div></div>`;
      root.innerHTML = `<div class="head"><div><h1>${S.tab === 'drama3' ? 'Voice Lab · Fish Audio' : 'Voice Lab · OmniVoice'}</h1><p>${S.tab === 'drama3' ? 'Fish Audio Drama 3 · синтез речи и клонирование голоса локально через ComfyUI.' : 'OmniVoice · придумайте голос, скопируйте его по образцу или озвучьте диалог. Всё считается на вашем компьютере'}</p></div></div>
-       ${S.tab === 'drama3' ? `<div class="vl-tabs" aria-label="Режим Fish Audio">${[['new', 'Новый голос'], ['clone', 'Клонировать голос'], ['dialog', 'Диалог']].map(([mode, label]) => `<button type="button" class="chip${dramaMode === mode ? ' on' : ''}" aria-pressed="${dramaMode === mode}" data-drama-mode="${mode}">${label}</button>`).join('')}</div>` : `<div class="vl-tabs" id="vlTabs">${[['design', 'Новый голос'], ['clone', 'Клонировать голос'], ['dialog', 'Диалог'], ['vc', 'Своя интонация'], ['saved', 'Мои голоса']].map(([k, t]) => `<button type="button" class="chip${S.tab === k ? ' on' : ''}" data-t="${k}">${t}</button>`).join('')}</div>`}${body}`;
+       ${S.tab === 'drama3' ? `<div class="vl-tabs" aria-label="Режим Fish Audio">${[['new', 'Новый голос'], ['clone', 'Клонировать голос'], ['dialog', 'Диалог']].map(([mode, label]) => `<button type="button" class="chip${dramaMode === mode ? ' on' : ''}" aria-pressed="${dramaMode === mode}" data-drama-mode="${mode}">${label}</button>`).join('')}</div>` : `<div class="vl-tabs" id="vlTabs"><button type="button" class="btn mini" data-local-models="omni">Модели с диска</button>${[['design', 'Новый голос'], ['clone', 'Клонировать голос'], ['dialog', 'Диалог'], ['vc', 'Своя интонация'], ['saved', 'Мои голоса']].map(([k, t]) => `<button type="button" class="chip${S.tab === k ? ' on' : ''}" data-t="${k}">${t}</button>`).join('')}</div>`}${body}`;
     showDramaDownload();
     Object.entries(keep).forEach(([id, v]) => { const el = $('#' + id, root); if (!el || el.type === 'file') return; if (el.type === 'checkbox') el.checked = v; else if (el.tagName !== 'SELECT' || [...el.options].some(option => option.value === v)) el.value = v; });
     if ($('.vl-left', root)) bindForm();
@@ -11002,6 +11146,11 @@ presetsPaint();
       return;
     }
     if (e.target.closest('#vlDCheck')) { await checkDramaFiles(); return; }
+    const instNode = e.target.closest('#vlDInstallNode');
+    if (instNode) { await installDramaNode(instNode); return; }
+    if (e.target.closest('#vlDLocal')) { await dramaLocal(); return; }
+    const localFile = e.target.closest('[data-drama-link]');
+    if (localFile) { await dramaLocal(Number(localFile.dataset.dramaLink)); return; }
     const download = e.target.closest('[data-drama-download]');
     if (download) { await startDramaDownload(download); return; }
     if (e.target.closest('#vlDramaDownloadCancel')) { await fetch('/api/voice/drama3/download/cancel', { method: 'POST' }); return; }
@@ -11112,6 +11261,9 @@ presetsPaint();
     const name = $('#vlNewName').value.trim() || e.target.files[0].name.replace(/\.[^.]+$/, ''), fd = new FormData();
     fd.append('name', name); fd.append('file', e.target.files[0], e.target.files[0].name);
     try { await saveVoice(fd); paint(); toast('Образец добавлен'); } catch (er) { toast(er.message); }
+  });
+  root.addEventListener('models-linked', async () => {
+    if (!S.busy && S.tab !== 'drama3') { await status(); if (!S.busy && S.tab !== 'drama3') paint(); }
   });
    async function openStandalone() {
      const refresh = S.tab === 'drama3' ? dramaStatus().catch(error => {
@@ -16848,7 +17000,8 @@ applyZoom();
     const mode = view.id.replace('view-', ''), role = MAIN[mode];
     if (!role || $('.mdl-pick', view)) return;
     const head = $('.head', view); if (!head) return;
-    head.insertAdjacentHTML('afterend', `<div class="mdl-pick card" data-open="0" data-mode="${mode === 'actionsc' ? 'action' : mode === 'clip' ? 'long' : mode}" data-role="${role}"><div class="mp-head" role="button" tabindex="0" title="Показать или скрыть выбор модели и LoRA"><span class="mp-arr">▸</span><b>Модели и LoRA</b><span class="mp-for hint"></span><span class="mp-sum"></span></div><div class="mp-body"><span>Модель:</span><span class="mp-cur">…</span><span class="mp-src"></span><button class="btn mini mp-change" type="button" title="Выбрать другой файл модели из папки вашего ComfyUI">Выбрать свою…</button><button class="btn mini mp-reset" type="button" hidden>Вернуть встроенную</button><div class="pm" hidden><input type="search" class="pm-q" placeholder="Поиск по имени…" spellcheck="false"><select></select><button class="btn mini pri mp-ok" type="button">Выбрать</button><button class="btn mini mp-no" type="button">Отмена</button></div><div class="mp-loras"></div>
+    head.insertAdjacentHTML('afterend', `<div class="mdl-pick card" data-open="0" data-mode="${mode === 'actionsc' ? 'action' : mode === 'clip' ? 'long' : mode}" data-role="${role}"><div class="mp-head" role="button" tabindex="0" title="Показать или скрыть выбор модели и LoRA"><span class="mp-arr">▸</span><b>Модели и LoRA</b><span class="mp-for hint"></span><span class="mp-sum"></span></div><div class="mp-body"><span>Модель:</span><span class="mp-cur">…</span><span class="mp-src"></span><button type="button" class="btn mini" style="margin-bottom:10px" data-local-models="catalog">С диска…</button>
+  <button class="btn mini mp-change" type="button" title="Выбрать другой файл модели из папки вашего ComfyUI">Выбрать свою…</button><button class="btn mini mp-reset" type="button" hidden>Вернуть встроенную</button><div class="pm" hidden><input type="search" class="pm-q" placeholder="Поиск по имени…" spellcheck="false"><select></select><button class="btn mini pri mp-ok" type="button">Выбрать</button><button class="btn mini mp-no" type="button">Отмена</button></div><div class="mp-loras"></div>
       <div class="mp-cl"><div class="mp-clh"><b class="mp-lt">LoRA</b><span class="hint mp-lh">включаются только для этой модели, другие модели их не используют</span><button class="btn mini mp-addl" type="button">+ Добавить LoRA</button><button class="btn mini mp-relist" type="button" title="Подхватить файлы, которые вы только что положили в папку loras ComfyUI">↻ Обновить список</button></div><div class="mp-clrows"></div><div class="mp-pl" hidden><input type="search" class="mp-plq" placeholder="Поиск по имени…" spellcheck="false"><label class="hint"><input type="checkbox" class="mp-all"> Показать все</label><select class="mp-pls"></select><button class="btn mini pri mp-pok" type="button">Добавить</button><button class="btn mini mp-pno" type="button">Отмена</button><div class="hint mp-pmsg" style="flex-basis:100%"></div></div></div>
       <div class="mp-cl mp-tune" hidden><div class="mp-clh"><b>Настройки картинки</b><span class="hint mp-tst"></span><button class="btn mini mp-tr" type="button" hidden>Вернуть рекомендуемые</button></div><div class="mp-pl"><label class="hint">Сэмплер <select class="dl-in" data-tk="sampler" style="min-width:0;width:230px"></select></label><label class="hint">Планировщик <select class="dl-in" data-tk="scheduler" style="min-width:0;width:230px"></select></label><label class="hint">Шаги <input type="number" class="dl-in" data-tk="steps" step="1" min="1" max="80" style="width:80px"></label><label class="hint">CFG <input type="number" class="dl-in" data-tk="cfg" step="0.1" min="0" max="20" style="width:80px"></label></div><details class="mp-tmore"><summary class="hint" style="cursor:pointer">Ещё настройки</summary><div class="mp-pl" style="margin-top:6px"><label class="hint" title="Баланс между общей композицией и мелкими деталями">Shift <input type="number" class="dl-in" data-tk="shift" step="0.05" min="0" max="20" style="width:80px"></label><label class="hint" title="Насколько второй проход перерисовывает картинку: больше — сильнее меняет">Сила доработки <input type="number" class="dl-in" data-tk="refine" step="0.05" min="0.05" max="0.95" style="width:80px"></label></div><div class="hint" style="margin-top:4px">Shift: баланс между общей композицией и мелкими деталями.</div></details><div class="hint mp-th"></div><div class="hint">Эти настройки действуют на выбранную модель и в создании, и в редактировании. Картинка «пережжена» (слишком контрастная, пластиковая): уменьшите CFG. Быстрые (turbo) модели рассчитаны на CFG около 1. Шаги: больше — медленнее.</div></div><div class="mp-notes"></div></div></div>`);
     const box0 = $('.mdl-pick', view), col0 = $('.grid > .col', view);
@@ -17867,17 +18020,26 @@ window.needs = (() => {
             <div class="ic-sub ic-spr"><label class="fld">Колонок (0 = само)<input type="number" class="dl-in ic-cols" min="0" max="40" value="0" style="width:80px"></label><label class="fld">Брать кадры<select class="dl-in ic-step"><option value="1">все (24 к/с)</option><option value="2" selected>каждый 2-й (12 к/с)</option><option value="3">каждый 3-й (8 к/с)</option><option value="4">каждый 4-й (6 к/с)</option></select></label></div></div>
           <div class="ic-opt on"><label><input type="checkbox" class="ic-o-webp" checked><b>Анимированный WEBP</b></label><span class="hint">лёгкий, с прозрачностью: для сайтов</span></div>
         </div>
-        <label class="fld" style="margin-top:16px">Сколько кадров оставить (0 = не ограничивать)<input type="number" class="dl-in ic-count" min="0" max="200" step="1" value="0" style="width:100px"></label>
-        <div class="hint" style="margin-top:6px">Для 2D-игр обычно хватает 6–12 кадров на действие: файлы получаются намного легче. Кадры берутся равномерно по всему движению и попадают в PNG, спрайт-лист и WEBP. Если число задано, список «Брать кадры» не используется.</div>
+        <label class="fld" style="margin-top:16px">Режим отбора кадров
+          <select class="dl-in ic-pick-mode" style="width:320px">
+            <option value="uniform" selected>Равномерно (как раньше)</option>
+            <option value="smart">Автоотбор важных кадров (ключевые позы)</option>
+            <option value="manual">Выбрать вручную галочками (после видео)</option>
+          </select>
+        </label>
+        <div class="hint ic-pick-hint" style="margin-top:6px">Равномерно по времени (шаг или число кадров) — как раньше.</div>
+        <label class="fld" style="margin-top:14px">Сколько кадров оставить (0 = не ограничивать)<input type="number" class="dl-in ic-count" min="0" max="200" step="1" value="0" style="width:100px"></label>
+        <div class="hint" style="margin-top:6px">Для 2D-игр обычно хватает 6–12 кадров на действие: файлы получаются намного легче. В равномерном режиме кадры берутся через равные интервалы, в автоотборе — выбираются самые выразительные позы. Если число задано, список «Брать кадры» не используется.</div>
         <label class="fld" style="margin-top:16px">Название для файлов<input type="text" class="dl-in ic-name" placeholder="например: knight_attack" style="width:280px"></label>
       </div>`;
-    const HELP_IC = '<div class=\"ic-help\"><h3 style=\"margin:0 0 10px;font-size:14px\">Как пользоваться</h3><ol style=\"margin:0;padding-left:20px;display:grid;gap:9px;font-size:13px;line-height:1.45;color:var(--muted)\"><li><b>Источник.</b> «По изображению» — H3 оживит вашу картинку. «Из видео» — H3 не нужен, из готового видео просто удалится фон. «Повтор движений из видео» — персонаж с картинки повторит движения из вашего видео (удары, прыжки), и сразу удалится фон. «Фон у картинки» — только вырезать фон у картинки и получить прозрачный PNG.</li><li><b>Картинка и промпт.</b> Загрузите картинку персонажа. В поле промпта опишите словами, что он делает, и нажмите «Агент»: он напишет готовый промпт для H3. Свой готовый промпт можно вставить как есть.</li><li><b>Длительность и размер.</b> Для зацикленной анимации хватает 3–5 секунд. Для проб по изображению выберите 2–4 шага. На 2–3 шагах движение может исказиться. Для финала оставьте 6 шагов. Чем больше размер видео, тем дольше генерация. Поле «FPS (до)» ограничивает число кадров в секунду при экспорте без изменения длительности. Например, 12 FPS за 3 секунды дают до 36 кадров. Другие ограничения кадров могут дополнительно снизить частоту.</li><li><b>Вырезка фона.</b> «MatAnyone» — самый чистый край, если фон не однотонный. «RMBG» — быстрее. «Зелёный ключ» — когда персонаж на ровном зелёном фоне. Если по краю остаётся кайма, сдвиньте «Край» к минусу.</li><li><b>Подрезать шов цикла.</b> Оставьте галочку, чтобы анимация зациклилась без скачка. Если движение пропало и осталась статичная картинка, галочку уберите.</li><li><b>Что сохранить.</b> Отметьте PNG-кадры, спрайт-лист и/или WEBP, при желании задайте имя. Нажмите «Сделать анимацию» и подождите: результат появится здесь, а файлы лягут в папку результатов (кнопка «Открыть папку с результатом»).</li></ol></div>', HELP_TG = '<div class=\"ic-help\"><h3 style=\"margin:0 0 10px;font-size:14px\">Как пользоваться</h3><ol style=\"margin:0;padding-left:20px;display:grid;gap:9px;font-size:13px;line-height:1.45;color:var(--muted)\"><li><b>Источник.</b> «По изображению» — H3 оживит вашу картинку. «Из видео» — из готового видео просто удалится фон.</li><li><b>Картинка и промпт.</b> Загрузите персонажа. Опишите словами действие и нажмите «Агент»: он напишет промпт для H3.</li><li><b>Вырезка фона.</b> «MatAnyone» — самый чистый край. «RMBG» — быстрее. «Зелёный ключ» — для ровного зелёного фона.</li><li><b>Результат.</b> Размер 512 px и вес до 256 КБ подбираются сами. Нажмите «Сделать стикер»: готовый WebM появится здесь и в папке результатов (кнопка «Открыть папку с результатом»). Его можно сразу загружать в бота @Stickers.</li></ol></div>';
+    const HELP_IC = '<details class="ic-help"><summary style="display:flex;align-items:center;justify-content:space-between;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg-2);cursor:pointer;font-size:13.5px;font-weight:600;user-select:none;list-style:none"><span>Как пользоваться</span><span style="font-size:12px;color:var(--muted)">Развернуть ▾</span></summary><ol style="margin:10px 0 0;padding-left:20px;display:grid;gap:9px;font-size:13px;line-height:1.45;color:var(--muted)"><li><b>Источник.</b> «По изображению» — H3 оживит вашу картинку. «Из видео» — H3 не нужен, из готового видео просто удалится фон. «Повтор движений из видео» — персонаж с картинки повторит движения из вашего видео (удары, прыжки), и сразу удалится фон. «Фон у картинки» — только вырезать фон у картинки и получить прозрачный PNG.</li><li><b>Картинка и промпт.</b> Загрузите картинку персонажа. В поле промпта опишите словами, что он делает, и нажмите «Помочь с промптом»: агент напишет готовый промпт для H3. Свой готовый промпт можно вставить как есть.</li><li><b>Длительность, шаги и Seed.</b> Для зацикленной анимации хватает 3–5 секунд. Для проб выберите 2–4 шага, для финала — 6. Поле «FPS (до)» ограничивает частоту кадров при экспорте без изменения длительности. В блоке «Seed и быстрый рендер» можно зафиксировать Seed, включить «Рендер с фоном · MP4» (без вырезки фона) или «Без звука» (без аудиодорожки для любого видео).</li><li><b>Вырезка фона и цикл.</b> «MatAnyone» — самый чистый край, «RMBG» — быстрее, «Зелёный ключ» — для ровного зелёного фона. Если по краю остаётся кайма, сдвиньте «Край» к минусу. «Подрезать шов цикла» убирает хвост после возврата в исходную позу.</li><li><b>Отбор кадров и сохранение.</b> Отметьте PNG-кадры, спрайт-лист и/или WEBP. Выберите режим отбора кадров: «Равномерно», «Автоотбор важных кадров» (ключевые позы) или «Выбрать вручную галочками» (после завершения видео можно отметить нужные кадры и пересобрать спрайт-лист).</li><li><b>Результат.</b> Нажмите «Сделать анимацию». Готовое видео, спрайт-лист, кнопки «Использовать этот Seed» / «Скопировать Seed» и «Выбрать кадры галочками» появятся здесь, а файлы сохранятся в папку результатов и Библиотеку.</li></ol></details>', HELP_TG = '<details class="ic-help"><summary style="display:flex;align-items:center;justify-content:space-between;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg-2);cursor:pointer;font-size:13.5px;font-weight:600;user-select:none;list-style:none"><span>Как пользоваться</span><span style="font-size:12px;color:var(--muted)">Развернуть ▾</span></summary><ol style="margin:10px 0 0;padding-left:20px;display:grid;gap:9px;font-size:13px;line-height:1.45;color:var(--muted)"><li><b>Источник.</b> «По изображению» — H3 оживит вашу картинку. «Из видео» — из готового видео просто удалится фон.</li><li><b>Картинка и промпт.</b> Загрузите персонажа. Опишите словами действие и нажмите «Помочь с промптом»: агент напишет промпт для H3.</li><li><b>Вырезка фона.</b> «MatAnyone» — самый чистый край. «RMBG» — быстрее. «Зелёный ключ» — для ровного зелёного фона.</li><li><b>Результат.</b> Размер 512 px и вес до 256 КБ подбираются сами. Нажмите «Сделать стикер»: готовый WebM появится здесь и в папке результатов (кнопка «Открыть папку с результатом»). Его можно сразу загружать в бота @Stickers.</li></ol></details>';
     root.innerHTML = `
-    <style>.ic-wrap input[type=checkbox]{accent-color:var(--accent);width:17px;height:17px;flex:none}.ic-wrap .seg2{grid-template-columns:repeat(2,1fr);max-width:380px;margin-bottom:14px}.ic-wrap .seg2.seg3{grid-template-columns:repeat(3,1fr);max-width:620px}.ic-wrap .seg2.seg4{grid-template-columns:repeat(4,1fr);max-width:760px}.ic-wrap .ic-nocut[hidden]{display:none!important}.ic-wrap .card-h:empty{display:none}.ic-wrap .ic-stop[hidden],.ic-wrap .ic-live[hidden]{display:none!important}.ic-wrap .ic-stop{margin-top:10px}.ic-wrap .ic-mbox{display:flex;flex-wrap:wrap;gap:14px;margin-top:10px;align-items:flex-start}.ic-wrap .ic-mvid{flex:1 1 260px;min-width:0;display:grid}.ic-wrap .ic-mvid video{width:100%;max-height:340px;object-fit:contain;border-radius:11px;border:1px solid var(--line);background:#000}.ic-wrap .ic-mempty{display:grid;place-content:center;text-align:center;gap:4px;min-height:250px;padding:12px;border-radius:11px;border:1px dashed var(--line-2);color:var(--muted);font-size:13px}.ic-wrap .ic-mvid video:not([hidden])+.ic-mempty{display:none}.ic-wrap .ic-mctl{flex:0 1 300px;display:grid;gap:12px;align-content:start}.ic-wrap .ic-seg{grid-template-columns:repeat(4,1fr);margin:0}.ic-wrap .ic-two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.ic-wrap .ic-two .dl-in{width:100%;min-width:0}.ic-wrap .ic-tg{display:flex;gap:8px;align-items:center;justify-content:center;cursor:pointer}.ic-wrap .ic-tg input{display:none}.ic-wrap .ic-tg.on span::before{content:"✓ "}.ic-wrap [data-only][hidden]{display:none!important}.ic-wrap .ic-live{display:block;width:100%;max-height:420px;object-fit:contain;margin-top:10px;border-radius:12px;border:1px solid var(--line);background:#000}.ic-wrap[data-icsrc="cut"] .ag-open,.ic-wrap[data-icsrc="cut"] .ag-edit-box{display:none!important}.ic-wrap [data-blk][hidden],.ic-wrap [data-only][hidden],.ic-wrap .ic-rv[hidden],.ic-wrap .ic-vv[hidden]{display:none!important}.ic-wrap .row{display:flex;gap:14px;flex-wrap:wrap;align-items:center}.ic-wrap .fld{display:grid;gap:6px;font-size:12.5px;color:var(--muted)}.ic-wrap .fld .dl-in{width:auto;min-width:90px}.ic-wrap .mcol{display:grid;gap:8px}.ic-wrap .mcol .chip{display:grid;gap:3px;text-align:left;padding:12px 14px;cursor:pointer}.ic-wrap .mcol .chip small{white-space:normal;line-height:1.4}.ic-wrap .ic-opt{display:grid;gap:2px;padding:10px 12px;border-radius:11px;background:var(--bg-2);border:1px solid var(--line)}.ic-wrap .ic-opt.on{border-color:var(--accent);background:var(--accent-soft)}.ic-wrap .ic-opt>label{display:flex;gap:10px;align-items:center;cursor:pointer;font-size:13.5px}.ic-wrap .ic-opt .hint{margin-left:27px}.ic-wrap .ic-sub{display:flex;gap:14px;flex-wrap:wrap;margin:8px 0 2px 27px;align-items:end}</style>
+    <style>.ic-wrap input[type=checkbox]{accent-color:var(--accent);width:17px;height:17px;flex:none}.ic-wrap .seg2{grid-template-columns:repeat(2,1fr);max-width:380px;margin-bottom:14px}.ic-wrap .seg2.seg3{grid-template-columns:repeat(3,1fr);max-width:620px}.ic-wrap .seg2.seg4{grid-template-columns:repeat(4,1fr);max-width:760px}.ic-wrap .ic-nocut[hidden]{display:none!important}.ic-wrap .card-h:empty{display:none}.ic-wrap .ic-stop[hidden],.ic-wrap .ic-live[hidden]{display:none!important}.ic-wrap .ic-stop{margin-top:10px}.ic-wrap .ic-mbox{display:flex;flex-wrap:wrap;gap:14px;margin-top:10px;align-items:flex-start}.ic-wrap .ic-mvid{flex:1 1 260px;min-width:0;display:grid}.ic-wrap .ic-mvid video{width:100%;max-height:340px;object-fit:contain;border-radius:11px;border:1px solid var(--line);background:#000}.ic-wrap .ic-mempty{display:grid;place-content:center;text-align:center;gap:4px;min-height:250px;padding:12px;border-radius:11px;border:1px dashed var(--line-2);color:var(--muted);font-size:13px}.ic-wrap .ic-mvid video:not([hidden])+.ic-mempty{display:none}.ic-wrap .ic-mctl{flex:0 1 300px;display:grid;gap:12px;align-content:start}.ic-wrap .ic-seg{grid-template-columns:repeat(4,1fr);margin:0}.ic-wrap .ic-two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.ic-wrap .ic-two .dl-in{width:100%;min-width:0}.ic-wrap .ic-tg{display:flex;gap:8px;align-items:center;justify-content:center;cursor:pointer}.ic-wrap .ic-tg input{display:none}.ic-wrap .ic-tg.on span::before{content:"✓ "}.ic-wrap [data-only][hidden]{display:none!important}.ic-wrap .ic-live{display:block;width:100%;max-height:420px;object-fit:contain;margin-top:10px;border-radius:12px;border:1px solid var(--line);background:#000}.ic-wrap[data-icsrc="cut"] .ag-open,.ic-wrap[data-icsrc="cut"] .ag-edit-box{display:none!important}.ic-wrap [data-blk][hidden],.ic-wrap [data-only][hidden],.ic-wrap .ic-rv[hidden],.ic-wrap .ic-vv[hidden]{display:none!important}.ic-wrap .row{display:flex;gap:14px;flex-wrap:wrap;align-items:center}.ic-wrap .fld{display:grid;gap:6px;font-size:12.5px;color:var(--muted)}.ic-wrap .fld .dl-in{width:auto;min-width:90px}.ic-wrap .mcol{display:grid;gap:8px}.ic-wrap .mcol .chip{display:grid;gap:3px;text-align:left;padding:12px 14px;cursor:pointer}.ic-wrap .mcol .chip small{white-space:normal;line-height:1.4}.ic-wrap .ic-opt{display:grid;gap:2px;padding:10px 12px;border-radius:11px;background:var(--bg-2);border:1px solid var(--line)}.ic-wrap .ic-opt.on{border-color:var(--accent);background:var(--accent-soft)}.ic-wrap .ic-opt>label{display:flex;gap:10px;align-items:center;cursor:pointer;font-size:13.5px}.ic-wrap .ic-opt .hint{margin-left:27px}.ic-wrap .ic-sub{display:flex;gap:14px;flex-wrap:wrap;margin:8px 0 2px 27px;align-items:end}.ic-wrap .ic-fgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;margin-top:10px;height:280px;min-height:140px;overflow-y:auto;resize:vertical;padding:4px}.ic-wrap .ic-fcard{position:relative;display:grid;gap:4px;padding:6px;border-radius:10px;border:1px solid var(--line);background:var(--bg-2);cursor:pointer;user-select:none;text-align:center}.ic-wrap .ic-fcard.on{border-color:var(--accent);background:var(--accent-soft)}.ic-wrap .ic-fcard input{position:absolute;top:6px;left:6px;margin:0;cursor:pointer}.ic-wrap .ic-fcard img{width:100%;aspect-ratio:1/1;object-fit:contain;border-radius:6px}.ic-wrap .ic-fcard span{font-size:11.5px;color:var(--muted)}</style>
     <div class="ic-wrap">
     <div class="head"><div><h1>${cfg.title}</h1><p>${cfg.sub}</p></div></div>
     <div class="seg seg2" style="max-width:520px;margin:-4px 0 16px"><button type="button" data-icsw="icons" class="${tg ? '' : 'on'}">Иконки и персонажи</button><button type="button" data-icsw="tgsticker" class="${tg ? 'on' : ''}">Стикеры для Telegram</button></div>
-    <div class="ic-note card" hidden style="margin-bottom:16px;border-color:var(--accent)"></div>
+    <button type="button" class="btn mini" style="margin-bottom:10px" data-local-models="icons">Модели с диска</button>
+  <div class="ic-note card" hidden style="margin-bottom:16px;border-color:var(--accent)"></div>
     <div class="grid"><div class="col">
       <div class="card">
         <div class="card-h" style="justify-content:flex-end"></div>
@@ -17983,7 +18145,7 @@ window.needs = (() => {
       </div><div class="ic-nocut ic-alpha">${outputs}</div>
     </div>
     <div class="preview"><div class="card ic-run">
-      <button type="button" class="btn pri big ic-go">${tg ? 'Сделать стикер' : 'Сделать анимацию'}</button>
+      <button type="button" class="btn pri big ic-go" style="display:inline-flex;align-items:center;justify-content:center;gap:8px;width:100%;font-weight:700;box-shadow:0 4px 16px color-mix(in srgb,var(--accent) 40%,transparent)"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 3 20 12 6 21 6 3"/></svg><span>${tg ? 'Сделать стикер' : 'Сделать анимацию'}</span></button>
       <div class="pbox ic-prog" hidden>
         <div class="pbox-top"><span class="pbox-l"></span><b class="pbox-p">0%</b></div>
         <div class="pbox-bar"><i></i></div>
@@ -17994,9 +18156,30 @@ window.needs = (() => {
       <video class="ic-live-vid" autoplay loop muted playsinline hidden style="width:100%;max-height:420px;object-fit:contain;background:#000;border-radius:10px"></video>
       <button type="button" class="stop ic-stop" hidden><i></i>Остановить генерацию</button>
       <div class="hint ic-st" style="margin-top:10px"></div>
+      <div class="row ic-seed-actions" hidden style="margin-top:8px;gap:8px">
+        <button type="button" class="btn mini ic-seed-use">Использовать этот Seed</button>
+        <button type="button" class="btn mini ic-seed-copy">Скопировать Seed</button>
+      </div>
       <div class="ic-helpbox" style="margin-top:16px">${tg ? HELP_TG : HELP_IC}</div>
-      <button type="button" class="btn ic-open" hidden style="width:100%;margin-top:10px">Открыть папку с результатом</button>
       <div class="ic-res" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,130px),1fr));gap:12px;margin-top:14px"></div>
+      <button type="button" class="btn ic-open" hidden style="width:100%;margin-top:10px">Открыть папку с результатом</button>
+      <button type="button" class="btn ic-pick-open" hidden style="width:100%;margin-top:8px">Выбрать кадры галочками</button>
+      <div class="ic-picker" hidden style="margin-top:12px;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--bg-1)">
+        <div class="row" style="justify-content:space-between;margin-bottom:8px">
+          <b style="font-size:13px">Отбор кадров для спрайт-листа (<span class="ic-fcount">0</span>)</b>
+          <div class="row" style="gap:6px">
+            <button type="button" class="btn mini ic-fall">Все</button>
+            <button type="button" class="btn mini ic-fnone">Снять</button>
+            <button type="button" class="btn mini ic-fstep2">Каждый 2-й</button>
+            <button type="button" class="btn mini ic-fsmart">Автоотбор</button>
+          </div>
+        </div>
+        <div class="ic-fgrid"></div>
+        <div class="row" style="justify-content:space-between;margin-top:10px">
+          <label class="cw-chk" style="font-size:12.5px"><input type="checkbox" class="ic-fwebp"> Обновить также WEBP</label>
+          <button type="button" class="btn pri ic-frebuild">Собрать спрайт-лист из выбранных</button>
+        </div>
+      </div>
     </div></div></div></div>`;
     const q = s => $(s, root), qa = s => $$(s, root);
     root._pic = () => S.img;
@@ -18078,6 +18261,7 @@ window.needs = (() => {
     }
     async function loadInfo() { try { S.info = await (await fetch('/api/icons/info')).json(); } catch { S.info = { comfy: false, nodes: {}, files: [], local: true }; } paintNote(); }
 
+    root.addEventListener('models-linked', loadInfo);
     const setSrc = s => {
       const loop = q('.ic-loop');   // a strike or a jump must not be cut off as a «loop seam»: off for the motion tab, back as it was elsewhere
       if (s === 'motion' && S.src !== 'motion') { S.loopWas = loop.checked; loop.checked = false; } else if (s !== 'motion' && S.src === 'motion') loop.checked = S.loopWas;
@@ -18138,7 +18322,15 @@ window.needs = (() => {
     const fill = r => r.style.setProperty('--p', ((r.value - r.min) / (r.max - r.min) * 100) + '%'); qa('input[type=range]').forEach(fill); qa('.ic-opt input').forEach(c => c.addEventListener('change', () => c.closest('.ic-opt').classList.toggle('on', c.checked)));
     q('.ic-edge').oninput = e => { fill(e.target); q('.ic-ev').textContent = String(e.target.value).replace('-', '−'); };
     q('.ic-th').oninput = e => { fill(e.target); q('.ic-tv').textContent = e.target.value; };
-    if (!tg) q('.ic-o-sprite').addEventListener('change', e => { q('.ic-spr').style.opacity = e.target.checked ? 1 : .4; });
+    if (!tg) {
+      q('.ic-o-sprite').addEventListener('change', e => { q('.ic-spr').style.opacity = e.target.checked ? 1 : .4; });
+      const PICK_HINTS = {
+        uniform: 'Равномерно по времени (шаг или число кадров) — как раньше.',
+        smart: 'Программа сама оценит движение в кадрах: уберёт почти одинаковые и оставит ключевые позы, замахи и пики.',
+        manual: 'Сохранит все кадры и сразу откроет выбор галочками, чтобы отметить только нужные для спрайт-листа.',
+      };
+      q('.ic-pick-mode').addEventListener('change', e => { q('.ic-pick-hint').textContent = PICK_HINTS[e.target.value] || ''; });
+    }
     const setSt = t => { q('.ic-st').textContent = t; };
     const waitEv = r => new Promise((res, rej) => onPrompt(r.prompt_id, ev => {
       if (ev.prompt_id !== r.prompt_id) return;
@@ -18147,15 +18339,96 @@ window.needs = (() => {
       else if (ev.type === 'interrupted') { offPrompt(r.prompt_id); rej(new Error('остановлено')); }
     }));
     const postForm = async (url, fd) => { const r = await fetch(url, { method: 'POST', body: fd }), t = await r.text(); let j; try { j = JSON.parse(t); } catch { j = { error: t }; } if (!r.ok) throw new Error(j.error || t || r.statusText); return j; };
-     const show = ev => {
+     const copyStr = async s => {
+      try { if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(s); return true; } } catch {}
+      const ta = document.createElement('textarea'); ta.value = s; ta.style.cssText = 'position:fixed;opacity:0';
+      document.body.append(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove(); return ok;
+     };
+     const renderItems = (items, bust = false) => {
       const box = q('.ic-res'); box.innerHTML = '';
-      (ev.items || (ev.item ? [ev.item] : [])).forEach(it => {
-        const d = document.createElement('div'); d.style.cssText = 'display:grid;gap:4px;max-width:240px';
-        const media = it.kind === 'video' ? `<video src="${it.url}" muted loop autoplay playsinline style="width:100%;${checker}"></video>` : `<img src="${it.url}" alt="" style="width:100%;${checker}">`;
+      const rank = it => it.kind === 'video' ? 0 : (it.sub || '').includes('WEBP') ? 1 : (it.sub || '').includes('Спрайт-лист') ? 2 : 3;
+      [...items].sort((a, b) => rank(a) - rank(b)).forEach(it => {
+        const d = document.createElement('div');
+        d.style.cssText = it.kind === 'video' ? 'display:grid;gap:4px;grid-column:1/-1;max-width:100%' : 'display:grid;gap:4px;max-width:240px';
+        const src = bust ? it.url + (it.url.includes('?') ? '&' : '?') + 't=' + Date.now() : it.url;
+        const media = it.kind === 'video' ? `<video src="${src}" controls muted loop autoplay playsinline preload="metadata" style="width:100%;max-height:320px;border-radius:10px;background:#000"></video>` : `<img src="${src}" alt="" style="width:100%;${checker}">`;
         d.innerHTML = media + `<span class="hint">${esc(it.sub || '')}</span>`; box.append(d);
       });
+     };
+     let lastIcons = null, lastItems = [];
+     const updateFCount = () => {
+       const all = qa('.ic-fcard input'), sel = all.filter(c => c.checked).length;
+       q('.ic-fcount').textContent = `${sel} из ${all.length}`;
+     };
+     const openPicker = async (ic, smart = false) => {
+       const picker = q('.ic-picker'), grid = q('.ic-fgrid');
+       picker.hidden = false;
+       if (!grid.children.length || smart) {
+         const r = await fetch('/api/icons/frames', {
+           method: 'POST', headers: { 'Content-Type': 'application/json' },
+           body: JSON.stringify({ folder: ic.folder, smart, count: Number(q('.ic-count')?.value || 0), loop: ic.loop })
+         });
+         if (!r.ok) { toast(await r.text() || 'Не удалось загрузить кадры'); return; }
+         const data = await r.json();
+         const smartSet = new Set(data.smart_indices || []);
+         if (!grid.children.length) {
+           grid.innerHTML = data.frames.map(f => `<label class="ic-fcard${(!smart || smartSet.has(f.index)) ? ' on' : ''}"><input type="checkbox" value="${f.index}"${(!smart || smartSet.has(f.index)) ? ' checked' : ''}><img src="${f.url}" alt="" style="${checker}"><span>Кадр ${f.index}</span></label>`).join('');
+           qa('.ic-fcard input').forEach(c => c.addEventListener('change', () => { c.closest('.ic-fcard').classList.toggle('on', c.checked); updateFCount(); }));
+         } else if (smart) {
+           qa('.ic-fcard input').forEach(c => { const on = smartSet.has(Number(c.value)); c.checked = on; c.closest('.ic-fcard').classList.toggle('on', on); });
+         }
+         updateFCount();
+       }
+     };
+     if (!tg) {
+       q('.ic-fall').onclick = () => { qa('.ic-fcard input').forEach(c => { c.checked = true; c.closest('.ic-fcard').classList.add('on'); }); updateFCount(); };
+       q('.ic-fnone').onclick = () => { qa('.ic-fcard input').forEach(c => { c.checked = false; c.closest('.ic-fcard').classList.remove('on'); }); updateFCount(); };
+       q('.ic-fstep2').onclick = () => { qa('.ic-fcard input').forEach((c, i) => { const on = i % 2 === 0; c.checked = on; c.closest('.ic-fcard').classList.toggle('on', on); }); updateFCount(); };
+       q('.ic-fsmart').onclick = async () => { if (lastIcons) await openPicker(lastIcons, true); };
+       q('.ic-frebuild').onclick = async () => {
+         if (!lastIcons) return;
+         const selected = qa('.ic-fcard input').filter(c => c.checked).map(c => Number(c.value));
+         if (!selected.length) { toast('Отметьте хотя бы один кадр'); return; }
+         const btn = q('.ic-frebuild'); btn.disabled = true;
+         try {
+           const r = await fetch('/api/icons/rebuild_sprite', {
+             method: 'POST', headers: { 'Content-Type': 'application/json' },
+             body: JSON.stringify({
+               folder: lastIcons.folder, name: lastIcons.name, selected,
+               cols: Number(q('.ic-cols')?.value || lastIcons.cols || 0),
+               w: lastIcons.w || 0, h: lastIcons.h || 0, fps: lastIcons.fps || 12,
+               webp: q('.ic-fwebp').checked
+             })
+           });
+           const t = await r.text(); let j; try { j = JSON.parse(t); } catch { j = {}; }
+           if (!r.ok) throw new Error(j.error || t || r.statusText);
+           const updatedNames = new Set((j.items || []).map(x => x.file?.filename || x.prompt_id + x.sub));
+           const merged = lastItems.filter(it => !((it.sub || '').startsWith('Спрайт-лист') || (q('.ic-fwebp').checked && (it.sub || '').startsWith('Анимированный WEBP'))));
+           lastItems = [...(j.items || []), ...merged];
+           renderItems(lastItems, true);
+           toast(`Спрайт-лист обновлён: ${selected.length} кадр.`);
+         } catch (er) { toast('Ошибка: ' + (er.message || er)); }
+         finally { btn.disabled = false; }
+       };
+     }
+     const show = ev => {
+      lastItems = ev.items || (ev.item ? [ev.item] : []);
+      renderItems(lastItems, false);
       const ic = ev.icons || {};
+      lastIcons = ic;
       if (ic.folder) { const o = q('.ic-open'); o.hidden = false; o.onclick = () => fetch('/api/icons/open', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: ic.folder }) }).then(r => { if (!r.ok) toast('Не удалось открыть папку'); }); }
+      if (!tg) {
+        const po = q('.ic-pick-open'), pk = q('.ic-picker');
+        q('.ic-fgrid').innerHTML = ''; pk.hidden = true;
+        if (ic.has_frames) {
+          po.hidden = false;
+          q('.ic-fwebp').checked = !!ic.has_webp;
+          po.onclick = () => { if (pk.hidden) openPicker(ic, false); else pk.hidden = true; };
+          if (ic.pick_mode === 'manual') openPicker(ic, false);
+        } else {
+          po.hidden = true;
+        }
+      }
        if ((ic.notes || []).length) toast(ic.notes.join(' '));
      };
     const on = s => q(s)?.checked;
@@ -18164,7 +18437,7 @@ window.needs = (() => {
     const goButton = q('.ic-go');
     let activePreview;
      const busyOn = () => { S.busy = true; generationSubmitting(goButton, true, 'queueable'); };
-    const busyOff = () => { S.busy = false; goButton.textContent = goLabel(); generationSubmitting(goButton, false); };
+    const busyOff = () => { S.busy = false; const sp = $('span', goButton); if (sp) sp.textContent = goLabel(); else goButton.textContent = goLabel(); generationSubmitting(goButton, false); };
     const followJob = (job, label) => {
       qAdd(job.prompt_id, 'icons', label, goButton);
       if (activePreview) {
@@ -18208,7 +18481,7 @@ window.needs = (() => {
       if (S.busy) return;
       if (missingNow()) { setSt('Ещё не всё установлено: посмотрите карточку «Что нужно для работы» вверху страницы.'); q('.ic-note').scrollIntoView({ block: 'center' }); return; }
       const file = S.cimg, title = nm(file);
-       busyOn(); q('.ic-open').hidden = true; q('.ic-res').innerHTML = ''; q('.ic-helpbox').hidden = true;
+       busyOn(); q('.ic-open').hidden = true; if (!tg) { q('.ic-pick-open').hidden = true; q('.ic-picker').hidden = true; q('.ic-fgrid').innerHTML = ''; } q('.ic-seed-actions').hidden = true; q('.ic-res').innerHTML = ''; q('.ic-helpbox').hidden = true;
        q('.ic-live').hidden = true; q('.ic-live-vid').hidden = true; q('.ic-live-vid').removeAttribute('src');
       let current;
       try {
@@ -18237,7 +18510,7 @@ window.needs = (() => {
       await loadInfo(); if (!S.info.comfy || !S.info.local) { setSt('ComfyUI не готов, см. подсказку вверху.'); return; }
       if (S.busy) return;
       if (missingNow()) { setSt('Ещё не всё установлено: посмотрите карточку «Что нужно для работы» вверху страницы.'); q('.ic-note').scrollIntoView({ block: 'center' }); return; }
-      busyOn(); q('.ic-open').hidden = true; q('.ic-res').innerHTML = ''; q('.ic-helpbox').hidden = true;
+      busyOn(); q('.ic-open').hidden = true; if (!tg) { q('.ic-pick-open').hidden = true; q('.ic-picker').hidden = true; q('.ic-fgrid').innerHTML = ''; } q('.ic-seed-actions').hidden = true; q('.ic-res').innerHTML = ''; q('.ic-helpbox').hidden = true;
       let current;
       try {
         setSt(withBackground() ? 'Рендерю MP4 с фоном.' : S.src === 'motion' ? 'Персонаж повторяет движения из видео, потом вырезка фона.' : S.src === 'image' ? 'Делаю видео из картинки, потом вырезаю фон.' : 'Вырезаю фон.');
@@ -18251,7 +18524,7 @@ window.needs = (() => {
           method: S.method, edge: q('.ic-edge').value, threshold: q('.ic-th').value, r_erode: q('.ic-er').value, r_dilate: q('.ic-di').value,
           despill: on('.ic-despill') ? '1' : '0', loop: on('.ic-loop') ? '1' : '0', key: q('.ic-key').value, name: q('.ic-name').value.trim(),
           size: tg ? '0' : q('.ic-size').value, png: !tg && on('.ic-o-png') ? '1' : '0', sprite: !tg && on('.ic-o-sprite') ? '1' : '0', webp: !tg && on('.ic-o-webp') ? '1' : '0',
-          telegram: tg ? '1' : '0', cols: tg ? '0' : (q('.ic-cols').value || '0'), step: tg ? '1' : q('.ic-step').value, count: tg ? '0' : (q('.ic-count').value || '0'), fast: tg ? '' : q(S.src === 'motion' ? '.ic-mfast' : '.ic-fast').value.trim(), slow: !tg && S.src === 'motion' ? q('.ic-slow').value : '1', stay: !tg && on(S.src === 'motion' ? '.ic-mstay' : '.ic-stay') ? '1' : '0' }).forEach(([a, b]) => fd.append(a, b));
+          telegram: tg ? '1' : '0', cols: tg ? '0' : (q('.ic-cols').value || '0'), step: tg ? '1' : q('.ic-step').value, count: tg ? '0' : (q('.ic-count').value || '0'), pick_mode: tg ? 'uniform' : q('.ic-pick-mode').value, fast: tg ? '' : q(S.src === 'motion' ? '.ic-mfast' : '.ic-fast').value.trim(), slow: !tg && S.src === 'motion' ? q('.ic-slow').value : '1', stay: !tg && on(S.src === 'motion' ? '.ic-mstay' : '.ic-stay') ? '1' : '0' }).forEach(([a, b]) => fd.append(a, b));
         const label = (tg ? 'Стикер Telegram: ' : 'Анимация: ') + (q('.ic-name').value.trim() || 'без названия');
          const j = await postForm('/api/icons/run', fd); current = followJob(j, label);
          const live = q('.ic-live'), liveVid = q('.ic-live-vid');
@@ -18272,6 +18545,9 @@ window.needs = (() => {
          if (!tg && ['image', 'motion'].includes(fd.get('src')) && j.seed != null) {
           const last = q('.ic-seed-last');
           last.dataset.seed = String(j.seed); last.textContent = 'Использовать Seed ' + j.seed; last.hidden = false;
+          const act = q('.ic-seed-actions'); act.hidden = false;
+          q('.ic-seed-use').onclick = () => { last.click(); toast('Seed ' + j.seed + ' подставлен'); };
+          q('.ic-seed-copy').onclick = async () => { await copyStr(String(j.seed)); toast('Seed скопирован: ' + j.seed); };
         }
          const ev = await waitEv(j); if (activePreview !== current) return;
          previewHandlers.delete(root); offPrompt(current.id); q('.ic-live').hidden = true; q('.ic-live-vid').hidden = true;
@@ -18305,7 +18581,8 @@ window.needs = (() => {
     + '<button type="button" class="btn mini" data-ic-history hidden aria-expanded="false">История чатов</button>';
   const host = document.createElement('div');
   host.className = 'ic-agent-host ag-grid'; host.hidden = true;
-  result.before(toolbar, host);
+  toolbar.style.marginTop = '8px';
+  $('.ic-go', result).after(toolbar, host);
   const toggle = $('[data-ic-chat]', toolbar), toggleResult = $('[data-ic-preview]', toolbar);
   const create = $('[data-ic-new]', toolbar), toggleHistory = $('[data-ic-history]', toolbar);
   const prompt = $('.ic-prompt', view), promptActions = document.createElement('div');
@@ -18323,7 +18600,8 @@ window.needs = (() => {
     if (!mounted && chat.parentNode === host) home.after(history, chat);
     host.hidden = !mounted;
     grid.classList.toggle('ic-chat-open', mounted);
-    result.hidden = mounted && hideResult;
+    const helpBox = $('.ic-helpbox', result);
+    if (helpBox) helpBox.hidden = mounted && hideResult;
     toggle.textContent = open ? 'Свернуть чат' : 'Чат с агентом';
     toggle.setAttribute('aria-expanded', mounted);
     toggleResult.hidden = create.hidden = toggleHistory.hidden = !open;
@@ -18491,6 +18769,7 @@ window.needs = (() => {
   .td-wrap .tdsave{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:12px;background:var(--accent-soft);cursor:pointer}</style>
   <div class="td-wrap">
   <div class="head"><div><h1>3D моделинг</h1><p>Загрузите одну картинку: программа построит 3D-модель и сохранит её файлом GLB, FBX или OBJ</p></div></div>
+  <button type="button" class="btn mini" style="margin-bottom:10px" data-local-models="td">Модели с диска</button>
   <div class="td-note card" hidden style="margin-bottom:16px;border-color:var(--accent)"></div>
   <div class="grid"><div class="col">
     <div class="card">
@@ -18587,6 +18866,7 @@ window.needs = (() => {
     if (S.info.autosave === false && !S._autoSet) q('.td-auto').checked = false;
     S._autoSet = true; paintAuto(); paintNote();
   }
+  root.addEventListener('models-linked', loadInfo);
   q('.td-img').onchange = e => {
     const f = e.target.files[0]; if (!f) return; S.img = f;
     if (S.imgUrl) URL.revokeObjectURL(S.imgUrl); S.imgUrl = URL.createObjectURL(f);
@@ -18734,7 +19014,8 @@ window.needs = (() => {
   </style>
   <div class="td-wrap">
     <div class="head"><div><h1>3D текстуринг</h1><p>UltraTex перенесёт цвета и узоры с изображений на готовую модель.</p></div></div>
-    <details class="card tx-guide" style="margin-bottom:12px">
+    <button type="button" class="btn mini" style="margin-bottom:10px" data-local-models="texture">Модели с диска</button>
+  <details class="card tx-guide" style="margin-bottom:12px">
       <summary>Инструкция · куда положить модели и ноды</summary>
       <button type="button" class="btn mini tx-download" style="margin:12px 0">Сохранить инструкцию (.txt)</button>
       <div class="tx-manual" style="white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6;font-size:14px"></div>
@@ -18821,6 +19102,7 @@ window.needs = (() => {
     })();
     return pending;
   }
+  tx.addEventListener('models-linked', inspect);
   get('.tx-check').onclick=inspect;
   $('.nav[data-view="texture"]').addEventListener('click',inspect);
   field('mode').onchange=()=>{get('.tx-number').hidden=field('seed').disabled=field('mode').value==='random';};
@@ -18942,12 +19224,14 @@ window.needs = (() => {
 (() => {
   const root = $('#view-v2p'); if (!root) return;
   const S = { model: 'std', mode: 'full', length: 'detail', sound: '1', part: '10', speed: 'fast' };
+  root.addEventListener('models-linked', () => load());
   const maxPartSeconds = 20;
   let st = null, file = null, job = '', poll = 0, dur = 0, runNo = 0, curId = '';
   root.innerHTML = `
     <div class="head"><div><h1>Промпт по видео</h1><p>Загрузите ролик и получите промпт для MiniMax H3, чтобы сделать похожий. Длинный ролик можно описать по частям</p></div><div class="mode-pill"><i></i><span>Video2Prompt</span></div></div>
     <div class="grid"><div class="col">
-      <div class="card v-fold" data-fold="inst"><div class="card-h v-fh" style="cursor:pointer"><h3><span class="n">1</span>Установка (один раз)</h3><button type="button" class="btn mini v-fb">Свернуть ▴</button></div>
+      <button type="button" class="btn mini" style="margin-bottom:10px" data-local-models="v2p">Подключить готовую модель</button>
+  <div class="card v-fold" data-fold="inst"><div class="card-h v-fh" style="cursor:pointer"><h3><span class="n">1</span>Установка (один раз)</h3><button type="button" class="btn mini v-fb">Свернуть ▴</button></div>
         <div class="note v-state" style="display:block;font-size:16px;font-weight:700;border:2px solid var(--accent)">Проверяю…</div>
         <div class="v-fbody">
         <div class="row" style="margin-top:12px"><div class="row-l">Модель</div><div class="seg" data-k="model" style="grid-template-columns:1fr 1fr"><button type="button" data-v="std">Рекомендуемая<small>9 ГБ, нужно около 10 ГБ видеопамяти</small></button><button type="button" data-v="light">Облегчённая<small>4 ГБ, для слабых карт, менее точно</small></button></div></div>
@@ -19426,6 +19710,185 @@ window.needs = (() => {
   };
   // the app also puts texts and files into the fields by itself (restore, the Agent), without an event: look again twice a second
   setInterval(() => { all(SEL).forEach(watch); live.forEach(draw); }, 500);
+})();
+</script>
+<style>
+#localModels{width:min(830px,94vw);max-height:90vh;background:var(--surface);color:var(--text);border:1px solid var(--line-2);border-radius:18px;padding:20px;overflow:hidden}
+#localModels[open]{display:flex;flex-direction:column;gap:12px;margin:auto;inset:0}
+#localModels::backdrop{background:#060817aa}
+#localModels .lm-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#localModels :is(input,select){min-width:120px;flex:1;background:var(--bg);color:var(--text);padding:9px;border:1px solid var(--line-2);border-radius:9px}
+#localModels .lm-list{min-height:100px;overflow:auto;overscroll-behavior:contain}
+#localModels article{border-top:1px solid var(--line);padding:14px 3px;display:grid;gap:7px;overflow-wrap:anywhere;font-size:13px;user-select:text}
+#localModels a{color:var(--accent);text-decoration:underline}
+#localModels .lm-msg{font-size:13px;line-height:1.5;overflow-wrap:anywhere;max-height:6em;overflow:auto;user-select:text}
+#localModels .lm-found{color:var(--text);font-weight:600}
+</style>
+<dialog id="localModels" aria-label="Модели с диска">
+ <div class="lm-tools"><h2 style="margin:0;font-size:19px;flex:1">Модели с диска</h2><button class="btn mini" type="button" data-close>Закрыть</button></div>
+ <div class="lm-tools"><select aria-label="Раздел"></select><button type="button" class="btn pri" data-scan>Найти в папке</button><button type="button" class="btn" data-refresh>Проверить снова</button></div>
+ <div class="hint">Выберите папку с уже скачанными весами или укажите файл в списке. Проверяем название, размер и структуру весов. Подключение создаёт ссылку без копирования. Оставьте исходник на месте.</div>
+ <input type="search" aria-label="Поиск по списку" placeholder="Название модели или файла">
+ <div class="lm-msg" role="status" aria-live="polite"></div>
+ <div class="lm-list"></div>
+</dialog>
+<script>
+(() => {
+ const dialog = document.getElementById('localModels');
+ const find = s=>dialog.querySelector(s);
+ const group=find('select'), list=find('.lm-list'), message=find('.lm-msg'), search=find('input');
+ const labels={triposplat:'3D · TripoSplat',trellis:'3D · Trellis 2',texture:'3D · UltraTex',icons:'2D · Анимация и стикеры',omni:'Голос · OmniVoice',sheet:'Музыка · SheetSage',v2p:'Промпт по видео',catalog:'Видео и изображения',lora:'Свои LoRA'};
+ for(const [key,label] of Object.entries(labels)) group.add(new Option(label,key));
+ let rows=[],hits=[],warning='',locked=false,busy=false,initialRole='',sourceView;
+ const changed=new Set(), customRows=new Map();
+ function say(text){ message.textContent=text; }
+ function el(parent,tag,text,cls=''){
+   const item=document.createElement(tag);item.className=cls;item.textContent=text;parent.append(item);return item;
+ }
+ async function request(action, fields={}, route='/api/models/local'){
+   const res=await fetch(route,{method:'POST',headers:{'Content-Type':'application/json','X-Workspace':'local-models'},
+     body:JSON.stringify({action,group:group.value,...fields})});
+   const raw=await res.text();let data;
+   try{data=JSON.parse(raw)}catch{throw Error(raw.slice(0,200)||'Нет ответа Workspace.')}
+   if(!res.ok || data.error)throw Error(data.error || 'Не удалось проверить модель.');
+   return data;
+ }
+ async function run(f){
+   if(busy)return;
+   busy=true;list.inert=true;
+   for(const e of dialog.querySelectorAll('select,input,[data-scan],[data-refresh],[data-close]'))e.disabled=true;
+   try{await f()}catch(e){say(e.message)}finally{
+     busy=false;list.inert=false;
+     for(const e of dialog.querySelectorAll('select,input,[data-scan],[data-refresh],[data-close]'))e.disabled=false;
+   }
+ }
+ function button(parent,label,fn,primary=false){
+   const b=el(parent,'button',label,'btn mini'+(primary?' pri':'')); b.type='button'; b.onclick=()=>run(fn);
+ }
+ async function pick(folder){
+   const api=window.pywebview?.api;
+   if(folder && api?.pick_folder)return api.pick_folder('');
+   if(!folder && api?.pick_model_file)return api.pick_model_file();
+   return prompt(folder?'Полный путь к папке на компьютере':'Полный путь к файлу .safetensors');
+ }
+ async function refresh(){
+   say('Проверяю папки ComfyUI…');
+   const data=await request('list');
+   rows=data.rows;warning=data.warning;locked=data.locked;
+   if(group.value==='catalog'&&!locked){
+     for(const [role,custom] of customRows){
+       const roleRow=rows.find(r=>r.role===role);
+       if(roleRow && custom.folder===roleRow.folder)rows.unshift(custom);
+     }
+   }
+   say(warning || 'В списке '+rows.length+' позиций. Сначала показаны найденные в выбранной папке файлы.');
+   paint();
+ }
+ function paint(){
+   const top=list.scrollTop;list.replaceChildren();
+   const term=search.value.trim().toLowerCase();
+   const rank=r=>hits.some(h=>r.id===h.id)?0:r.role && r.role===initialRole?1:2;
+   const shownRoles=new Set();
+   for(const r of [...rows].sort((a,b)=>rank(a)-rank(b))){
+     if(term && ![r.name,r.title,r.category,r.path].join(' ').toLowerCase().includes(term))continue;
+     const card=el(list,'article','');
+     el(card,'b',r.name==='*.safetensors'?'Своя LoRA':r.name);
+     el(card,'div',[r.title,r.category,r.size?(r.size/1e9).toLocaleString('ru-RU',{maximumFractionDigits:3})+' ГБ':''].filter(Boolean).join(' · '),'hint');
+     if(r.warning)el(card,'div',r.warning);
+     if(r.path||r.relative)el(card,'div',(r.bundle?'Папка модели · ':r.category==='RMBG'?'Веса · ':'ComfyUI · ')+(r.path||r.relative),'lm-found');
+     else if(r.target)el(card,'div','Назначение · '+r.target,'hint');
+     else if(!warning)el(card,'div','Папка не определена. Проверьте путь к ComfyUI в настройках.','hint');
+     const tools=el(card,'div','','lm-tools');
+     if(r.role && !r.custom && !locked && !shownRoles.has(r.role)){
+       shownRoles.add(r.role);
+       button(tools,'Другой вариант с диска',async()=>{
+         const path=await pick(false);if(!path)return;
+         const name=path.replaceAll('\\','/').split('/').pop();
+         const known=rows.find(x=>!x.custom && x.role===r.role && x.name.toLowerCase()===name.toLowerCase());
+         if(known?.relative){search.value=name;paint();say('Этот вариант уже виден в ComfyUI.');return}
+         await request('check',{id:r.id,path,custom:true});
+         const row=known||{...r,name,id:'custom/'+r.role,baseId:r.id,custom:true,size:0,url:'',path:'',relative:'',
+           target:r.folder?r.folder+'/Workspace/'+name:''};
+         if(!known){
+           rows=rows.filter(x=>x.id!==row.id);rows.unshift(row);customRows.set(r.role,row);
+         }
+         hits=[{id:row.id,path},...hits.filter(h=>h.id!==row.id)];
+         search.value=name;paint();list.scrollTop=0;
+         say('Проверьте назначение файла. Совместимость сторонней модели с графом нужно проверить генерацией.');
+       });
+     }
+     if(!r.relative&&!r.custom)button(tools,r.bundle?'Выбрать папку модели':'Выбрать файл',async()=>{
+       const path=await pick(r.bundle);if(!path)return;
+       say('Проверяю выбранный файл…');
+       await request('check',{id:r.id,path});
+       hits=[{id:r.id,path},...hits.filter(h=>h.id!==r.id)];
+       say('Проверьте путь перед подключением. '+warning);paint();list.scrollTop=0;
+     });
+     if(r.role && r.relative && !locked)button(tools,'Использовать для этой роли',async()=>{
+       const data=await request('pick',{role:r.role,name:r.relative},'/api/models/pick');
+       if(data.warn)throw Error(data.warn);
+       changed.add('catalog');say('Выбор сохранён · '+r.relative);
+     });
+     if(r.url){const a=el(tools,'a','Скачать у автора');a.href=r.url;a.target='_blank';a.rel='noopener noreferrer';}
+     for(const hit of hits.filter(h=>h.id===r.id)){
+       el(card,'div','Найдено · '+hit.path);
+       if(!r.folder||r.relative)continue;
+       const line=el(card,'div','','lm-tools');
+       button(line,'Подключить',async()=>{
+         say('Проверяю пути и создаю ссылку…');
+         const added=await request('link',{id:r.baseId||r.id,path:hit.path,folder:r.folder,custom:r.custom});
+         if(r.custom){
+           r.path=added.path;
+           const res=await fetch('/api/models/files?role='+encodeURIComponent(r.role));
+           if(res.ok)r.relative=(await res.json()).files.find(n=>n.replaceAll('\\','/')===added.relative.replaceAll('\\','/'));
+         }
+         changed.add(group.value);
+         hits=hits.filter(h=>h!==hit);
+         await refresh();
+         const current=rows.find(x=>x.id===r.id);
+         const note=r.category==='RMBG'?' Для работы также нужны файлы ноды RMBG.':
+             r.bundle?' Перезапустите ComfyUI и проверьте модель в разделе.':
+             group.value==='lora'?' В разделе «Свои LoRA» обновите список и выберите файл.':
+             !current?.relative?' Если модель не появилась, перезапустите ComfyUI и повторите проверку.':
+             r.role&&!locked?' Чтобы сменить активный вариант, нажмите «Использовать для этой роли».':'';
+         say('Путь · '+added.path+note);
+       },true);
+     }
+   }
+   if(!list.childElementCount)el(list,'p','По этому запросу ничего не найдено.');
+   list.scrollTop=top;
+ }
+ function reset(){
+   hits=[];rows=[];search.value='';list.replaceChildren();list.scrollTop=0;
+   run(refresh);
+ }
+ find('[data-scan]').onclick=()=>run(async()=>{
+   const path=await pick(true);if(!path)return;
+   say('Ищу файлы в подпапках…');
+   const data=await request('scan',{path});hits=data.hits;search.value='';paint();list.scrollTop=0;
+   say((hits.length?'Совпадений: '+hits.length+'. ':'Подходящих файлов не найдено. Проверьте раздел, имена и комплектность модели. ')+(data.limited?'Выберите более узкую папку. ':'')+warning);
+ });
+ search.oninput=()=>{paint();list.scrollTop=0};
+ find('[data-refresh]').onclick=()=>run(refresh);
+ group.onchange=()=>{initialRole='';reset()};
+ find('[data-close]').onclick=()=>dialog.close();
+ dialog.oncancel=e=>{if(busy)e.preventDefault()};
+ dialog.onclose=()=>{
+   for(const key of changed){
+     const page={triposplat:'td',trellis:'td',icons:'icons',omni:'voicelab'}[key]||key;
+     const view=page==='icons'&&sourceView?.id==='view-tgsticker'?sourceView:document.getElementById('view-'+page);
+     if(view?.classList.contains('active'))view.dispatchEvent(new Event('models-linked'));
+     if(key==='catalog'||key==='lora')loadStatus().catch(()=>{});
+   }
+   changed.clear();customRows.clear();
+ };
+ document.addEventListener('click',e=>{
+   const b=e.target.closest('[data-local-models]');if(!b)return;
+   e.preventDefault();e.stopPropagation();
+   sourceView=b.closest('.view');initialRole=b.closest('.mdl-pick')?.dataset.role||'';
+   group.value=b.dataset.localModels==='td'?(sourceView.querySelector('.td-var .on')?.dataset.v||'triposplat'):b.dataset.localModels;
+   dialog.showModal();reset();
+ },true);
 })();
 </script>
 </body>

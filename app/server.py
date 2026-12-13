@@ -10,6 +10,7 @@ own ComfyUI or installs one (plus node packs and models) and manages it.
 
 import argparse
 import asyncio
+import functools
 import contextvars
 import hashlib
 import json
@@ -95,13 +96,8 @@ def _ssl_context():
 
 
 
-def thin_frames(folder, name, total, count, loop):
-    """Keeps `count` of the `total` frames name_0001.png..., evenly spread, and renumbers them from 1. A loop does not repeat its first pose
-    at the end; a single movement (a strike) keeps both the first and the last frame. Returns the kept indices (from 0)."""
-    if loop or count == 1:
-        chosen = [i * total // count for i in range(count)]
-    else:
-        chosen = [round(i * (total - 1) / (count - 1)) for i in range(count)]
+def apply_chosen_frames(folder, name, total, chosen):
+    """Keeps only the 0-based `chosen` indices from `name_0001.png..name_{total:04d}.png` and renumbers them from 1."""
     keep = set(chosen)
     for i in range(total):
         if i not in keep:
@@ -110,6 +106,16 @@ def thin_frames(folder, name, total, count, loop):
         if new != old + 1:
             (folder / f"{name}_{old + 1:04d}.png").replace(folder / f"{name}_{new:04d}.png")
     return chosen
+
+
+def thin_frames(folder, name, total, count, loop):
+    """Keeps `count` of the `total` frames name_0001.png..., evenly spread, and renumbers them from 1. A loop does not repeat its first pose
+    at the end; a single movement (a strike) keeps both the first and the last frame. Returns the kept indices (from 0)."""
+    if loop or count == 1:
+        chosen = [i * total // count for i in range(count)]
+    else:
+        chosen = [round(i * (total - 1) / (count - 1)) for i in range(count)]
+    return apply_chosen_frames(folder, name, total, chosen)
 
 class AuthNeeded(Exception):
     pass
@@ -152,6 +158,7 @@ RENT_REFERRAL = "https://immers.cloud/signup/r/20240927-7463913-939/"
 RENT_SITE = "https://immers.cloud/"
 import workflows as wf
 import texture3d
+import localmodels
 
 # frozen builds keep code inside the bundle but user data next to the exe
 ROOT = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
@@ -623,9 +630,28 @@ class App:
         available = {row[0] for row in engine.nvidia_rows("uuid")} if selected else set()
         gpu_uuid = selected if selected in available else ""
         self.comfy_device = ("", {})
-        self.process = engine.ComfyProcess(root, DATA_DIR / "comfyui.log", flags or [], gpu_uuid=gpu_uuid)
+        output = self.managed_output_dir()
+        args = [*(flags or []), "--output-directory", str(output)]
+        self.process = engine.ComfyProcess(root, DATA_DIR / "comfyui.log", args, gpu_uuid=gpu_uuid)
         self.process.start()
-        self.output_dir = root / "ComfyUI" / "output"
+        self.set_output_dir(output)
+
+    def managed_output_dir(self):
+        chosen = self.config.get("comfy_output_dir")
+        return Path(chosen) if chosen else (self.comfy_root() / "ComfyUI" / "output").absolute()
+
+    def set_output_dir(self, directory):
+        if directory == self.output_dir:
+            return
+        self.output_dir = directory
+        if directory is None:
+            return
+        previous = self.config.get("last_comfy_output")
+        if previous != str(directory):
+            roots = list(self.config.get("previous_comfy_outputs") or [])
+            if previous and previous not in roots:
+                roots.insert(0, previous)
+            self.config.update(last_comfy_output=str(directory), previous_comfy_outputs=roots)
 
     async def torch_state(self):
         """(torch version, CUDA works) of the built-in ComfyUI's Python, or None when it cannot be asked."""
@@ -786,8 +812,11 @@ class App:
                 raise
             data = {"system": {}, "devices": []}
         argv = data["system"].get("argv", [])
-        if "--output-directory" in argv:
-            self.output_dir = Path(argv[argv.index("--output-directory") + 1])
+        if self.config.get("engine") == "external":
+            if remote:
+                self.set_output_dir(None)
+            elif argv:
+                self.set_output_dir(engine.local_output_from_argv(argv))
         self.comfy_device = (self.comfy, (data.get("devices") or [{}])[0])
         return data
 
@@ -986,6 +1015,7 @@ class App:
                 item["res"] = f'{meta["width"]}×{meta["height"]}'
             if videos:
                 self.name_studio_output(item)
+            self.remember_item_output(item)
             self.library.add(item)
             await self.archive_item(item)
             items.append(self.public(item))
@@ -1013,14 +1043,26 @@ class App:
         if item["file"].get("type") == "local":
             return Path(item["file"]["path"])
         orig = None
-        if self.output_dir and item["file"].get("type") == "output":
-            orig = self.output_dir / item["file"].get("subfolder", "") / item["file"]["filename"]
-        if orig and orig.exists():
-            return orig
+        file = item["file"]
+        if file.get("type") == "output":
+            roots = [file.get("output_root"), self.output_dir, *(self.config.get("previous_comfy_outputs") or [])]
+            relative = Path(file.get("subfolder", "")) / file["filename"]
+            if relative.anchor or ".." in relative.parts:
+                return None
+            for root in dict.fromkeys(Path(root) for root in roots if root):
+                candidate = root / relative
+                if candidate.is_file():
+                    return candidate
+                if orig is None:
+                    orig = candidate
         local = item.get("local")   # the program's own copy: it stays when ComfyUI's output folder is cleaned
         if local and Path(local).exists():
             return Path(local)
         return orig
+
+    def remember_item_output(self, item):
+        if self.output_dir and item["file"].get("type") == "output":
+            item["file"]["output_root"] = str(self.output_dir)
 
     # ---------- own copies of the results (they must not vanish when ComfyUI's output folder is cleaned) ----------
 
@@ -1062,7 +1104,7 @@ class App:
             if project and not chosen:
                 dest_dir = dest_dir / "Проекты" / project["folder"]
             dest_dir.mkdir(parents=True, exist_ok=True)
-            src = self.output_dir / f.get("subfolder", "") / f["filename"] if self.output_dir and f.get("type") == "output" else None
+            src = self.file_path(item) if f.get("type") == "output" else None
             if src and src.is_file() and src.parent == dest_dir:
                 return False
             dest = dest_dir / f"{str(item.get('date', ''))[:10].replace('-', '')}_{item['id']}_{f['filename']}"
@@ -1277,6 +1319,9 @@ class App:
                 await proc.wait()
         self.config.update(own_comfy_dir=raw)
         return web.json_response({"ok": not failed, "installed": done, "need_restart": skipped, "failed": failed, "pip": bool(py)})
+
+    async def h_local_models(self, req):
+        return await localmodels.handle(self, ROOT, req)
 
     async def h_models_files(self, req):
         """Files ComfyUI sees in the folder this model role lives in, for picking one by hand."""
@@ -1637,6 +1682,7 @@ class App:
         self.config.update(comfy_key=key)
         modes = [m for m in (body.get("modes") or []) if m in catalog.MODE_ROLES] or list(catalog.MODE_ROLES)
         self.config.update(engine="external", comfy_url=url, setup_done=True, choice=catalog.DEFAULT_CHOICE, modes=modes)
+        self.set_output_dir(None if remote else engine.local_output_from_argv(stats["system"].get("argv", [])))
         names, missing = await self.resolve_models()
         try:
             nodes = [n["pack"] for n in await self.nodes_status() if not n["have"] and not n["optional"]]
@@ -5596,18 +5642,113 @@ class App:
             raise web.HTTPBadRequest(text="Всё нужное уже установлено.")
         return await self.start_prepare("icons", body.get("dir"), lost, self.pack_step(keys) if keys else None)
 
-    async def h_icons_open(self, req):
-        body = await req.json()
-        p = Path(str(body.get("path") or ""))
+    def _resolve_icons_dir(self, path_str):
+        p = Path(str(path_str or ""))
         bases = [(self.results_dir() / self.ICONS_DIR).resolve()] + ([Path(self.output_dir).resolve()] if getattr(self, "output_dir", None) else [])
         try:
             ok = any(p.resolve() == b or b in p.resolve().parents for b in bases)
         except OSError:
             ok = False
         if not ok or not p.exists():
+            return None
+        return p.resolve()
+
+    async def h_icons_open(self, req):
+        body = await req.json()
+        p = self._resolve_icons_dir(body.get("path"))
+        if not p:
             raise web.HTTPBadRequest(text="Папка не найдена")
         os.startfile(str(p))
         return web.json_response({"ok": True})
+
+    async def h_icons_frame(self, req):
+        dest = self._resolve_icons_dir(req.query.get("folder"))
+        fname = str(req.query.get("file") or "")
+        if not dest or not fname or "/" in fname or "\\" in fname or ".." in fname or not fname.lower().endswith(".png"):
+            raise web.HTTPNotFound()
+        target = (dest / "кадры" / fname).resolve()
+        if not target.is_file() or (dest / "кадры").resolve() not in target.parents:
+            raise web.HTTPNotFound()
+        return web.FileResponse(target, headers={"Cache-Control": "no-store"})
+
+    async def h_icons_frames(self, req):
+        body = await req.json()
+        dest = self._resolve_icons_dir(body.get("folder"))
+        if not dest:
+            raise web.HTTPBadRequest(text="Папка результатов не найдена")
+        frames_dir = dest / "кадры"
+        if not frames_dir.is_dir():
+            raise web.HTTPBadRequest(text="В этой папке нет сохранённых PNG-кадров")
+        files = sorted((p for p in frames_dir.iterdir() if p.is_file() and p.suffix.lower() == ".png"), key=lambda p: p.name)
+        smart_indices = []
+        if body.get("smart") and files:
+            count = int(body.get("count") or 0)
+            loop = bool(body.get("loop", True))
+            idx0 = await asyncio.to_thread(iconpost.smart_select_indices, files, count, loop)
+            smart_indices = [i + 1 for i in idx0]
+        return web.json_response({
+            "folder": str(dest),
+            "frames": [{"index": i, "filename": p.name, "url": f"/api/icons/frame?folder={urllib.parse.quote(str(dest))}&file={urllib.parse.quote(p.name)}"}
+                       for i, p in enumerate(files, 1)],
+            "smart_indices": smart_indices,
+        })
+
+    async def h_icons_rebuild_sprite(self, req):
+        body = await req.json()
+        dest = self._resolve_icons_dir(body.get("folder"))
+        if not dest:
+            raise web.HTTPBadRequest(text="Папка результатов не найдена")
+        frames_dir = dest / "кадры"
+        if not frames_dir.is_dir():
+            raise web.HTTPBadRequest(text="В этой папке нет сохранённых PNG-кадры")
+        all_files = sorted((p for p in frames_dir.iterdir() if p.is_file() and p.suffix.lower() == ".png"), key=lambda p: p.name)
+        if not all_files:
+            raise web.HTTPBadRequest(text="Кадры PNG не найдены")
+        raw_sel = body.get("selected") or []
+        chosen_paths = []
+        for idx in raw_sel:
+            try:
+                i = int(idx)
+            except (TypeError, ValueError):
+                continue
+            if 1 <= i <= len(all_files):
+                chosen_paths.append(all_files[i - 1])
+        if not chosen_paths:
+            raise web.HTTPBadRequest(text="Отметьте хотя бы один кадр")
+        ff = self.ffmpeg()
+        if not ff:
+            raise web.HTTPBadRequest(text="Спрайт-лист не собран: в программе нет ffmpeg")
+        name = re.sub(r"[^\w\-]+", "_", str(body.get("name") or "icon"), flags=re.UNICODE).strip("_")[:40] or "icon"
+        sw = max(0, min(4096, int(body.get("w") or 0)))
+        sh = max(0, min(4096, int(body.get("h") or 0)))
+        cols = max(0, min(40, int(body.get("cols") or 0)))
+        fps = float(body.get("fps") or 12.0)
+        sheet = dest / f"{name}_спрайт-лист.png"
+        cols, rows = await asyncio.to_thread(iconpost.build_sprite_from_list, ff, chosen_paths, sheet, sw, sh, cols)
+        fw, fh = (sw, sh) if sw and sh else self.png_size(chosen_paths[0])
+        info = {"frames": len(chosen_paths), "columns": cols, "rows": rows, "frame_width": fw, "frame_height": fh,
+                "fps": round(fps, 2), "sheet_width": fw * cols, "sheet_height": fh * rows}
+        (dest / f"{name}_спрайт-лист.json").write_text(json.dumps(info, ensure_ascii=False, indent=2), encoding="utf-8")
+
+        def upsert_lib(path, kind, sub):
+            existing = next((x for x in self.library if x.get("file", {}).get("type") == "local" and x["file"].get("path") == str(path)), None)
+            if existing:
+                existing["sub"] = sub
+                existing["date"] = datetime.now().isoformat(timespec="seconds")
+                self.library.save()
+                return self.public(existing)
+            item = {"id": uuid.uuid4().hex[:12], "prompt_id": "", "date": datetime.now().isoformat(timespec="seconds"), "fav": False,
+                    "mode": "icons", "sub": sub, "prompt": name, "aspect": "", "q": "", "len": 0, "res": f"{fw}×{fh}" if fw else "", "seed": 0,
+                    "file": {"type": "local", "path": str(path), "filename": path.name}, "ext": path.suffix.lstrip(".").lower(), "kind": kind}
+            self.library.add(item)
+            return self.public(item)
+
+        items = [upsert_lib(sheet, "image", f"Спрайт-лист {cols}×{rows}, кадр {fw}×{fh} ({len(chosen_paths)} из {len(all_files)})")]
+        if body.get("webp"):
+            webp_path = dest / f"{name}.webp"
+            await asyncio.to_thread(iconpost.build_webp_from_list, ff, chosen_paths, webp_path, fps, sw, sh)
+            items.append(upsert_lib(webp_path, "image", f"Анимированный WEBP ({len(chosen_paths)} кадр.)"))
+        return web.json_response({"ok": True, "items": items, "info": info})
 
     async def h_icons_cut(self, req):
         """The cut-out of ONE video (a Library clip or a file): method, edge, size and what to save come from the page."""
@@ -5686,11 +5827,12 @@ class App:
                 "png": want["png"] or want["sprite"], "webp": want["webp"], "telegram": want["telegram"],
                 "r_erode": num("r_erode", 0, 0, 20), "r_dilate": num("r_dilate", 0, 0, 20)}
         graph, stages = wf.icons_graph(res["name"], opts)
+        pick_mode = form.get("pick_mode") if form.get("pick_mode") in ("uniform", "smart", "manual") else "uniform"
         count = num("count", 0, 0, 200)
-        if count and want["webp"]:
+        if (count and want["webp"]) or (pick_mode in ("smart", "manual") and (want["sprite"] or want["webp"])):
             graph, stages = wf.icons_graph(res["name"], dict(opts, png=True))   # the WEBP with the chosen number of frames is put together from the PNG frames
         icons = {"run": run, "name": name, "folder": folder, "step": num("step", 1, 1, 12), "cols": num("cols", 0, 0, 40), "fps": 24.0, "w": w, "h": h,
-                 "count": count, "loop": opts["loop"], **want}
+                 "count": count, "loop": opts["loop"], "pick_mode": pick_mode, **want}
         sub = {"green": "по зелёному", "rmbg": "RMBG", "matanyone": "MatAnyone"}[method]
         return await self.queue(graph, stages, {"mode": "icons", "sub": "Анимированные иконки · " + sub, "prompt": name, "aspect": "", "q": "",
                                                 "len": float((item or {}).get("len") or 0), "res": f"{w}×{h}" if w else (item or {}).get("res", ""),
@@ -5907,9 +6049,10 @@ class App:
             except ValueError:
                 raise web.HTTPBadRequest(text="Время ускорения напишите числом, например 1 или 1,5")
             fast = min(30.0, max(0.5, fast)) if fast > 0 else 0.0
+        pick_mode = form.get("pick_mode") if form.get("pick_mode") in ("uniform", "smart", "manual") else "uniform"
         stay = (mode == "image" or motion) and form.get("stay") == "1"   # end where the movement began
         export_fps = num("export_fps", 0, 0, 24) if mode == "image" and not (motion or with_background or want["telegram"]) else 0
-        if (export_fps or count or fast or slow > 1 or stay) and want["webp"]:
+        if (export_fps or count or fast or slow > 1 or stay or pick_mode in ("smart", "manual")) and (want["webp"] or want["sprite"]):
             o["png"] = True
         graph, stages, need = wf.icons_api_graph(base, o)
         for n in graph.values():   # the saved graph pins video-encoder options ('none' is not accepted by every ComfyUI): leave them out, the node uses its own defaults
@@ -5945,7 +6088,7 @@ class App:
             if alt and "105:24" in graph:
                 graph["105:24"]["inputs"]["vae_name"] = alt
         icons = {"export_fps": export_fps, "run": run, "name": name, "folder": folder, "step": num("step", 1, 1, 12), "cols": num("cols", 0, 0, 40), "fps": 24.0,
-                 "w": sz[0] if sz else 0, "h": sz[1] if sz else 0, "src": "motion" if motion else mode, "count": count, "loop": o["loop"], "fast": fast, "slow": slow, "stay": stay, **want}
+                 "w": sz[0] if sz else 0, "h": sz[1] if sz else 0, "src": "motion" if motion else mode, "count": count, "loop": o["loop"], "fast": fast, "slow": slow, "stay": stay, "pick_mode": pick_mode, **want}
         sub = {"green": "по зелёному", "rmbg": "RMBG", "matanyone": "MatAnyone"}[method]
         meta = {"mode": "icons", "sub": "2D Game Animation · MP4 с фоном" if with_background else "Анимированные иконки · " + sub,
                 "prompt": (prompt or name) if with_background else name, "aspect": "", "q": "",
@@ -6134,7 +6277,28 @@ class App:
                 except Exception as e:
                     notes.append(f"Не получилось вернуть персонажа на то же место: {e}")
             export_fps = ic.get("export_fps", 0)
-            if total and (export_fps or count or fast or slow > 1):
+            pick_mode = ic.get("pick_mode") if ic.get("pick_mode") in ("uniform", "smart", "manual") else "uniform"
+            step = max(1, int(ic.get("step") or 1))
+            if total and pick_mode == "smart":
+                length = total / fps
+                dur = fast or length / slow
+                faster = dur < length - 0.01
+                if count or export_fps or faster:
+                    keep = min(total, count or (max(2, round(dur * fps)) if faster else total))
+                    if export_fps:
+                        keep = min(keep, max(1, math.floor(dur * export_fps + 1e-8)))
+                elif step > 1:
+                    keep = min(total, max(2, math.ceil(total / step)))
+                else:
+                    keep = 0   # auto-drop near-duplicate frames
+                made_png = [frames_dir / f"{name}_{i:04d}.png" for i in range(1, total + 1)]
+                chosen = await asyncio.to_thread(iconpost.smart_select_indices, made_png, keep, bool(ic.get("loop")) or faster)
+                if len(chosen) < total or abs(dur - length) > 0.01:
+                    apply_chosen_frames(frames_dir, name, total, chosen)
+                    frames = [frames[i] for i in chosen]
+                    fps, picked = max(1.0, len(chosen) / dur), True
+                step = 1
+            elif total and pick_mode == "uniform" and (export_fps or count or fast or slow > 1):
                 # `count`: only this many frames, evenly over the whole movement; `fast`: the whole movement plays in this many seconds
                 # (`slow`: the motion video was slowed down that many times, without `fast` the animation gets the video's tempo back)
                 length = total / fps
@@ -6149,7 +6313,10 @@ class App:
                     fps, picked = keep / dur, True
             if ic.get("sprite") and frames:
                 ff = self.ffmpeg()
-                step = 1 if int(ic.get("count") or 0) else max(1, int(ic.get("step") or 1))
+                if pick_mode == "manual":
+                    step = 1
+                elif pick_mode == "uniform" and int(ic.get("count") or 0):
+                    step = 1
                 sel = len(range(0, len(frames), step))
                 cols = int(ic.get("cols") or 0) or math.ceil(math.sqrt(sel))
                 cols = max(1, min(cols, sel))
@@ -6207,7 +6374,7 @@ class App:
                 made.append((p, "video", "Видео с повторёнными движениями (исходник)" if ic.get("src") == "motion" else "Видео из картинки (исходник)"))
             if ic.get("png") and frames:
                 made.append((frames_dir / f"{name}_0001.png", "image", f"Кадры PNG: {len(frames)} шт. (папка «кадры»)"))
-            elif frames_dir.exists():
+            elif frames_dir.exists() and pick_mode != "manual":
                 shutil.rmtree(frames_dir, ignore_errors=True)   # only the sprite sheet was wanted
             if not made:
                 raise RuntimeError("ничего не сохранилось" + (": " + " ".join(notes) if notes else ""))
@@ -6226,7 +6393,11 @@ class App:
             self.library.add(item)
             items.append(self.public(item))
         await self.broadcast({"type": "done", "prompt_id": pid, "item": items[0], "items": items,
-                              "icons": {"folder": str(dest), "frames": len(frames), "notes": notes}})
+                              "icons": {"folder": str(dest), "frames": len(frames), "notes": notes,
+                                        "has_frames": frames_dir.exists() and bool(frames), "pick_mode": pick_mode,
+                                        "name": name, "w": int(ic.get("w") or 0), "h": int(ic.get("h") or 0),
+                                        "cols": int(ic.get("cols") or 0), "fps": round(fps, 2),
+                                        "has_webp": bool(ic.get("webp")), "loop": bool(ic.get("loop"))}})
 
     async def h_generate_actor(self, req):
         await self.need_models("actor")
@@ -6606,10 +6777,52 @@ class App:
             result = {"ready": False, "connection": "cloud", "reason": "Подключите локальный ComfyUI для Fish Audio.",
                       "files": voicelab.DRAMA3_FILES}
         else:
-            result = await self.drama3_status()
+            try:
+                result = await self.drama3_status()
+            except Exception as exc:
+                result = {"ready": False, "connection": "error", "files": voicelab.DRAMA3_FILES,
+                          "reason": f"Не удалось проверить ноды Fish Audio. {exc}"}
             if result["connection"] == "connected":
-                result.update(await self.drama3_locations(result))
+                try:
+                    result.update(await self.drama3_locations(result))
+                except Exception as exc:
+                    result["path_warning"] = f"Не удалось определить папки ComfyUI. {exc}"
         return web.json_response(result, headers={"Cache-Control": "no-store"})
+
+    async def h_drama3_local(self, req):
+        if req.content_type != "application/json" or req.headers.get("X-Workspace") != "voice":
+            raise web.HTTPForbidden()
+        body = await req.json()
+        try:
+            raw = str(body.get("path") or "").strip().strip('"')
+            path = Path(raw)
+            if not path.is_absolute() or raw.startswith(("//", "\\\\")):
+                raise ValueError("Укажите полный путь на локальном диске.")
+            if body.get("action") == "scan":
+                if not path.is_dir():
+                    raise ValueError("Папка не найдена.")
+                found, limited = await asyncio.to_thread(voicelab.drama_scan, path)
+                return web.json_response({"found": found, "limited": limited})
+            if self.rh() or urllib.parse.urlparse(self.comfy).hostname not in ("127.0.0.1", "localhost", "::1"):
+                raise ValueError("Для подключения файла нужен локальный ComfyUI.")
+            key = voicelab.drama_component(path.name)
+            if not key or not path.is_file() or not path.stat().st_size or body.get("action") != "link":
+                raise ValueError("Выберите существующий файл Drama 3 или Qwen3-ASR в формате safetensors.")
+            inventory = await self.drama3_status()
+            if not inventory.get("nodes"):
+                raise ValueError(inventory.get("reason") or "Проверьте подключение ComfyUI.")
+            locations = await self.drama3_locations(inventory)
+            for name, full in locations["file_paths"][key].items():
+                if Path(full).is_file() and path.samefile(full):
+                    return web.json_response({"key": key, "name": name})
+            category = {"models": "diffusion_models", "codecs": "vae", "asr": "asr"}[key]
+            folder = locations["download_folders"][category]
+            if not folder or folder != body.get("folder"):
+                raise ValueError("Проверьте папки локального ComfyUI и обновите список файлов.")
+            name = await asyncio.to_thread(voicelab.drama_link, path, Path(folder))
+            return web.json_response({"key": key, "name": name})
+        except (ValueError, OSError) as exc:
+            return web.json_response({"error": str(exc)}, status=400)
 
     async def drama3_locations(self, inventory):
         """Use ComfyUI's folder order and path index, including extra_model_paths.yaml."""
@@ -6626,7 +6839,8 @@ class App:
             return []
 
         kinds = await model_info()
-        folders = {kind["name"]: kind.get("folders") or [] for kind in kinds if isinstance(kind, dict) and "name" in kind}
+        folders = {kind["name"]: [p for p in (kind.get("folders") or []) if isinstance(p, str) and p]
+                   for kind in kinds if isinstance(kind, dict) and "name" in kind}
         base = None
         if local and not all(folders.get(category) for category in categories.values()):
             base, _ = await self.comfy_dirs()
@@ -6640,6 +6854,8 @@ class App:
             entries = await model_info("/" + category) if names and candidates else []
             file_paths = {}
             for item in entries:
+                if not isinstance(item, dict):
+                    continue
                 index = item.get("pathIndex")
                 name = item.get("name")
                 if name in names and isinstance(index, int) and 0 <= index < len(candidates):
@@ -6698,7 +6914,8 @@ class App:
                                           ("codecs", "3", "codec_name", r"drama[-_ ]?3"),
                                           ("asr", "9", "model_name", r"qwen3[-_ ]?asr")):
             spec = info.get(workflow[node]["class_type"], {}).get("input", {}).get("required", {}).get(field, [])
-            options = spec[0] if spec and isinstance(spec[0], list) else spec[1].get("options", []) if len(spec) > 1 else []
+            options = spec[0] if spec and isinstance(spec[0], list) else spec[1].get("options") if spec and len(spec) > 1 and isinstance(spec[1], dict) else []
+            options = options or []
             choices = [name for name in options if isinstance(name, str) and name.lower().endswith(".safetensors")
                        and re.search(pattern, re.split(r"[/\\]", name)[-1], re.I)]
             result[key] = choices
@@ -6782,7 +6999,8 @@ class App:
             if not nodes_dir:
                 return web.json_response({"error": "Не нашла папку custom_nodes вашего ComfyUI. Укажите папку ComfyUI (где лежит custom_nodes)."}, status=400)
             self.config.update(own_comfy_dir=raw)
-        pack = voicelab.VC_PACK if body.get("pack") == "vc" else voicelab.VOICE_PACK
+        pack_name = body.get("pack")
+        pack = voicelab.DRAMA3_PACK if pack_name == "drama3" else (voicelab.VC_PACK if pack_name == "vc" else voicelab.VOICE_PACK)
         target = nodes_dir / pack["name"]
         managed = self.config.get("engine") == "managed"
         root = self.comfy_root() if managed else None
@@ -6830,7 +7048,15 @@ class App:
         if py and pack is voicelab.VC_PACK:
             if not await self.vc_pip_fix(py, root):
                 pip_ok = False
-        return web.json_response({"ok": True, "pip": pip_ok, "python_found": bool(py)})
+        restarted = False
+        if managed and self.process and body.get("restart"):
+            try:
+                await asyncio.to_thread(self.process.stop)
+                await asyncio.to_thread(self.process.start)
+                restarted = True
+            except Exception:
+                restarted = False
+        return web.json_response({"ok": True, "pip": pip_ok, "python_found": bool(py), "managed": managed, "restarted": restarted})
 
     async def vc_pip_fix(self, py, root):
         """«Своя интонация» (Chatterbox VC): its watermark library `perth` needs `pkg_resources`, which new setuptools no longer has; then
@@ -7115,6 +7341,9 @@ class App:
         drama = await self.drama3_status()
         if not drama["ready"]:
             return web.json_response({"error": drama.get("reason") or "Fish Audio Drama 3 не готова в ComfyUI."}, status=400)
+        for field, key in (("drama_model", "models"), ("drama_codec", "codecs"), ("drama_asr", "asr")):
+            if p.get(field) and p[field] not in drama[key]:
+                return web.json_response({"error": f"ComfyUI больше не видит {p[field]}. Проверьте наличие файлов и выберите модель снова."}, status=400)
         def selected(field, key):
             value = p.get(field)
             options = drama[key]
@@ -7500,6 +7729,14 @@ class App:
             await self.broadcast({"type": "interrupted", "prompt_id": pid})
         else:
             await self.comfy_json("POST", "/interrupt", json={"prompt_id": pid})
+            # If ComfyUI already finished/dropped this prompt, don't hang in "Останавливаем..." forever
+            st, qdata = await self.comfy_json("GET", "/queue")
+            if st == 200 and isinstance(qdata, dict):
+                active = {x[1] for x in (qdata.get("queue_running") or []) + (qdata.get("queue_pending") or []) if len(x) > 1}
+                if pid not in active:
+                    self.jobs.pop(pid, None)
+                    await self.broadcast({"type": "interrupted", "prompt_id": pid})
+                    return web.json_response({"ok": True})
             task = asyncio.create_task(self.interrupt_watch(pid))
             self._bg.add(task)
             task.add_done_callback(self._bg.discard)
@@ -7714,7 +7951,26 @@ class App:
         nocopy = sum(1 for x in items if not (x.get("local") and Path(x["local"]).exists()) and (p := self.file_path(x)) and p.exists())
         return web.json_response({"dir": str(self.results_dir()), "keep": self.keep_copies(), "lost": lost, "nocopy": nocopy,
                                   "default": str(self.default_results_dir()),
+                                  "managed_output": str(self.managed_output_dir()) if self.config.get("engine") == "managed" else None,
                                   "output": str(self.output_dir) if self.output_dir else None})
+
+    async def h_output_folder_set(self, req):
+        if self.config.get("engine") != "managed":
+            raise web.HTTPBadRequest(text="Папку своего ComfyUI можно изменить при его запуске.")
+        directory = (await req.json()).get("path")
+        if not isinstance(directory, str) or not Path(directory).is_absolute():
+            raise web.HTTPBadRequest(text="Укажите полный путь к папке результатов.")
+        try:
+            path = Path(directory).resolve()
+            path.mkdir(parents=True, exist_ok=True)
+            probe = path / f".h3-write-check-{uuid.uuid4().hex}"
+            with probe.open("xb"):
+                pass
+            probe.unlink()
+        except (OSError, ValueError, RuntimeError) as e:
+            raise web.HTTPBadRequest(text="Не удалось записать файл в эту папку. Проверьте диск и разрешения.") from e
+        self.config.update(comfy_output_dir=str(path))
+        return await self.h_results_get(req)
 
     async def h_results_open(self, req):
         """Open the folder where ComfyUI puts the results (the one place of the files; with a copy switched on, the copy folder is next to it)."""
@@ -8485,6 +8741,10 @@ class App:
             return web.json_response({"error": str(e) or "Не удалось обновить сводку"}, status=500)
 
     async def h_index(self, _req):
+        if MOTION_ENABLED:
+            html = (UI_DIR / "index.html").read_text(encoding="utf-8")
+            return web.Response(text=html.replace('<html lang="ru">', '<html lang="ru" data-motion>', 1),
+                                content_type="text/html", headers={"Cache-Control": "no-store"})
         return web.FileResponse(UI_DIR / "index.html", headers={"Cache-Control": "no-store"})
 
 
@@ -8537,9 +8797,44 @@ def send_to_recycle_bin(paths):
 APP_STATE = web.AppKey("workspace_state", App)
 
 
+MOTION_ENABLED = not getattr(sys, "frozen", False) and (ROOT.parent / "MotionStudio" / "studio.py").is_file()
+
+
+@functools.lru_cache(maxsize=1)
+def load_motion_studio():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("motion_studio", ROOT.parent / "MotionStudio" / "studio.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+async def motion_studio(req):
+    route = "/" + req.match_info["asset"]
+    if req.method == "POST":
+        if req.headers.get("Origin") != f"{req.scheme}://{req.host}" or req.headers.get("X-Studio") != "1":
+            raise web.HTTPForbidden()
+        if not 0 < (req.content_length or 0) <= 150000000:
+            raise web.HTTPBadRequest()
+    module = await asyncio.to_thread(load_motion_studio)
+    try:
+        if req.method == "POST":
+            body, mime = await asyncio.to_thread(module.write, route, await req.read())
+        else:
+            body, mime = await asyncio.to_thread(module.read, route)
+    except KeyError:
+        raise web.HTTPNotFound()
+    except Exception as exc:
+        raise web.HTTPBadRequest() from exc
+    return web.Response(body=body, headers={"Content-Type": mime})
+
+
 def build_app(comfy_override=None):
     state = App(comfy_override)
     app = web.Application(client_max_size=300 * 1024 * 1024)
+    if MOTION_ENABLED:
+        app.router.add_get("/motion/{asset:.*}", motion_studio)
+        app.router.add_post("/motion/{asset:.*}", motion_studio)
     app[APP_STATE] = state
     app.on_startup.append(state.start)
     app.on_cleanup.append(state.stop)
@@ -8567,6 +8862,8 @@ def build_app(comfy_override=None):
         web.post("/api/refmodes/describe", state.h_reflab_describe),
         web.get("/api/voice/status", state.h_voice_status),
         web.get("/api/voice/drama3/status", state.h_drama3_status),
+        web.get("/api/voice/drama3/catalog", lambda _req: web.json_response(voicelab.DRAMA3_FILES)),
+        web.post("/api/voice/drama3/local", state.h_drama3_local),
         web.get("/api/voice/drama3/download", state.h_drama3_download_status),
         web.post("/api/voice/drama3/download", state.h_drama3_download),
         web.post("/api/voice/drama3/download/cancel", state.h_drama3_download_cancel),
@@ -8607,6 +8904,7 @@ def build_app(comfy_override=None):
         web.post("/api/open-driver-page", state.h_open_driver),
         web.post("/api/dmad/open", state.h_open_dmad),
         web.post("/api/results/open", state.h_results_open),
+        web.post("/api/results/output-folder", state.h_output_folder_set),
         web.post("/api/results/project", state.h_project_results_set),
         web.post("/api/dmad/folder", state.h_dmad_folder),
         web.post("/api/dmad/install", state.h_dmad_install),
@@ -8651,6 +8949,9 @@ def build_app(comfy_override=None):
         web.post("/api/icons/video", state.h_icons_video),
         web.post("/api/icons/run", state.h_icons_run),
         web.post("/api/icons/open", state.h_icons_open),
+        web.get("/api/icons/frame", state.h_icons_frame),
+        web.post("/api/icons/frames", state.h_icons_frames),
+        web.post("/api/icons/rebuild_sprite", state.h_icons_rebuild_sprite),
         web.get("/api/version", lambda _req: web.json_response({"version": APP_VERSION,
                                                                  "built": build_stamp()})),
         web.post("/api/nodes/install", state.h_nodes_install),
@@ -8664,6 +8965,7 @@ def build_app(comfy_override=None):
         web.get("/api/nodes", state.h_nodes),
         web.get("/api/models/files", state.h_models_files),
         web.post("/api/models/pick", state.h_models_pick),
+        web.post("/api/models/local", state.h_local_models),
         web.get("/api/models/compat", state.h_models_compat),
         web.post("/api/loras/custom/mode", state.h_loras_custom_mode),
         web.post("/api/loras/strength", state.h_lora_strength),

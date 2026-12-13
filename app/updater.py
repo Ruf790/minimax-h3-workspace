@@ -31,12 +31,30 @@ def parse(v):
 async def check(session):
     """{"available": bool, "current", "version", "url", "asset", "size", "sha256"}; never raises (no internet is normal)."""
     out = {"available": False, "current": APP_VERSION}
+    rel = None
     try:
         async with session.get(API, headers=HEADERS, timeout=aiohttp.ClientTimeout(total=15)) as r:
-            if r.status != 200:
+            if r.status == 200:
+                rel = await r.json()
+            elif r.status in (403, 429):
+                # GitHub API rate limit: fall back to /releases/latest redirect (no API quota used)
+                async with session.get(f"https://github.com/{REPO}/releases/latest", headers={"User-Agent": "Minimax-H3-Workspace"},
+                                       allow_redirects=False, timeout=aiohttp.ClientTimeout(total=15)) as r2:
+                    loc = r2.headers.get("Location", "")
+                    m = re.search(r"/releases/tag/(v?[\d.]+)$", loc)
+                    if m:
+                        tag = m.group(1)
+                        new, cur = parse(tag), parse(APP_VERSION)
+                        if new and cur and new > cur:
+                            out.update(available=True, version=".".join(map(str, new)),
+                                       url=f"https://github.com/{REPO}/releases/tag/{tag}",
+                                       asset=f"{DOWNLOAD_PREFIX}{tag}/{ASSET}", size=0, sha256="")
+                        return out
                 out["failed"] = f"GitHub ответил {r.status}"
                 return out
-            rel = await r.json()
+            else:
+                out["failed"] = f"GitHub ответил {r.status}"
+                return out
     except Exception:
         out["failed"] = "GitHub не отвечает"
         return out

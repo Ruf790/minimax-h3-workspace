@@ -499,6 +499,27 @@ def parse_flags(text):
     return out, ""
 
 
+def local_output_from_argv(argv):
+    """Read absolute paths advertised by a locally running external ComfyUI."""
+    paths = {}
+    for index, arg in enumerate(argv):
+        flag, equal, value = arg.partition("=")
+        if flag in ("--base-directory", "--output-directory"):
+            if not equal and index + 1 < len(argv):
+                value = argv[index + 1]
+            if value and not value.startswith("--"):
+                paths[flag] = Path(value)
+    if "--output-directory" in paths:
+        output = paths["--output-directory"]
+        return output if output.is_absolute() else None
+    if "--base-directory" in paths:
+        base = paths["--base-directory"]
+        return base / "output" if base.is_absolute() else None
+    if argv and (script := Path(argv[0])).is_absolute() and script.name.lower() == "main.py":
+        return script.parent / "output"
+    return None
+
+
 class ComfyProcess:
     def __init__(self, comfy_root, log_path, extra_args=(), gpu_uuid=""):
         self.root = Path(comfy_root)
