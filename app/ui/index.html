@@ -3554,9 +3554,18 @@ function previewPanel(el, st, opts) {
     </div>
     <button class="go"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4z"/></svg>Сгенерировать</button>
     <button class="stop" hidden><i></i>Остановить генерацию</button>
+    <label class="own-batch" hidden style="display:flex;gap:8px;align-items:center;justify-content:center;font-size:13px;margin-top:8px">Пакет:
+      <input type="number" class="own-batch-n" min="1" max="20" step="1" value="1" style="width:64px"> <span class="hint own-batch-h">один ролик</span></label>
     <div class="cloud-line" hidden>☁ Генерация пойдёт в облако <b>RunningHub</b> (переключить — в разделе «Настройки»)</div>
     <div class="status"></div>`;
   const frame = $('.frame', el), go = $('.go', el), stopB = $('.stop', el), status = $('.status', el);
+  /* own build: «Пакет» — the same task N times with other seeds (as SwarmUI's Images count); not for the scene studios */
+  const batchBox = $('.own-batch', el), batchIn = $('.own-batch-n', el);
+  const batchN = () => batchBox.hidden ? 1 : Math.max(1, Math.min(20, Math.round(+batchIn.value) || 1));
+  const batchHint = () => { const n = batchN(); $('.own-batch-h', el).textContent = n === 1 ? 'один ролик'
+    : st.seedFixed && st.seed ? `${n} шт. · seed ${st.seed}, +1, +2…` : `${n} шт. · каждый со своим случайным seed`; };
+  batchBox.hidden = !(opts.real && !opts.tag && !opts.noBatch);
+  batchIn.oninput = batchHint; batchHint();
   if (opts.compactPreview) {
     const tools = document.createElement('div');
     tools.className = 'lip-preview-tools';
@@ -3627,13 +3636,18 @@ function previewPanel(el, st, opts) {
     save: ['Сохраняем файл…', 0.98, 'сохранение'],
   };
   const goText = () => opts.goLabel ? opts.goLabel() : 'Сгенерировать';
-  async function realStart(source) {
+  async function realStart(source, copy = null) {
     const meta = opts.meta();
     go.disabled = true; generationSubmitting(go, true, 'queueable'); if (!run) status.textContent = 'Отправляем задание в ComfyUI…';
     if (source) generationSubmitting(source, true);
     let res;
     try {
-      const r = await fetch(opts.real.url, { method: 'POST', body: await opts.real.form() });
+      const body = await opts.real.form();
+      if (copy !== null && body instanceof FormData) {   // «Пакет»: the fixed seed counts up, otherwise every copy gets its own
+        if (st.seedFixed && st.seed && /^\d+$/.test(String(st.seed))) body.set('seed', String(BigInt(st.seed) + BigInt(copy)));
+        else body.set('seed', String(Math.floor(Math.random() * 2 ** 40)));
+      }
+      const r = await fetch(opts.real.url, { method: 'POST', body });
       const txt = await r.text();
       try { res = JSON.parse(txt); } catch { res = { error: txt }; }
       if (!r.ok) throw new Error(res.error || r.statusText);
@@ -3759,7 +3773,15 @@ function previewPanel(el, st, opts) {
     const err = opts.validate(); if (err) { status.textContent = err; return; }
     if (API) {
       if (!opts.real) { status.textContent = 'Этот режим ещё не подключён к ComfyUI — пока работает «Image-to-Video»'; return; }
-      return realStart(source);
+      const n = batchN();
+      if (n === 1) return realStart(source);
+      return (async () => {
+        for (let k = 0; k < n; k++) {
+          status.textContent = `Пакет: отправляем ${k + 1} из ${n}…`;
+          await realStart(k === n - 1 ? source : null, k);
+        }
+        toast(`Пакет: ${n} заданий в очереди. Готовые ролики появятся в Библиотеке`);
+      })();
     }
     const [w, h] = resFor(st.aspect, st.q);
     live.width = 480; live.height = Math.round(480 * h / w);
@@ -5022,6 +5044,43 @@ function studioSettingsPanel(mode, onSteps) {
     + '<section class="studio-group"><b>LoRA</b><div class="studio-loras"></div><div class="studio-custom"></div></section>'
     + '<section class="studio-group"><b>Параметры генерации</b><div class="studio-presets"></div></section></div>';
   const content = $('.studio-content', panel), status = $('.studio-status', panel);
+  {   // own build: named presets of these settings, as in SwarmUI
+    const box = document.createElement('section');
+    box.className = 'studio-group own-presets';
+    box.innerHTML = '<b>Пресеты</b><div class="own-preset-row" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">'
+      + '<select class="own-preset-pick" style="min-width:160px"></select>'
+      + '<button type="button" class="btn mini own-preset-apply">Применить</button>'
+      + '<button type="button" class="btn mini own-preset-del">Удалить</button></div>'
+      + '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px">'
+      + '<input class="own-preset-name" maxlength="60" placeholder="Название, например «Рыжик 48 fps»" style="flex:1;min-width:180px">'
+      + '<button type="button" class="btn mini own-preset-save">Сохранить текущие</button></div>'
+      + '<p class="hint" style="margin:6px 0 0">Пресет запоминает всё в этой панели: модели, LoRA и их силу, шаги, сэмплер, планировщик' + (mode === 'long' || mode === 'clip' ? '' : ' и shift') + '.</p>';
+    content.prepend(box);
+    const pick = $('.own-preset-pick', box), nameIn = $('.own-preset-name', box);
+    const presetUrl = '/api/own/presets?mode=' + encodeURIComponent(mode);
+    const fill = names => {
+      pick.replaceChildren(...(names.length ? names.map(n => new Option(n, n)) : [new Option('Пресетов пока нет', '')]));
+      pick.disabled = $('.own-preset-apply', box).disabled = $('.own-preset-del', box).disabled = !names.length;
+    };
+    const call = async body => { const r = await postJSON(presetUrl, body); fill(r.names); return r; };
+    panel.addEventListener('toggle', () => { if (panel.open) fetch(presetUrl).then(r => r.json()).then(r => fill(r.names)).catch(() => {}); });
+    $('.own-preset-save', box).onclick = async () => {
+      const name = nameIn.value.trim(); if (!name) { nameIn.focus(); return; }
+      try { await call({ action: 'save', name }); pick.value = name; nameIn.value = ''; toast(`Пресет «${name}» сохранён`); } catch (e) { toast(e.message); }
+    };
+    $('.own-preset-apply', box).onclick = async () => {
+      if (!pick.value) return;
+      try {
+        await call({ action: 'apply', name: pick.value }); const chosen = pick.value;
+        toast(`Пресет «${chosen}» применён`);
+        panel.open = false; setTimeout(() => { panel.open = true; }, 0);   // the panel reads the settings again
+      } catch (e) { toast(e.message); }
+    };
+    $('.own-preset-del', box).onclick = async () => {
+      if (!pick.value) return; const name = pick.value;
+      try { await call({ action: 'delete', name }); toast(`Пресет «${name}» удалён`); } catch (e) { toast(e.message); }
+    };
+  }
   const read = async (suffix = '') => {
     const response = await fetch(url + suffix);
     if (!response.ok) throw new Error(await response.text());
@@ -5134,7 +5193,7 @@ function studioSettingsPanel(mode, onSteps) {
       $$('.studio-models, .studio-loras, .studio-presets', content).forEach(group => group.replaceChildren());
       data.models.forEach(model => $(model.role.endsWith('_lora') || model.role === 'action_dmad' ? '.studio-loras' : '.studio-models', content).append(fileRow(model)));
       const titles = { main: 'Основной проход', pika: 'С Pika', draft: 'Черновик', quality: 'Без Pika', loras: 'Сила LoRA' };
-      const labels = { steps: 'Шаги', split: 'Шаг перехода ко второму проходу', strength: 'Сила LoRA', sampler: 'Сэмплер', scheduler: 'Планировщик' };
+      const labels = { steps: 'Шаги', split: 'Шаг перехода ко второму проходу', strength: 'Сила LoRA', sampler: 'Сэмплер', scheduler: 'Планировщик', shift: 'Shift видео', shift_audio: 'Shift звука' };
       data.models.forEach(model => { labels[model.role + '_strength'] = model.title; });
       const options = { sampler: data.samplers, scheduler: data.schedulers };
       for (const [preset, defaults] of Object.entries(data.presets)) {
@@ -5154,9 +5213,9 @@ function studioSettingsPanel(mode, onSteps) {
             [...new Set([...options[key], ...(current ? [current] : [])])].forEach(value => control.append(new Option(value, value)));
           } else {
             control.type = 'number';
-            const steps = key === 'steps' || key === 'split';
-            control.min = steps ? 1 : -10;
-            control.max = steps ? 100 : 10;
+            const steps = key === 'steps' || key === 'split', shift = key === 'shift' || key === 'shift_audio';
+            control.min = steps ? 1 : shift ? 0.1 : -10;
+            control.max = steps ? 100 : shift ? 30 : 10;
             control.step = steps ? 1 : 'any';
             control.placeholder = fallback == null ? 'По графу' : String(fallback);
           }

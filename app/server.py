@@ -236,6 +236,11 @@ VIDEO_PRESETS = {
     "action": {"main": {"steps": 12, "split": 8, "sampler": "euler", "scheduler": "simple"}},
     "actionsc": {"main": {"steps": None, "sampler": None, "scheduler": "simple"}},
 }
+for _presets in VIDEO_PRESETS.values():   # own build: the flow shift of MiniMaxH3SigmaShift, as in SwarmUI (None = as the graph has it)
+    for _values in _presets.values():
+        if "sampler" in _values or "steps" in _values:
+            _values.update(shift=None, shift_audio=None)
+SHIFT_KEYS = ("shift", "shift_audio")
 
 
 def video_settings_spec(mode):
@@ -364,9 +369,54 @@ class App:
                         node["inputs"]["step"] = split
                     elif node["class_type"] == "SelfLiftH3Sampler":
                         node["inputs"]["transition_step"] = split
+        shifts = {k: sampling.pop(k) for k in SHIFT_KEYS if k in sampling}
+        if shifts:
+            for node in graph.values():
+                if node.get("class_type") == "MiniMaxH3SigmaShift":
+                    if "shift" in shifts:
+                        node["inputs"]["shift_video"] = shifts["shift"]
+                    if "shift_audio" in shifts:
+                        node["inputs"]["shift_audio"] = shifts["shift_audio"]
         if sampling:
             wf.tune_sampling(graph, **sampling)
         return meta
+
+    def store_video_settings(self, mode, latest):
+        if mode == "long":
+            self.config.update(studio_settings=latest)
+        else:
+            workspaces = dict(self.config.get("video_workspaces") or {})
+            workspaces[mode] = latest
+            self.config.update(video_workspaces=workspaces)
+
+    async def h_own_presets(self, req):
+        """Own build: named presets of a video mode's «Настройки графа» (models, LoRA strengths, steps, sampler, shift…), as in SwarmUI."""
+        mode = req.query.get("mode", "")
+        if mode not in VIDEO_MODES:
+            raise web.HTTPBadRequest(text="Неизвестный видеораздел.")
+        everything = dict(self.config.get("own_presets") or {})
+        presets = dict(everything.get(mode) or {})
+        if req.method == "POST":
+            body = await req.json()
+            action, name = body.get("action"), str(body.get("name") or "").strip()[:60]
+            if not name:
+                raise web.HTTPBadRequest(text="Введите название пресета.")
+            if action == "save":
+                current = self.video_settings(mode)
+                presets[name] = {"models": dict(current.get("models") or {}), "tuning": dict(current.get("tuning") or {})}
+            elif action == "apply":
+                if name not in presets:
+                    raise web.HTTPNotFound(text="Такого пресета нет.")
+                latest = dict(self.video_settings(mode))
+                latest.update(models=dict(presets[name].get("models") or {}), tuning=dict(presets[name].get("tuning") or {}))
+                self.store_video_settings(mode, latest)
+            elif action == "delete":
+                presets.pop(name, None)
+            else:
+                raise web.HTTPBadRequest(text="Неизвестное действие.")
+            everything[mode] = presets
+            self.config.update(own_presets=everything)
+        return web.json_response({"names": sorted(presets, key=str.casefold)})
 
     def studio_project_folder(self, project):
         project_id = project["id"]
@@ -4693,6 +4743,8 @@ class App:
                             values[key] = value
                         elif (key == "strength" or key.endswith("_strength")) and -10 <= float(value) <= 10:
                             values[key] = float(value)
+                        elif key in SHIFT_KEYS and 0 < float(value) <= 30:
+                            values[key] = float(value)
                         elif (key == "sampler" and value in samplers) or (key == "scheduler" and value in schedulers):
                             values[key] = value
                         else:
@@ -4705,12 +4757,7 @@ class App:
                 latest["models"] = picks
             else:
                 latest["tuning"] = tuning
-            if mode == "long":
-                self.config.update(studio_settings=latest)
-            else:
-                workspaces = dict(self.config.get("video_workspaces") or {})
-                workspaces[mode] = latest
-                self.config.update(video_workspaces=workspaces)
+            self.store_video_settings(mode, latest)
             return web.json_response({"ok": True})
 
         role = req.query.get("role")
@@ -9924,6 +9971,8 @@ def build_app(comfy_override=None):
         web.get("/api/long/state", state.h_long_state),
         web.get("/api/long/settings", state.h_studio_settings),
         web.post("/api/long/settings", state.h_studio_settings),
+        web.get("/api/own/presets", state.h_own_presets),
+        web.post("/api/own/presets", state.h_own_presets),
         web.get("/api/long/project", state.h_long_project),
         web.post("/api/long/project", state.h_long_project),
         web.get("/api/long/ref/{run}/{name}", state.h_long_ref),
