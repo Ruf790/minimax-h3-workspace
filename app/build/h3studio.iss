@@ -1,7 +1,7 @@
 ﻿; Inno Setup script: ISCC.exe app\build\h3studio.iss  (after the PyInstaller build)
 #define AppName "Minimax H3 Workspace"
 #ifndef AppVersion
-#define AppVersion "2.7.6"
+#define AppVersion "2.7.7"
 #endif
 #define AppExe "MinimaxH3Workspace.exe"
 #ifndef AppDist
@@ -41,7 +41,7 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 
 [Files]
 ; the maker's own settings, library and keys live in dist\...\data: never ship or overwrite them
-Source: "{#AppDist}\*"; DestDir: "{app}"; Excludes: "data,data\*,data_location.txt"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#AppDist}\*"; DestDir: "{app}"; Excludes: "\data,\data\*,\data_location.txt"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 Source: "..\..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
 

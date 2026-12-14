@@ -171,7 +171,7 @@ QUEUE_FILE = DATA_DIR / "queue.json"
 WORKFLOWS_DIR = DATA_DIR / "workflows"
 REFMODES_FILE = DATA_DIR / "refmodes.json"   # Reference Mode cards (see refmodes.py); their files are in REFMODES_DIR
 REFMODES_DIR = DATA_DIR / "refmodes"
-MAX_SECONDS = 25.0  # H3 itself is made for up to 15 s; longer clips are allowed, quality is the user's call
+MAX_SECONDS = 30.0  # H3 itself is made for up to 15 s; longer clips are allowed, quality is the user's call
 
 CLIENT_ID = "h3studio-" + uuid.uuid4().hex[:8]
 
@@ -1474,10 +1474,20 @@ class App:
         return web.json_response({"ok": True})
 
     def model_hint(self, mode, text):
-        """After a ComfyUI error that smells like a wrong model file: say which models of this mode to check."""
-        if not re.search(r"shape|size|conv|dtype|mat1|mat2|cannot be|expected|mismatch|tensor|dimension|state_dict|missing key|unexpected key|invalid", text or "", re.I):
-            return ""
+        """After a ComfyUI error that smells like a wrong model file or NVFP4/VRAM failure: say clearly what to do."""
+        txt = text or ""
         roles = catalog.MODE_ROLES.get(mode, [])
+        if re.search(r"cudaErrorNotReady|device not ready|quant_ops|cuda.*error|out of memory", txt, re.I):
+            if any("nvfp4" in (self.model_names.get(r) or "").lower() for r in roles if r != "text_encoder"):
+                return ("\n\nПодсказка: сбой произошёл на модели NVFP4 (на длинных роликах 20–30 с квантование активаций может сбоить в CUDA).\n"
+                        "Что нужно сделать:\n"
+                        "• Для короткого ролика — уменьшите длительность до 15 секунд (или снизьте качество до 720p);\n"
+                        "• Для роликов 20–30 секунд — откройте «Настройки» → «Модели», в строке «Основная модель — Image-to-Video (FastH3)» "
+                        "нажмите «Другая версия» → выберите «обычная (int8)» (если её ещё нет на диске — нажмите «Докачать недостающие») либо используйте режимы «Экшн-видео» / «Длинное видео».")
+            if "out of memory" in txt.lower():
+                return "\n\nПодсказка: не хватило видеопамяти. Попробуйте снизить качество (например, с 1080p на 720p) или уменьшить длительность ролика."
+        if not re.search(r"shape|size|conv|dtype|mat1|mat2|cannot be|expected|mismatch|tensor|dimension|state_dict|missing key|unexpected key|invalid", txt, re.I):
+            return ""
         if not roles or not self.model_names:
             return ""
         picked = self.config.get("model_pick") or {}
@@ -5731,7 +5741,7 @@ class App:
         (dest / f"{name}_спрайт-лист.json").write_text(json.dumps(info, ensure_ascii=False, indent=2), encoding="utf-8")
 
         def upsert_lib(path, kind, sub):
-            existing = next((x for x in self.library if x.get("file", {}).get("type") == "local" and x["file"].get("path") == str(path)), None)
+            existing = next((x for x in self.library.items if x.get("file", {}).get("type") == "local" and x["file"].get("path") == str(path)), None)
             if existing:
                 existing["sub"] = sub
                 existing["date"] = datetime.now().isoformat(timespec="seconds")
@@ -6051,7 +6061,7 @@ class App:
             fast = min(30.0, max(0.5, fast)) if fast > 0 else 0.0
         pick_mode = form.get("pick_mode") if form.get("pick_mode") in ("uniform", "smart", "manual") else "uniform"
         stay = (mode == "image" or motion) and form.get("stay") == "1"   # end where the movement began
-        export_fps = num("export_fps", 0, 0, 24) if mode == "image" and not (motion or with_background or want["telegram"]) else 0
+        export_fps = num("export_fps", 0, 0, 30) if mode == "image" and not (motion or with_background or want["telegram"]) else 0
         if (export_fps or count or fast or slow > 1 or stay or pick_mode in ("smart", "manual")) and (want["webp"] or want["sprite"]):
             o["png"] = True
         graph, stages, need = wf.icons_api_graph(base, o)
@@ -6311,6 +6321,17 @@ class App:
                     chosen = thin_frames(frames_dir, name, total, keep, bool(ic.get("loop")) or faster)
                     frames = [frames[i] for i in chosen]
                     fps, picked = keep / dur, True
+            if frames and export_fps > wf.FPS:
+                # Repeat the selected frames rather than speeding up the original animation.
+                count_at_rate = round(len(frames) * export_fps / fps)
+                if count_at_rate > len(frames):
+                    indices = [i * len(frames) // count_at_rate for i in range(count_at_rate)]
+                    for new, old in reversed(list(enumerate(indices, 1))):
+                        # Copy backwards so each source frame is still in its original slot.
+                        if new != old + 1:
+                            shutil.copyfile(frames_dir / f"{name}_{old + 1:04d}.png", frames_dir / f"{name}_{new:04d}.png")
+                    frames = [frames[i] for i in indices]
+                    fps, picked = float(export_fps), True
             if ic.get("sprite") and frames:
                 ff = self.ffmpeg()
                 if pick_mode == "manual":
