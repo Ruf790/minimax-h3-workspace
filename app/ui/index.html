@@ -741,6 +741,20 @@ details[open] summary::before{content:'－ '}
 .sum{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
 .sum small{display:block;font-size:11px;color:var(--dim);text-transform:uppercase;letter-spacing:.06em}
 .sum b{font-size:14px}
+#lPreview{--lip-preview-height:38vh;--lip-ratio:1;gap:8px;min-width:0}
+#lPreview .lip-preview-tools{display:flex;align-items:center;justify-content:space-between;gap:6px 12px;flex-wrap:wrap;padding:7px 9px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+#lPreview .lip-scale{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:12px}
+#lPreview .lip-scale input{width:clamp(65px,11vw,145px);accent-color:var(--accent)}
+#lPreview .screen{min-height:0;padding:8px}
+#lPreview .frame{width:min(100%,calc(var(--lip-preview-height) * var(--lip-ratio))) !important;max-height:var(--lip-preview-height)}
+#lPreview .summary{grid-template-columns:repeat(auto-fit,minmax(min(100%,98px),1fr));gap:5px}
+#lPreview .sum{padding:5px 8px}
+#lPreview .sum small{font-size:10px}
+#lPreview .sum b{font-size:12px}
+#lPreview .pbox{padding:9px 10px;margin:0}
+#lPreview .go,#lPreview .generation-actions .btn{font-size:13px;padding:9px 12px;min-height:36px;border-radius:10px}
+#lPreview .stop{width:auto;margin:0 0 0 auto;padding:6px 10px;min-height:30px;border-radius:8px;font-size:12px}
+#lPreview .status:empty{display:none}
 .go{width:100%;padding:16px;border-radius:14px;background:var(--grad);color:#fff;font-weight:800;font-size:15.5px;display:flex;align-items:center;justify-content:center;gap:10px;box-shadow:0 12px 30px rgba(var(--accent-rgb),.35);transition:.15s}
 .go:hover{transform:translateY(-1px);box-shadow:0 16px 36px rgba(var(--accent-rgb),.45)}
 .go:disabled{opacity:.6;transform:none;cursor:default}
@@ -1026,7 +1040,103 @@ img.pr-media{object-position:center 38%}
 .ic-agent-host:not(.show-history)>.ag-hist{display:none}
 .ic-chat-open>.preview{position:static;min-width:0}
 #view-icons .ic-chat-open .ag-open,#view-icons .ic-chat-open .ag-edit-box{display:none!important}
-.ic-prompt-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.ic-prompt-layout{display:grid;grid-template-columns:clamp(190px,24%,260px) minmax(0,1fr);gap:16px;align-items:start}
+.ic-prompt-editor{display:grid;gap:12px;min-width:0}
+.ic-prompt-layout .ic-drop{width:100%;height:auto;aspect-ratio:var(--ic-image-ratio,1);min-height:110px;max-height:440px}
+.ic-prompt-layout--telegram{grid-template-columns:170px minmax(0,1fr)}
+.ic-prompt-layout--telegram .ic-drop{height:170px}
+.ic-prompt-layout--telegram>section{grid-column:2}
+.ic-prompt-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:8px;width:min(100%,430px)}
+.ic-prompt-actions>:not(.btn){grid-column:1 / -1}
+.ic-prompt-actions>.btn{display:flex;justify-content:center;align-items:center;justify-self:stretch;margin:0;min-width:0;min-height:40px;padding:7px 12px;white-space:normal;text-align:center}
+.ic-prompt-actions>.btn[hidden]{display:none!important}
+.ic-prompt-actions .ag-open{animation:none;box-shadow:none}
+.ic-prompt-actions .ag-open.busy{animation:agpulse 1s ease-in-out infinite}
+.ic-prompt-actions [data-ic-undo]{grid-column:1 / -1;justify-self:start;min-height:32px}
+.ic-gen-controls{padding:14px;border:1px solid color-mix(in srgb,var(--accent) 45%,var(--line));border-radius:15px;background:linear-gradient(145deg,var(--accent-soft),transparent 75%),var(--bg-2)}
+.ic-prompt-layout>.ic-gen-controls{grid-column:1 / -1}
+.ic-gen-controls h3{margin:0 0 12px;font-size:15px;color:var(--text)}
+.ic-gen-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,125px),1fr));gap:10px;align-items:start}
+.ic-gen-fields .fld{margin:0;min-width:0;color:var(--text);font-weight:600}
+.ic-gen-fields .dl-in{min-width:0;min-height:38px;border-color:var(--line-2);background-color:var(--surface);font-weight:500}
+.ic-gen-fields .dl-in:focus{border-color:var(--accent)}
+.ic-rate-choices,.ic-gen-options{display:flex;gap:5px;flex-wrap:wrap}
+.ic-rate-choices .btn{padding:4px 7px;font-size:11px}
+.ic-rate-choices .btn[aria-pressed="true"]{color:var(--accent);border-color:var(--accent);background:var(--accent-soft)}
+.ic-gen-options{gap:8px;margin-top:12px;padding-top:11px;border-top:1px solid var(--line)}
+.ic-gen-toggle{position:relative;display:inline-grid;grid-template-columns:34px minmax(0,1fr);align-items:center;gap:10px;min-height:37px;padding:7px 10px;border:1px solid var(--line);border-radius:10px;color:var(--text);font-size:12px;cursor:pointer}
+.ic-gen-toggle:has(input:checked){border-color:var(--accent);background:var(--accent-soft)}
+.ic-gen-toggle input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.ic-toggle-track{position:relative;width:34px;height:20px;border:1px solid var(--line-2);border-radius:12px;background:var(--surface)}
+.ic-toggle-track::before{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:var(--muted);transition:transform .15s}
+.ic-edge-controls{margin-top:14px}
+.ic-edge-line{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.ic-edge-line .ic-gen-toggle{white-space:nowrap}
+.ic-edge-colors{display:flex;align-items:center;gap:6px;flex-wrap:wrap;border:0;min-width:0;margin:0;padding:0}
+.ic-edge-colors .btn{position:relative;display:inline-flex;align-items:center;gap:6px;min-height:37px;white-space:nowrap}
+.ic-edge-colors input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+.ic-edge-colors .btn:has(input:checked){border-color:var(--accent);background:var(--accent-soft);color:var(--text)}
+.ic-edge-colors .btn:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
+.ic-edge-colors:disabled{opacity:.55}
+.ic-edge-swatch{width:10px;height:10px;border-radius:50%;background:var(--swatch);flex:none}
+.ic-gen-toggle input:checked + .ic-toggle-track{background:var(--accent);border-color:var(--accent)}
+.ic-gen-toggle input:checked + .ic-toggle-track::before{transform:translateX(14px);background:white}
+.ic-gen-toggle input:focus-visible + .ic-toggle-track{outline:2px solid var(--accent);outline-offset:3px}
+.ic-export{display:grid;gap:14px}
+.ic-export .card-h,.ic-export .card-h h3{margin:0}
+.ic-export-formats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,184px),1fr));gap:8px}
+.ic-export-formats .ic-gen-toggle{align-items:start;padding:10px}
+.ic-wrap .ic-export-formats .ic-gen-toggle input{width:100%;height:100%}
+.ic-export-format-text{display:grid;gap:4px}
+.ic-export-choice legend{padding:0;margin-bottom:7px;font-size:12px;font-weight:600;color:var(--text)}
+.ic-export-choice .btn{white-space:normal}
+.ic-export-section{display:grid;gap:8px;padding-top:12px;border-top:1px solid var(--line)}
+.ic-export-fields{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
+.ic-export-fields .dl-in{width:100%}
+.three-settings{display:grid;gap:12px}
+.three-settings .card-h,.three-settings .card-h h3{margin:0}
+.three-settings .dl-in{background-color:var(--surface);border-color:var(--line-2);min-height:38px;max-width:100%}
+.three-settings .dl-in:focus{border-color:var(--accent)}
+.three-options{display:flex;gap:6px;flex-wrap:wrap}
+.three-options .btn{min-height:36px;white-space:normal}
+.three-options .btn[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);color:var(--text)}
+.three-settings .ic-gen-toggle{justify-self:start}
+.lib-model-preview{display:grid;place-items:center;aspect-ratio:16/10;overflow:hidden;background:var(--bg-1);color:var(--muted)}
+.lib-model-preview img{width:100%;height:100%;min-height:0;object-fit:contain}
+.three-jobs{display:grid;gap:8px;margin:10px 0}
+.three-jobs[hidden]{display:none}
+.three-job{display:grid;gap:6px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg-1)}
+.three-job-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.three-job .q-big{margin:0}
+.td-wrap .three-settings .ic-gen-toggle input{width:100%;height:100%}
+.ic-seed-layout{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));align-items:start;gap:14px}
+.ic-seed-fields{align-items:end;grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr))}
+.ic-seed-fields .ic-seed-last{justify-self:start}
+.ic-seed-render .ic-gen-options{margin:0;padding:0;border:0}
+.ic-seed-render .hint{display:block;margin-top:8px}
+.ic-workflow-info{margin:0 0 12px}
+.ic-workflow-info>summary{display:inline-flex;gap:10px;list-style:none;cursor:pointer}
+.ic-workflow-info>summary::after{content:"⌄"}
+.ic-workflow-info[open]>summary::after{transform:rotate(180deg)}
+.ic-workflow-body{display:grid;gap:10px;margin-top:8px;padding:12px;border:1px solid var(--line-2);border-radius:12px;background:var(--bg-2)}
+.ic-workflow-body ul{display:grid;gap:5px;padding-left:16px;color:var(--muted);font-size:12px;overflow-wrap:anywhere}
+.ic-workflow-body li b{color:var(--text)}
+.ic-workflow-body .btn{justify-self:start}
+.ic-model-rows{display:grid;gap:7px;margin-bottom:10px}
+.ic-model-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px 12px;padding:9px 10px;border:1px solid var(--line);border-radius:10px}
+.ic-model-row h4{margin:0 0 4px;font-size:13px;color:var(--text)}
+.ic-model-file{line-height:1.4;overflow-wrap:anywhere}
+.ic-model-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:5px}
+.ic-model-picker{grid-column:1 / -1;display:grid;gap:6px}
+.ic-model-picker select{min-width:0;width:100%}
+@media(max-width:650px){.ic-model-row{grid-template-columns:minmax(0,1fr)}.ic-model-actions{justify-content:flex-start}}
+.ic-gen-fields [hidden],.ic-gen-options[hidden],.ic-gen-controls .hint[hidden]{display:none!important}
+@media(max-width:680px){
+  .ic-prompt-layout{grid-template-columns:minmax(0,1fr)}
+  .ic-prompt-layout .ic-drop{width:min(100%,240px)}
+  .ic-prompt-layout--telegram>section{grid-column:1 / -1}
+  .ic-gen-fields .ic-gen-size{grid-column:1 / -1}
+}
 .ag-use-icon{display:none!important}
 .ic-agent-host .ag-use-icon{display:inline-flex!important}
 .vl-fish-pane{min-width:0}
@@ -1692,7 +1802,7 @@ dialog.prompt-detail{width:min(720px,calc(100vw - 32px))}
           <div class="card rh-conn" id="rhLipConn" hidden style="margin-bottom:16px"></div>
           <div class="card">
             <div class="card-h"><h3><span class="n">1</span>Аудио</h3><span class="hint">голос, песня или диалог</span></div>
-            <label class="audio-empty" id="aDrop">
+            <label class="audio-empty" id="aDrop" role="button" tabindex="0">
               <input type="file" accept="audio/*" hidden id="aFile">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
               <b>Загрузите аудио</b>
@@ -2103,6 +2213,9 @@ dialog.prompt-detail{width:min(720px,calc(100vw - 32px))}
           <button class="chip" data-f="action">Экшн</button>
           <button class="chip" data-f="long">Длинное</button>
           <button class="chip" data-f="custom">Свои</button>
+          <button class="chip" data-f="td">3D</button>
+          <button class="chip" data-f="voicelab">Voice Lab</button>
+          <button class="chip" data-f="icons">2D Animation</button>
           <button class="chip" data-f="fav">★ Избранное</button>
         </div>
         <select id="libProject" class="dl-in" aria-label="Проект в Библиотеке"><option value="">Все результаты</option></select>
@@ -2443,7 +2556,7 @@ equirements.txt</code><br>
         <button class="btn" id="vwMont" title="Добавить это видео в список файлов Монтажа">В монтаж</button>
         <button class="btn" id="vwUp" title="Увеличить разрешение и добавить чёткости (SeedVR2). Долго: минуты на каждые несколько секунд видео">Увеличить видео…</button>
         <button class="btn pri" id="vwContinue" hidden>Продолжить это видео</button>
-        <button class="btn" id="vwSeed" hidden>Зафиксировать seed этого видео</button>
+        <button class="btn" id="vwSeed" hidden>Скопировать сид этого видео</button>
         <button class="btn" id="vwFav">В избранное</button>
         <button class="btn danger" id="vwDel">Удалить</button>
       </div>
@@ -3315,6 +3428,36 @@ function referenceAgentPrompt(text, cards) {
   if (!prompt || /(?:прикрепи(?:те)?|пришли(?:те)?|подтверди(?:те)?|please\s+(?:attach|upload|confirm)|could you\s+(?:attach|upload|confirm))/iu.test(prompt)) return '';
   return cards.some(card => RMODE.mentioned(card, prompt)) ? prompt : '';
 }
+async function readAgentEvents(response, onEvent) {
+  if (!response.ok) throw new Error(await response.text());
+  const reader = response.body.getReader(), decoder = new TextDecoder();
+  let buffer = '', timer;
+  try {
+    for (;;) {
+      const { value, done } = await Promise.race([
+        reader.read(),
+        new Promise((_, reject) => {
+          timer = setTimeout(() => reject(new Error('Модель перестала присылать ответ. Отправьте запрос ещё раз.')), 120000);
+        })
+      ]).finally(() => clearTimeout(timer));
+      if (done) throw new Error('Соединение закрылось до завершения ответа модели.');
+      buffer += decoder.decode(value, { stream: true });
+      let separator;
+      while ((separator = /\r?\n\r?\n/.exec(buffer))) {
+        const line = buffer.slice(0, separator.index).trim();
+        buffer = buffer.slice(separator.index + separator[0].length);
+        if (!line.startsWith('data:')) continue;
+        const event = JSON.parse(line.slice(5));
+        if (event.type === 'done') return;
+        if (event.type === 'error') throw new Error(event.message);
+        onEvent(event);
+      }
+    }
+  } finally {
+    reader.cancel().catch(() => {});
+  }
+}
+
 function assistKit(a, go, status) {
   const kit = { on: false, busy: false, last: '' };
   if (!a) return kit;
@@ -3334,29 +3477,18 @@ function assistKit(a, go, status) {
     const prog = f => { try { a.progress?.(f); } catch { /* the bar is optional */ } };
     prog(0.03);
     try {
-      const imgs = a.images ? await a.images() : [];
-      const ctx = Object.assign({ duration: a.dur ? a.dur() : null }, a.ctx ? a.ctx() : {});
+      const ctx = Object.assign({ duration: a.dur ? a.dur() : null }, a.ctx ? await a.ctx() : {});
+      const imgs = a.images ? await a.images(ctx) : [];
       const cards = ctx.image_refmodes || [];
       const content = idea + (a.extra ? await a.extra() : '');
       const ask = async text => {
         const r = await fetch('/api/agent/chat', { method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ target: tg(), ctx, think: 'fast', messages: [{ role: 'user', content: text, images: imgs, frames: 0 }] }) });
-        if (!r.ok) throw new Error(await r.text());
-        const reader = r.body.getReader(), dec = new TextDecoder(); let buf = '', result = '', err = '';
-        for (;;) {
-          const { value, done } = await reader.read(); if (done) break;
-          buf += dec.decode(value, { stream: true });
-          let k;
-          while ((k = buf.indexOf('\n\n')) >= 0) {
-            const line = buf.slice(0, k).trim(); buf = buf.slice(k + 2);
-            if (!line.startsWith('data:')) continue;
-            const ev = JSON.parse(line.slice(5));
-            if (ev.type === 'status') { status.textContent = ev.text; prog(0.12); }
-            else if (ev.type === 'delta') { result += ev.text; status.textContent = 'Агент пишет промпт… (' + result.length + ' симв.)'; prog(0.15 + 0.8 * (1 - Math.exp(-result.length / 500))); }
-            else if (ev.type === 'error') err = ev.message;
-          }
-        }
-        if (err) throw new Error(err);
+        let result = '';
+        await readAgentEvents(r, ev => {
+          if (ev.type === 'status') { status.textContent = ev.text; prog(0.12); }
+          else if (ev.type === 'delta') { result += ev.text; status.textContent = 'Агент пишет промпт… (' + result.length + ' симв.)'; prog(0.15 + 0.8 * (1 - Math.exp(-result.length / 500))); }
+        });
         return result;
       };
       text = await ask(content);
@@ -3421,6 +3553,21 @@ function previewPanel(el, st, opts) {
     <div class="cloud-line" hidden>☁ Генерация пойдёт в облако <b>RunningHub</b> (переключить — в разделе «Настройки»)</div>
     <div class="status"></div>`;
   const frame = $('.frame', el), go = $('.go', el), stopB = $('.stop', el), status = $('.status', el);
+  if (opts.compactPreview) {
+    const tools = document.createElement('div');
+    tools.className = 'lip-preview-tools';
+    tools.innerHTML = '<label class="lip-scale">Размер превью<input type="range" min="20" max="60" value="38" aria-label="Размер превью"></label>';
+    tools.append(stopB);
+    el.prepend(tools);
+    const scale = $('input', tools);
+    const key = 'h3-lipsync-preview-height';
+    const saved = Number(localStorage.getItem(key));
+    if (saved >= 20 && saved <= 60) scale.value = saved;
+    const applyScale = () => el.style.setProperty('--lip-preview-height', scale.value + 'vh');
+    scale.oninput = applyScale;
+    scale.onchange = () => localStorage.setItem(key, scale.value);
+    applyScale();
+  }
   const live = $('.live', el), hud = $('.live-hud', el), bar = $('.bar', el);
   const liveImg = $('.live-img', el), result = $('.result', el), wait = $('.wait', el), liveVid = $('.live-vid', el);
   const STEP_MS = 420;
@@ -3664,6 +3811,7 @@ function previewPanel(el, st, opts) {
     const effQ = st.effQ ? st.effQ() : st.q, [w, h] = resFor(st.aspect, effQ);
     if (!run) go.lastChild.textContent = goText();
     frame.style.aspectRatio = `${w}/${h}`;
+    if (opts.compactPreview) el.style.setProperty('--lip-ratio', w / h);
     frame.style.width = w >= h ? '100%' : `${Math.round(100 * w / h * 0.95)}%`;
     $('.res', frame).innerHTML = `<b>${w} × ${h}</b>${st.aspect} · ${effQ !== st.q ? 'черновик' : st.q}`;
     $('.s-res', el).textContent = `${w}×${h}`;
@@ -3963,12 +4111,25 @@ vUpd();
 const L = { aspect: '9:16', q: '1080p', refSize: 'max', start: 0, end: 0, dur0: 0, refs: 0, len: () => Math.max(0, L.end - L.start) };
 const MAX_LEN = 15, REC_LEN = 12;
 const RHL = { on: false };   // the Lipsync page can run on RunningHub (opened from the «Облако RunningHub» card)
+async function lipsyncAgentAudioNote(text = $('#lPrompt').value) {
+  if (!L.dur0 || !abuf) return '';
+  const note = '\n\n[Озвучка уже подключена. Сохрани указанный в запросе язык речи. Промпт пиши сразу, опираясь на озвучку.]';
+  if (/<d>\s*[^<]+<\/d>/i.test(text) || !AG.status?.speech_ready) return note;
+  try {
+    const result = await transcribeWav(wavSlice(abuf, L.start, L.end));
+    const words = result.text?.trim();
+    if (!words) return note;
+    const lang = (result.lang_name || result.lang || '').trim();
+    return note + `\n[Расшифровка озвучки${lang ? ' · распознанный язык: ' + lang : ''}. Слова из аудио: «${words}»]`;
+  } catch { return note; }
+}
 const lPrev = previewPanel($('#lPreview'), L, {
-  assist: { target: 'lipsync', field: () => $('#lPrompt'), dur: () => (L.dur0 ? L.len() : null) },
+  compactPreview: true,
+  assist: { target: 'lipsync', field: () => $('#lPrompt'), dur: () => (L.dur0 ? L.len() : null), extra: lipsyncAgentAudioNote },
   extraLabel: 'Проходы',
   extra: () => {
-    const [w, h] = resFor(L.aspect, L.q), s = QUALITY_ALL.find(x => x.id === L.q).px >= 1824 * 1024 ? 2 : 1.5;
-    return `${r32(w / s)}×${r32(h / s)} → ×${s}`;
+    const [w, h] = L.cw && L.ch ? [L.cw, L.ch] : resFor(L.aspect, L.q), s = QUALITY_ALL.find(x => x.id === L.q).px >= 1824 * 1024 ? 2 : 1.5;
+    return RHL.on ? `${r32(w / s)}×${r32(h / s)} → ×${s}` : `${r32(w / s)}×${r32(h / s)} → ${w}×${h}`;
   },
   passes: () => [8, 4],
   twoPass: true,
@@ -4094,7 +4255,8 @@ refsChanged();
 let actx, abuf, peaks = [], src, raf, playStart = 0;
 const wave = $('#wave'), cv = $('#waveCv'), selEl = $('#sel'), ph = $('#ph');
 const aFile = $('#aFile');
-$('#aChange').onclick = () => aFile.click();
+const chooseLipAudio = () => pickWorkflowFile(aFile, 'voice', true);
+$('#aChange').onclick = chooseLipAudio;
 $('#aRemove').onclick = () => {
   stop();
   abuf = null; peaks = []; undoStack = []; cut = null; audioName = '';
@@ -4105,6 +4267,16 @@ $('#aRemove').onclick = () => {
 };
 aFile.onchange = () => loadAudio(aFile.files[0]);
 const aDrop = $('#aDrop');
+aDrop.addEventListener('click', e => {
+  if (e.target === aFile) return;
+  e.preventDefault();
+  chooseLipAudio();
+});
+aDrop.addEventListener('keydown', e => {
+  if (e.target !== aDrop || !['Enter', ' '].includes(e.key)) return;
+  e.preventDefault();
+  chooseLipAudio();
+});
 aDrop.addEventListener('dragover', e => { e.preventDefault(); aDrop.classList.add('over'); });
 aDrop.addEventListener('dragleave', () => aDrop.classList.remove('over'));
 aDrop.addEventListener('drop', e => { e.preventDefault(); aDrop.classList.remove('over'); loadAudio(e.dataTransfer.files[0]); });
@@ -5666,7 +5838,7 @@ function renderGenerationControls() {
       const row = document.createElement('div'), next = document.createElement('button');
       row.className = 'generation-actions';
       next.type = 'button'; next.className = 'btn pri';
-      next.textContent = 'Сгенерировать ещё одну';
+      next.textContent = button.dataset.queueLabel || 'Сгенерировать ещё одну';
       next.title = 'Добавить следующую задачу в очередь';
       next.onclick = () => {
         if (!control.sending && control.jobs.size) {
@@ -5704,6 +5876,7 @@ function qHandle(m) {
     if (j.state !== 'done') chime();
     j.state = 'done'; j.took = j.t0 ? (performance.now() - j.t0) / 1000 : 0; j.itemId = (m.item || (m.items || [])[0] || {}).id;
     (m.items || [m.item]).forEach(it => { if (!LIB.some(x => x.id === it.id)) addToLib(normItem(it), new Date(it.date)); if (it.long && typeof RM !== 'undefined') [RM.long, RM.clip, RM.actionsc, RM.rhactionsc, RM.rhlong, RM.rhclip].forEach(r => { if (r && r.root._partDone) r.root._partDone(normItem(it)); }); });
+    if (m.td && libFilter === 'td' && $('#view-library').classList.contains('active')) renderLib();
     if (j.mode === 'upscale' && j.itemId && $('#view-queue').classList.contains('active') && $('#viewer').hidden) setTimeout(() => openViewer(j.itemId), 400);  // show before/after at once
     if (j.detached) toast(`Готово: ${MODE_NAME[j.mode] || 'видео'} — оно в Библиотеке`);
   } else if (m.type === 'error') { j.state = 'error'; j.msg = m.message; if (j.detached) toast('Задание не получилось: ' + m.message); if (j.tag && !j.tagDone) { j.tagDone = true; j.tag.fail?.(m.message); } }
@@ -5742,7 +5915,8 @@ function jobView(j) {
 function dockRender() {
   const act = QUEUE.filter(j => j.state === 'queued' || j.state === 'running');
   const j = act.find(x => x.state === 'running') || act[0], d = $('#dock');
-  const hide = !j || $('#view-queue').classList.contains('active') || !!document.querySelector('.view.active .pbox:not([hidden])') || !$('#viewer').hidden;
+  const hide = !j || $('#view-queue').classList.contains('active')
+    || !!document.querySelector('.view.active .pbox:not([hidden]), .view.active .three-jobs:not([hidden])') || !$('#viewer').hidden;
   d.hidden = hide; if (hide) return;
   const v = jobView(j);
   $('#dockL').textContent = `${MODE_NAME[j.mode] || 'Задание'} · ${v.label}` + (act.length > 1 ? ` · всего ${act.length}` : '');
@@ -5751,8 +5925,40 @@ function dockRender() {
   $('#dockChip').className = 'pbox-chip ' + v.lvl; d.className = 'dock ' + v.lvl; $('#dockTxt').textContent = v.txt;
 }
 $('#dock').onclick = () => goTo('queue');
+function renderThreeJobs() {
+  const active = QUEUE.filter(job => ['queued', 'running'].includes(job.state));
+  const jobs = active.filter(job => job.mode === 'td');
+  $$('[data-three-jobs]').forEach(panel => {
+    panel.hidden = !jobs.length;
+    if (!jobs.length) { panel.replaceChildren(); return; }
+    panel.innerHTML = jobs.map(job => {
+      const view = jobView(job);
+      const running = job.state === 'running', percent = Math.round(view.p * 100);
+      const remaining = job.step > 1 && job.max > job.step && job.stepT > job.step1T
+        ? (job.stepT - job.step1T) / 1000 / (job.step - 1) * (job.max - job.step) : 0;
+      const status = job.stopping ? 'Останавливаем…' : running
+        ? `${view.label} · ${percent}%${job.t0 ? ' · прошло ' + fmtTime((performance.now() - job.t0) / 1000) : ''}${remaining > 0 ? ' · на текущий этап осталось ≈ ' + fmtTime(remaining) : ''}`
+        : `В очереди · заданий впереди: ${active.indexOf(job)}`;
+      return `<div class="three-job"><div class="three-job-head"><b>${esc(job.prompt)}</b>
+        <button type="button" class="btn mini" data-stop-three="${esc(job.id)}" ${job.stopping ? 'disabled' : ''}>${running ? 'Остановить' : 'Убрать из очереди'}</button></div>
+        <div class="hint">${esc(status)}</div>
+        ${running ? `<div class="q-big ${view.lvl}" role="progressbar" aria-label="Прогресс 3D-задания" aria-valuenow="${percent}"><i style="width:${percent}%"></i></div>` : ''}
+        ${view.lvl === 'ok' ? '' : `<div class="hint">${esc(view.txt)}</div>`}</div>`;
+    }).join('');
+    panel.onclick = async event => {
+      const button = event.target.closest('[data-stop-three]');
+      const job = button && jobs.find(item => item.id === button.dataset.stopThree);
+      if (!job || job.stopping) return;
+      job.stopping = true;
+      qRender();
+      try { await postJSON('/api/interrupt', { prompt_id: job.id, only_job: true }); }
+      catch (err) { job.stopping = false; qRender(); toast(err.message); }
+    };
+  });
+}
 function qRender() {
   renderGenerationControls();
+  renderThreeJobs();
   dockRender();
   const act = QUEUE.filter(j => j.state === 'queued' || j.state === 'running');
   const badge = $('#qBadge'); badge.hidden = !act.length; badge.textContent = act.length;
@@ -5810,8 +6016,181 @@ document.addEventListener('error', e => {
     im.outerHTML = '<div class="li-gone">не загрузилось<small>нажмите, чтобы открыть</small></div>';
   }
 }, true);
-const libMatch = it => (!libProject || it.studio_project?.id === libProject)
-  && (libFilter === 'all' || (libFilter === 'fav' ? it.fav : libFilter === 'images' ? it.kind === 'image' : libFilter === 'videos' ? it.kind !== 'image' : it.mode === libFilter));
+const libMatch = it => {
+  if (libProject && it.studio_project?.id !== libProject) return false;
+  const animation = it.mode === 'icons' || it.mode === 'tgsticker';
+  switch (libFilter) {
+    case 'all': return true;
+    case 'fav': return it.fav;
+    case 'icons': return animation;
+    case 'images': return it.kind === 'image' && !(animation && (/^\.?webp$/i.test(it.ext || '') || /^Анимированный WebP/i.test(it.sub || '')));
+    case 'videos': return it.kind !== 'image';
+    default: return it.mode === libFilter;
+  }
+};
+let workflowLibraryRevision = 0;
+let threeLibraryLoad, modelPreviewRenderer, modelPreviewQueue = Promise.resolve();
+const modelPreviewCache = new Map();
+const modelPreviewObserver = new IntersectionObserver(entries => {
+  for (const { target, isIntersecting } of entries) {
+    if (!isIntersecting) continue;
+    modelPreviewObserver.unobserve(target);
+    modelPreviewQueue = modelPreviewQueue.then(async () => {
+      if (!target.isConnected) return;
+      const { modelUrl, previewKey } = target.dataset;
+      try {
+        let src = modelPreviewCache.get(previewKey);
+        if (!src) {
+          src = await createModelPreview(modelUrl);
+          if (modelPreviewCache.size >= 64) modelPreviewCache.delete(modelPreviewCache.keys().next().value);
+          modelPreviewCache.set(previewKey, src);
+        }
+        if (!target.isConnected) return;
+        const img = new Image();
+        img.alt = 'Превью 3D-модели';
+        img.src = src;
+        target.replaceChildren(img);
+      } catch { target.textContent = 'Превью недоступно'; }
+    });
+  }
+}, { rootMargin: '120px' });
+function loadThreeViewer() {
+  if (window.H3Three) return Promise.resolve(window.H3Three);
+  return threeLibraryLoad ??= new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = '/vendor/three-viewer.js';
+    script.onload = () => window.H3Three ? resolve(window.H3Three) : reject(new Error('Не удалось загрузить 3D-просмотр'));
+    script.onerror = () => { script.remove(); reject(new Error('Не удалось загрузить 3D-просмотр')); };
+    document.head.append(script);
+  }).catch(error => { threeLibraryLoad = null; throw error; });
+}
+async function createModelPreview(url) {
+  const { THREE, GLTFLoader } = await loadThreeViewer();
+  const { scene: model } = await new GLTFLoader().loadAsync(url);
+  const resources = new Set();
+  try {
+    model.traverse(node => {
+      if (!node.isMesh) return;
+      resources.add(node.geometry);
+      for (const material of [].concat(node.material || [])) {
+        material.side = THREE.DoubleSide;
+        resources.add(material);
+        for (const value of Object.values(material)) if (value?.isTexture) resources.add(value);
+      }
+    });
+    const sphere = new THREE.Box3().setFromObject(model).getBoundingSphere(new THREE.Sphere());
+    if (!(sphere.radius > 0 && Number.isFinite(sphere.radius))) throw new Error('Пустая модель');
+    const width = 352, height = 220, distance = sphere.radius * 3.8;
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(37, width / height, distance / 100, distance * 10);
+    model.position.sub(sphere.center);
+    camera.position.set(0.85, 0.38, 1).normalize().multiplyScalar(distance);
+    camera.lookAt(0, 0, 0);
+    const key = new THREE.DirectionalLight(0xffffff, 2.2);
+    key.position.set(3, 4, 5);
+    scene.add(model, new THREE.HemisphereLight(0xffffff, 0x555570, 1.8), key);
+    if (!modelPreviewRenderer) {
+      modelPreviewRenderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      modelPreviewRenderer.setSize(width, height);
+    }
+    modelPreviewRenderer.render(scene, camera);
+    return modelPreviewRenderer.domElement.toDataURL('image/png');
+  } finally {
+    for (const resource of resources) resource?.dispose();
+  }
+}
+const libraryModelUrl = path => '/api/td/library-file?name=' + encodeURIComponent(path);
+const libraryModelPreview = (it, url) => /\.glb$/i.test(it.name)
+  ? `<div class="lib-model-preview" data-model-url="${esc(url)}" data-preview-key="${esc(url + '|' + it.date + '|' + it.size)}">Загружаем превью…</div>` : '';
+
+function pickWorkflowFile(input, kind, showSources = false) {
+  const voice = kind === 'voice';
+  const modal = document.createElement('div');
+  modal.className = 'modal';
+  modal.innerHTML = `<div class="box" style="padding:20px;max-height:85vh;overflow:auto">
+    <div class="card-h"><h3>${voice ? 'Выбрать звук' : '3D-модели из Библиотеки'}</h3><button class="btn" type="button" data-close>Закрыть</button></div>
+    <div data-files></div><div class="hint" role="status"></div></div>`;
+  const files = $('[data-files]', modal), status = $('[role=status]', modal);
+  const close = () => {
+    $$('[data-model-url]', files).forEach(el => modelPreviewObserver.unobserve(el));
+    modal.remove();
+  };
+  modal.onclick = e => { if (e.target === modal || e.target.closest('[data-close]')) close(); };
+  document.body.append(modal);
+  $('[data-close]', modal).focus();
+  async function load() {
+    if (voice) $('h3', modal).textContent = 'Из Библиотеки · Voice Lab';
+    files.replaceChildren();
+    status.textContent = 'Загружаем…';
+    try {
+      const response = await fetch(voice ? '/api/voice/takes' : '/api/td/library');
+      if (!response.ok) throw new Error('Не удалось загрузить Библиотеку');
+      const entries = await response.json();
+      if (!modal.isConnected) return;
+      const items = voice ? entries : entries.filter(it => /\.(glb|fbx|obj|ply|stl)$/i.test(it.name));
+      status.textContent = items.length ? '' : voice ? 'В Voice Lab пока нет сохранённых дублей.' : 'В Библиотеке пока нет сохранённых 3D-моделей.';
+      files.className = voice ? '' : 'lib';
+      files.innerHTML = items.map((it, index) => {
+        const url = voice ? it.url : libraryModelUrl(it.path);
+        return voice
+          ? `<div class="row" style="margin-bottom:10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b>${esc(it.name)}</b><audio controls preload="none" src="${esc(url)}"></audio><button class="btn" type="button" data-file="${index}">Вставить</button></div>`
+          : `<button class="li btn" style="padding:0;overflow:hidden;text-align:left" type="button" data-file="${index}">${libraryModelPreview(it, url)}<span style="display:block;padding:8px;overflow-wrap:anywhere">${esc(it.name)}</span></button>`;
+      }).join('');
+      $$('[data-model-url]', files).forEach(el => modelPreviewObserver.observe(el));
+      files.onclick = async e => {
+        const button = e.target.closest('[data-file]');
+        if (!button || files.getAttribute('aria-busy') === 'true') return;
+        const it = items[+button.dataset.file];
+        files.setAttribute('aria-busy', 'true');
+        button.disabled = true;
+        status.textContent = 'Загружаем файл…';
+        try {
+          const result = await fetch(voice ? it.url : libraryModelUrl(it.path));
+          if (!result.ok) throw new Error('Не удалось загрузить выбранный файл.');
+          const blob = await result.blob();
+          if (!modal.isConnected || !input.isConnected) return;
+          const name = voice ? it.name + '.' + it.id.split('.').pop() : it.name;
+          await setDropFile(input, new File([blob], name, { type: blob.type }));
+          close();
+        } catch (err) {
+          status.textContent = err.message;
+        } finally {
+          button.disabled = false;
+          files.removeAttribute('aria-busy');
+        }
+      };
+    } catch (err) { status.textContent = err.message; }
+  }
+  if (!showSources) { load(); return; }
+  files.innerHTML = '<div class="three-options"><button class="btn" type="button" data-local>С компьютера</button><button class="btn pri" type="button" data-voice>Из Библиотеки · Voice Lab</button></div>';
+  $('[data-local]', files).onclick = () => { close(); input.click(); };
+  $('[data-voice]', files).onclick = load;
+}
+async function renderWorkflowLibrary(lib, filter, revision) {
+  const voice = filter === 'voicelab';
+  const emptyMessage = text => `<div class="empty" style="grid-column:1/-1">${esc(text)}</div>`;
+  lib.innerHTML = emptyMessage('Загружаем результаты…');
+  try {
+    const response = await fetch(voice ? '/api/voice/takes' : '/api/td/library');
+    if (!response.ok) throw new Error('Не удалось загрузить результаты');
+    const items = await response.json();
+    if (revision !== workflowLibraryRevision) return;
+    lib.innerHTML = items.map(it => {
+      const url = voice ? it.url : libraryModelUrl(it.path);
+      const date = new Date(voice ? it.date : it.date * 1000);
+      const dateLabel = Number.isNaN(date.getTime()) ? '' : fmtDate(date);
+      const preview = voice ? '' : libraryModelPreview(it, url) ||
+        (/\.png$/i.test(it.name) ? `<div class="lib-model-preview"><img src="${esc(url)}" loading="lazy" alt="Карта текстуры"></div>` : '');
+      return `<article class="li">${preview}<div class="li-b"><p title="${esc(it.name)}">${esc(it.name)}</p><small>${esc(dateLabel)}</small>
+        ${voice ? `<audio controls preload="none" src="${esc(url)}" style="width:100%;margin-top:8px"></audio>` : ''}
+        <div style="margin-top:8px"><a class="btn mini" href="${esc(url)}" download="${esc(voice ? it.name + '.' + it.id.split('.').pop() : it.name)}">Скачать</a></div>
+      </div></article>`;
+    }).join('') || emptyMessage(voice ? 'В Voice Lab пока нет сохранённых дублей' : 'В папке 3D пока нет сохранённых моделей');
+    $$('[data-model-url]', lib).forEach(el => modelPreviewObserver.observe(el));
+  } catch (err) {
+    if (revision === workflowLibraryRevision) lib.innerHTML = emptyMessage(err.message);
+  }
+}
 function setLibraryProject(id) {
   libProject = id;
   selected.clear();
@@ -5874,6 +6253,9 @@ function renderLib() {
   renderLibraryFolder();
   const items = LIB.filter(libMatch);
   const lib = $('#lib');
+  const workflowRevision = ++workflowLibraryRevision;
+  $$('[data-model-url]', lib).forEach(el => modelPreviewObserver.unobserve(el));
+  const separate = libFilter === 'td' || libFilter === 'voicelab';
   lib.classList.toggle('selecting', selecting);
   lib.innerHTML = items.length ? items.map(it => `
     <div class="li${selected.has(it.id) ? ' sel' : ''}" data-id="${it.id}">
@@ -5903,6 +6285,12 @@ function renderLib() {
   $('#bulkSave').disabled = $('#bulkDel').disabled = !selected.size;
   $('#selToggle').textContent = selecting ? 'Готово' : 'Выбрать';
   $('#selToggle').classList.toggle('on', selecting);
+  $('#selToggle').hidden = separate;
+  if (separate) {
+    $('#selCount').hidden = $('#bulkSave').hidden = $('#bulkDel').hidden = $('#selAll').hidden = true;
+    if (libProject) lib.innerHTML = '<div class="empty" style="grid-column:1/-1">Выберите «Все результаты», чтобы увидеть файлы этого раздела.</div>';
+    else renderWorkflowLibrary(lib, libFilter, workflowRevision);
+  }
   IMG_PANELS.forEach(f => f());  // thumbnails under the pictures of the picture sections
 }
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -5914,7 +6302,7 @@ const promptLibrary = (() => {
   const kindButtons = [...$('#promptKinds').querySelectorAll('button')];
   let selectedKind = 'video', currentProject = null, filterValue = 'all', renderRevision = 0;
   const kindOf = item => item.kind === 'image' ? 'image' : 'video';
-  const eligible = it => !!(it?.prompt?.trim() && it.url && (it.kind === 'image' || (!it.kind || it.kind === 'video') && (!it.ext || it.ext === 'mp4')));
+  const eligible = it => !!(it?.prompt?.trim() && (it.kind === 'image' || (!it.kind || it.kind === 'video') && (!it.ext || it.ext === 'mp4')));
   function renderError() { toast('Не удалось сохранить изменения в Библиотеке промптов'); }
   async function copyPrompt(text) {
     try { await navigator.clipboard.writeText(text); toast('Промпт скопирован'); }
@@ -6023,7 +6411,8 @@ const promptLibrary = (() => {
   }
   async function save(items) {
     const additions = items.filter(eligible).map(it => ({
-      id: it.id, prompt: it.prompt, kind: kindOf(it), preview: it.kind === 'image' ? it.url : '/api/thumb/' + encodeURIComponent(it.id),
+      id: it.id, prompt: it.prompt, kind: kindOf(it),
+      preview: it.missing || !it.url ? '' : it.kind === 'image' ? it.url : '/api/thumb/' + encodeURIComponent(it.id),
       projectId: it.studio_project?.id || '', projectName: it.studio_project?.name || ''
     }));
     if (!additions.length) return false;
@@ -6033,13 +6422,34 @@ const promptLibrary = (() => {
         const previous = new Map((rows || []).map(item => [item.id, item]));
         const saved = additions.map(item => {
           const old = previous.get(item.id);
-          return old?.thumbnail && old.preview === item.preview ? { ...item, thumbnail: old.thumbnail } : item;
+          return { ...old, ...item };
         });
         return [...saved, ...(rows || []).filter(item => !ids.has(item.id))];
       });
+      for (const item of additions) if (item.preview) makeThumbnail(item).catch(() => {});
       if (view.classList.contains('active')) await render();
       return true;
     } catch { renderError(); return false; }
+  }
+  async function detachResults(ids) {
+    const linked = new Set(ids);
+    const rows = (await WIP.get(key)) || [];
+    const entries = rows.filter(row => linked.has(row.id) && row.preview);
+    if (!entries.length) return;
+    await Promise.allSettled(entries.filter(row => !row.thumbnail).map(makeThumbnail));
+    await WIP.update(key, current => (current || []).map(row =>
+      linked.has(row.id) && row.preview ? { ...row, preview: '' } : row));
+  }
+  async function restoreSavedIconPrompts() {
+    const restore = item => {
+      const source = byId(item.id);
+      return source?.mode === 'icons' && source.prompt && item.prompt === source.result_name
+        ? { ...item, prompt: source.prompt } : item;
+    };
+    const entries = (await WIP.get(key)) || [];
+    if (!entries.some(item => restore(item) !== item)) return;
+    await WIP.update(key, rows => (rows || []).map(restore));
+    if (view.classList.contains('active')) await render();
   }
   function selectKind(kind) {
     selectedKind = kind;
@@ -6130,7 +6540,7 @@ const promptLibrary = (() => {
     }
   }, true);
   $('.nav[data-view="prompts"]').addEventListener('click', render);
-  return { save, eligible };
+  return { save, eligible, restoreSavedIconPrompts, detachResults };
 })();
 
 async function saveItems(items) {
@@ -6169,11 +6579,13 @@ async function saveItems(items) {
   toast(items.length === 1 ? `Сохранение ${fileName(items[0])} — здесь откроется окно выбора папки` : `Сохранение ${items.length} видео — здесь откроется окно выбора папки`);
 }
 function askDelete(ids) {
-  $('#cfTitle').textContent = ids.length === 1 ? 'Удалить видео?' : `Удалить ${ids.length} видео?`;
-  $('#cfText').textContent = 'Файлы переместятся в корзину Windows — их можно будет восстановить.';
+  $('#cfTitle').textContent = ids.length === 1 ? 'Удалить файл?' : `Удалить файлы (${ids.length})?`;
+  $('#cfText').textContent = 'Файлы переместятся в корзину Windows. Сохранённые промпты останутся в Библиотеке промптов.';
   $('#confirm').hidden = false;
   $('#cfOk').onclick = async () => {
     $('#confirm').hidden = true;
+    try { await promptLibrary.detachResults(ids); }
+    catch { toast('Не удалось сохранить превью промптов. Файлы пока на месте.'); return; }
     if (API) {
       // the page itself keeps the video files open: let them go first, otherwise Windows says «файл уже используется»
       $$('video').forEach(v => { try { v.pause(); v.removeAttribute('src'); v.load(); } catch {} });
@@ -6187,7 +6599,7 @@ function askDelete(ids) {
     ids.forEach(id => { const i = LIB.findIndex(x => x.id === id); if (i >= 0) LIB.splice(i, 1); selected.delete(id); });
     $('#confirm').hidden = true;
     if (ids.includes(openId)) closeViewer();
-    renderLib(); toast(ids.length === 1 ? 'Видео удалено' : `Удалено: ${ids.length}`);
+    renderLib(); toast(ids.length === 1 ? 'Файл удалён' : `Удалено: ${ids.length}`);
   };
 }
 function setFav(it, fav) {
@@ -6224,6 +6636,7 @@ function openViewer(id, list) {
   $('#vwPrompt').textContent = it.prompt || 'без промпта';
   $('#vwFav').textContent = it.fav ? '★ В избранном' : 'В избранное';
   $('#vwSeed').hidden = it.seed == null;
+  $('#vwSeed').textContent = pic ? 'Скопировать сид изображения' : 'Скопировать сид этого видео';
   $('#vwContinue').hidden = pic || !it.url || !!it.missing;
   $('#vwMont').hidden = pic || !it.url || !!it.missing;
   $('#vwUp').hidden = it.mode === 'upscale' || it.mode === 'custom' || !it.url || !!it.missing;
@@ -6383,10 +6796,10 @@ async function continueLong(it) {
   toast('Проект открыт: те же изображения и сцены. Опишите следующую сцену и нажмите «Сделать эту сцену».');
 }
 $('#vwContinue').onclick = () => { const it = byId(openId); if (!it) return; closeViewer(); continueLong(it); };
-$('#vwSeed').onclick = () => {
+$('#vwSeed').onclick = async () => {
   const it = byId(openId); if (!it || it.seed == null) return;
-  const st = it.mode === 'video' ? V : it.mode === 'lipsync' ? L : RM[it.mode]?.S; if (!st) return;
-  closeViewer(); useSeed(st, it.seed, it.mode);
+  try { await navigator.clipboard.writeText(String(it.seed)); toast('Сид скопирован'); }
+  catch { toast('Не удалось скопировать сид'); }
 };
 $('#vwFav').onclick = () => { const it = byId(openId); setFav(it, !it.fav); $('#vwFav').textContent = it.fav ? '★ В избранном' : 'В избранное'; renderLib(); };
 $('#vwRepeat').onclick = () => {
@@ -6652,6 +7065,11 @@ function makeRefMode(cfg) {
       s.innerHTML = `<input type="file" accept="${accept}" hidden>${icon}<span>${label} ${i + 1}</span><small></small><button class="x" type="button">✕</button>`;
       el.append(s);
       const input = $('input', s);
+      if (accept === 'audio/*') s.addEventListener('click', e => {
+        if (e.target.closest('input, .x')) return;
+        e.preventDefault();
+        pickWorkflowFile(input, 'voice', true);
+      });
       input.onchange = () => {
         const f = input.files[0]; if (!f) return;
         s._file = f; s.classList.add('filled'); $('span', s).textContent = accept.startsWith('video') ? '✓ Видео загружено' : f.name;
@@ -7275,7 +7693,7 @@ function makeRefMode(cfg) {
             w.innerHTML = `<span class="hint" style="font-size:12px">${esc(x.f.name)} · ${x.d.toFixed(1)} с</span><select><option value="">чей голос?</option><option value="man">мужской</option><option value="woman">женский</option><option value="child">детский</option></select><button class="btn" type="button" style="padding:1px 8px">✕</button>`;
             const se = $('select', w); se.value = x.lab || ''; se.onchange = () => { x.lab = se.value; if (root._save && !root._restoring) root._save(); };
             $('button', w).onclick = () => { c._samp.splice(j, 1); paintS(); if (root._save && !root._restoring) root._save(); }; sl.append(w); });
-          if (c._samp.length < 2) { const b = document.createElement('button'); b.className = 'btn'; b.type = 'button'; b.textContent = c._samp.length ? '+ второй голос (диалог)' : '+ образец голоса'; b.onclick = () => sin.click(); sl.append(b); }
+          if (c._samp.length < 2) { const b = document.createElement('button'); b.className = 'btn'; b.type = 'button'; b.textContent = c._samp.length ? '+ второй голос (диалог)' : '+ образец голоса'; b.onclick = () => pickWorkflowFile(sin, 'voice', true); sl.append(b); }
         };
         sin.onchange = async () => { const f = sin.files[0]; sin.value = ''; if (!f) return; let buf; try { buf = await new AudioContext().decodeAudioData(await f.arrayBuffer()); } catch { toast('Не удалось открыть этот файл как звук'); return; }
           if (buf.duration > 15.05) { toast('Образец длиннее 15 секунд: нужен фрагмент до 15 с'); return; }
@@ -7739,7 +8157,7 @@ function makeRefMode(cfg) {
     tl.onclick = e => {
       if (Date.now() - (root._tlMoved || 0) < 300) return;
       const vx = e.target.closest('.tl-vx'); if (vx) { const c = $$('.sc', root)[+vx.closest('.tl-vo').dataset.i]; if (c) { root._pushUndo && root._pushUndo(); c._voice = null; c._voiceText = ''; c._voiceDur = 0; c._pk = null; renderTL(); if (root._save && !root._restoring) root._save(); } return; }
-      const vs = e.target.closest('.tl-vs'); if (vs) { const inp = $('.sc-voice input[type=file]', $$('.sc', root)[+vs.dataset.i]); if (inp) inp.click(); return; }
+      const vs = e.target.closest('.tl-vs'); if (vs) { const inp = $('.sc-voice input[type=file]', $$('.sc', root)[+vs.dataset.i]); if (inp) pickWorkflowFile(inp, 'voice', true); return; }
       if (e.target.closest('.tl-h')) return;
       root._stopMus && root._stopMus();
       const b = e.target.closest('.tl-b'); if (!b) return;
@@ -9015,7 +9433,10 @@ function makeRefMode(cfg) {
     $('.rm-count', root).textContent = `${total} / 12`;
     if (cfg.scenes && root._save && !root._restoring) root._save();
     $('.rm-count', root).style.color = total > 12 ? 'var(--pink)' : '';
-    $('.rm-tokens', root).innerHTML = imgs.map((_, i) => `<button class="token" type="button">&lt;Picture ${i + 1}&gt;</button>`).join('') || '<span class="hint">добавьте изображения — появятся метки</span>';
+    const photoTags = imgs.map((_, i) => `<button class="token" type="button">&lt;Picture ${i + 1}&gt;</button>`);
+    const audioTags = ['refs', 'rhrefs'].includes(cfg.mode) ? files('.rm-auds .slot').map((slot, i) =>
+      `<button class="token" type="button" title="${esc(slot._file.name)}">&lt;Audio ${i + 1}&gt;</button>`) : [];
+    $('.rm-tokens', root).innerHTML = [...photoTags, ...audioTags].join('') || '<span class="hint">добавьте референсы — появятся метки</span>';
     if (cfg.swap) { const w2 = $('.rm-who[data-i="1"]', root); if (w2) w2.hidden = imgs.length < 2; }
     if (cfg.swap && S.autoLen !== false) { const v = files('.rm-vids .slot')[0]; if (v && v._dur) { S.dur = Math.min(15, Math.max(3, Math.round(v._dur))); root._upd?.(); } }
     const tooLong = (!cfg.scenes || cfg.kind) && [...files('.rm-vids .slot'), ...files('.rm-auds .slot')].some(s => s._dur > 15);
@@ -9025,6 +9446,7 @@ function makeRefMode(cfg) {
     const t = e.target.closest('.token'); if (!t) return;
     const ta = cfg.scenes && root._ta && root._ta.isConnected ? root._ta : promptEl(), p = ta.selectionStart, txt = t.textContent + ' ';
     ta.value = ta.value.slice(0, p) + txt + ta.value.slice(ta.selectionEnd); ta.focus(); ta.selectionStart = ta.selectionEnd = p + txt.length;
+    ta.dispatchEvent(new Event('input', { bubbles: true }));
   };
   changed();
 
@@ -9139,6 +9561,8 @@ function makeRefMode(cfg) {
   }
   const rmImages = () => rmPlan().filter(u => !u.vid).flatMap(u => u.ent.imgs), rmVoices = () => rmVoice ? rmUsed().map(u => u.ent.voice).filter(Boolean) : [];
   root._rmCards = () => RMODE.cards.filter(c => RMB.sel.has(c.id));
+  if (['refs', 'rhrefs'].includes(cfg.mode)) root._referencePromptAudio = () =>
+    [...files('.rm-auds .slot').map(slot => slot._file), ...rmVoices()].slice(0, 3);
   if (sceneRefs) root._rmPictureCount = () => rmPlan().filter(u => !u.vid).reduce((n, u) => n + u.card.images.filter(i => i.on).length, 0);
   root._rmPaint = rmPaint; RMODE.onChange(() => { RMB.sel.forEach(id => rmEnt(id)); rmPaint(); });
   root._rmAdd = ids => { ids.forEach(id => { if (RMODE.get(id)) { RMB.sel.add(id); rmEnt(id); } }); try { localStorage.setItem('h3-rm-sel-' + cfg.mode, JSON.stringify([...RMB.sel])); } catch { /* not saved */ } rmPaint(); };   // the Agent sends the heroes it wrote about
@@ -9166,7 +9590,7 @@ function makeRefMode(cfg) {
     root._setStudioSteps = values => { Object.assign(studioSteps, values); onScenes(); };
   }
   const prev = previewPanel($('.rm-preview', root), S, {
-    assist: (!cfg.scenes && !cfg.rh && ['refs', 'actor', 'action', 'swap'].includes(cfg.mode) ? { target: cfg.mode, field: () => RM[cfg.mode].prompt(), dur: () => S.dur } : null),
+    assist: (!cfg.scenes && !cfg.rh && ['refs', 'actor', 'action', 'swap'].includes(cfg.mode) ? { target: cfg.mode, field: () => RM[cfg.mode].prompt(), dur: () => S.dur, extra: () => audioReferencePromptNote(root) } : null),
     singleScene: () => cfg.scenes && root._mode === 'parts' && root._chainPart == null,
     cloud: !!cfg.rh,
     goLabel: () => !cfg.scenes ? 'Генерировать' : root._mode === 'parts' ? root._sceneGoLabel() : 'Сгенерировать весь ролик',
@@ -12540,22 +12964,12 @@ async function agSend() {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AG.ctrl.signal,
       body: JSON.stringify({ target: AG.target, ctx, think: AG.think, web: AG.target === 'chat' && AG.web, project: AG.target === 'chat' ? AG.project : undefined, skills: AG.target === 'chat' ? (AG.chatSk || []) : undefined, messages: AG.msgs.slice(0, -1).map(m => ({ role: m.role, content: m.content, images: m.images, frames: m.nframes || 0 })) }),
     });
-    const reader = r.body.getReader(), dec = new TextDecoder(); let buf = '';
-    for (;;) {
-      const { value, done } = await reader.read(); if (done) break;
-      buf += dec.decode(value, { stream: true });
-      let k;
-      while ((k = buf.indexOf('\n\n')) >= 0) {
-        const line = buf.slice(0, k).trim(); buf = buf.slice(k + 2);
-        if (!line.startsWith('data:')) continue;
-        const ev = JSON.parse(line.slice(5));
+    await readAgentEvents(r, ev => {
         if (ev.type === 'status') reply.status = ev.text;
         else if (ev.type === 'skills') reply.skills = ev.names;
         else if (ev.type === 'delta') reply.content += ev.text;
-        else if (ev.type === 'error') reply.error = ev.message;
         renderAssistant(el, reply); $('#agMsgs').scrollTop = 1e9;
-      }
-    }
+    });
   } catch (e) { if (e.name !== 'AbortError') reply.error = e.message; }
   AG.busy = false; agSendIcon(false); reply.status = null;
   if (!reply.content && !reply.error) reply.error = 'Остановлено';
@@ -14293,13 +14707,36 @@ function imgSeedWire(root, S) {
 }
 const imgSeedForm = (S, fd) => { if (S.seedFixed && S.seed) fd.append('seed', S.seed); };
 
-/* --- Krea 2: by text --- */
+async function imageCardInput(groups, manual = [], start = manual.length) {
+  const definitions = groups.map(({ card }) => {
+    const images = card.images.filter(image => image.on);
+    return { card, images, numbers: images.map(() => `image ${++start}`) };
+  });
+  const extra = await Promise.all(definitions.flatMap(({ images }) => images.map(async image => {
+    const response = await fetch(image.url);
+    if (!response.ok) throw new Error('Не удалось загрузить фото из карточки Reference Mode.');
+    const blob = await response.blob();
+    return new File([blob], image.file, { type: blob.type || 'image/png' });
+  })));
+  return { files: [...manual, ...extra], definitions };
+}
+function imageCardPrompt(text, input, useSelected = false) {
+  if (!input) return text;
+  const mentioned = input.definitions.filter(({ card }) => RMODE.mentioned(card, text));
+  const used = useSelected && !mentioned.length ? input.definitions : mentioned;
+  const prefix = used.map(({ card, numbers }) => `${numbers.join(', ')}: ${card.name}${card.what ? ', ' + card.what : ''}. ${card.features || ''}`.trim());
+  for (const { card } of used) text = RMODE.plain(card, text);
+  return [...prefix, text].join(' ');
+}
+const imagePromptForRequest = text => text.replace(/(?<![\p{L}\p{N}_@<])(image|picture)_(\d+)(?![\p{L}\p{N}_>])/giu, '$1 $2');
+
+/* --- Image from text --- */
 (() => {
   const root = $('#view-krea'), S = { aspect: '16:9', style: 'plain', scale: '2k', engine: 'krea', mp: '16', mmp: '1' };
   const defaultState = { ...S };
   const h3Size = (aspect, mp) => { const [a, b] = String(aspect).split(':').map(Number), px = mp * 1e6, r32 = v => Math.max(32, Math.round(v / 32) * 32); return [r32(Math.sqrt(px * a / b)), r32(Math.sqrt(px * b / a))]; };
   root.innerHTML = `
-    <div class="head"><div><h1>Изображение по тексту</h1><p>Опишите изображение словами — модель Krea 2 нарисует его. Загрузить своё изображение здесь нельзя: для этого раздел «Правка изображения»</p></div>
+    <div class="head"><div><h1>Изображение по тексту</h1><p>Опишите сцену и при желании добавьте карточки из Reference Mode.</p></div>
       <div class="mode-pill"><i></i><span>Krea 2 · 1 МП</span></div></div>
     <div class="grid"><div class="col">
       <div class="card kr-mtabs"><div class="card-h"><h3>Модель</h3></div>
@@ -14308,6 +14745,11 @@ const imgSeedForm = (S, fd) => { if (S.seedFixed && S.seed) fd.append('seed', S.
         <details style="margin-top:8px"><summary>Лицензии моделей (можно ли в коммерцию)</summary><div class="hint" style="margin-top:6px">Лицензии: <b>Krea 2</b> и <b>FLUX.2 klein</b> можно использовать в коммерции (Krea 2 — если годовой доход компании меньше 1 млн $). <b>MiniMax H3 Image</b> — открытая лицензия сообщества: коммерческое использование допускается при годовом доходе до 1 млн $ и без хостинга для других, не во всех странах (не действует в США, ЕС, Великобритании и Южной Корее); в коммерческом продукте нужно указывать название «MiniMax-H3-Image». <b>MOSS-Image</b> — лицензия Apache 2.0, можно в коммерции. <b>Qwen 2.1</b> только для творчества, не для коммерции.</div></details></div>
       <div class="card"><div class="card-h"><h3><span class="n">1</span>Промпт</h3><span class="counter kr-count">0 символов</span></div>
         <div class="seg kr-bm" style="grid-template-columns:1fr 1fr;margin-bottom:8px"><button type="button" data-b="0" class="on">Один промпт</button><button type="button" data-b="1">Список промптов<small>серия изображений</small></button></div>
+        <div class="kr-refmode" hidden style="margin-bottom:10px">
+          <button class="btn mini kr-ref-add" type="button">+ Из Reference Mode</button>
+          <div class="rmb-list kr-ref-cards" style="margin-top:8px"></div>
+          <div class="hint kr-ref-status" role="status"></div>
+        </div>
         <textarea class="kr-prompt" placeholder="Опишите изображение: кто или что в кадре, где, какой свет, какой стиль (фото, иллюстрация, постер)…"></textarea>
         <div class="kr-batch" hidden style="margin-top:10px">
           <div class="hint" style="margin-bottom:6px">Вставьте промпты одним куском: каждый отделите <b>пустой строкой</b> (или пронумеруйте: «1.», «Кадр 2:»). Приложение само разделит текст и поставит каждое изображение в очередь. Модель, формат и размер общие для всех.</div>
@@ -14352,14 +14794,121 @@ const imgSeedForm = (S, fd) => { if (S.seedFixed && S.seed) fd.append('seed', S.
     imgSeedForm(S, fd);
     return fd;
   };
+  const cardIds = () => Array.isArray(S.refCardIds) ? S.refCardIds : [];
+  const referenceLimits = { h3img: 5, moss: 4, flux: 3, qwen: 3 };
+  const cardGroups = () => cardIds().map(id => ({ id, card: RMODE.get(id) }));
+  function cardError(groups, limit) {
+    if (groups.some(({ card }) => !card)) return 'Карточка Reference Mode недоступна. Уберите её или выберите заново.';
+    if (!limit) {
+      if (groups.some(({ card }) => ![card.what, card.features].some(value => value?.trim()))) return 'Для Krea 2 добавьте в выбранные карточки текстовое описание героя или его приметы.';
+      return '';
+    }
+    if (groups.some(({ card }) => !card.images.some(image => image.on))) return 'Отметьте фото в карточке или уберите её.';
+    if (groups.reduce((sum, { card }) => sum + card.images.filter(image => image.on).length, 0) > limit)
+      return `Эта модель принимает до ${limit} фото в сумме. Уберите лишние фото или карточки.`;
+    return '';
+  }
+  function paintCards() {
+    const box = $('.kr-refmode', root);
+    box.hidden = false;
+    const groups = cardGroups();
+    const limit = referenceLimits[S.engine];
+    let number = 0;
+    $('.kr-ref-cards', box).innerHTML = groups.map(({ id, card }) => {
+      const count = card?.images.filter(image => image.on).length || 0;
+      const range = count > 1 ? `Фото ${number + 1}–${number + count}` : count ? `Фото ${number + 1}` : '';
+      number += count;
+      return refModeGroup(card, id, limit ? range : 'Текстовое описание', 'kr-rm-remove');
+    }).join('');
+    $('.kr-ref-status', box).textContent = (RMODE.loaded ? cardError(groups, limit) : '') ||
+      (limit ? `До ${limit} фото. Нажмите @, чтобы упомянуть героя в промпте.` :
+        'Krea 2 использует описание из карточки. Для сходства по фото выберите другую модель.');
+    if (groups.length && !RMODE.loaded) loadCards();
+  }
+  let cardsLoading;
+  function loadCards() {
+    if (!RMODE.loaded) cardsLoading ??= RMODE.load().finally(() => { cardsLoading = null; });
+    return cardsLoading;
+  }
+  RMODE.onChange(paintCards);
+  $('.kr-ref-add', root).onclick = async () => {
+    await loadCards();
+    rmPickCards(new Set(cardIds()), (id, selected = true) => {
+      const ids = new Set(cardIds());
+      if (selected) ids.add(id); else ids.delete(id);
+      S.refCardIds = [...ids];
+      paintCards();
+      saveCards();
+    }, { imagesOnly: !!referenceLimits[S.engine] });
+  };
+  $('.kr-ref-cards', root).onclick = e => {
+    const chip = e.target.closest('[data-id]');
+    if (!chip) return;
+    const card = RMODE.get(chip.dataset.id);
+    if (e.target.closest('.rmb-at') && card) insertReferenceName($('.kr-prompt', root), card);
+    if (e.target.closest('[data-kr-rm-remove]')) {
+      S.refCardIds = cardIds().filter(id => id !== chip.dataset.id);
+      paintCards();
+      saveCards();
+    }
+  };
+  async function readCards() {
+    const ids = cardIds();
+    const limit = referenceLimits[S.engine];
+    if (!ids.length) return null;
+    await loadCards();
+    const groups = ids.map(id => ({ id, card: RMODE.get(id) }));
+    const error = cardError(groups, limit);
+    if (error) throw new Error(error);
+    if (limit) return imageCardInput(groups);
+    return { files: [], definitions: groups.map(({ card }) => ({ card })) };
+  }
+  async function agentReferences() {
+    if (!cardIds().length) return {};
+    await loadCards();
+    const groups = cardGroups();
+    const error = cardError(groups, referenceLimits[S.engine]);
+    if (error) throw new Error(error);
+    return { image_refmodes: groups.map(({ card }) => ({ name: RMODE.tok(card.name), photo_count: card.images.filter(image => image.on).length })) };
+  }
+  async function agentCardImages(ctx) {
+    if (!ctx.image_refmodes?.length) return [];
+    const images = cardGroups().flatMap(({ card }) => card?.images.filter(image => image.on) || []).slice(0, 5);
+    const photos = await Promise.all(images.map(async image => {
+      const response = await fetch(image.url);
+      if (!response.ok) throw new Error('Не удалось загрузить фото из карточки Reference Mode.');
+      return fileToDataURL(await response.blob());
+    }));
+    ctx.image_refmode_photos = photos.length;
+    return photos;
+  }
+  function addCardFiles(fd, text, input) {
+    if (!input) return fd;
+    if (input.files.length) {
+      fd.set('prompt', imagePromptForRequest(imageCardPrompt(text, input, true)));
+    } else {
+      const cards = input.definitions.map(({ card }) => card);
+      const mentioned = cards.filter(card => RMODE.mentioned(card, text));
+      const descriptions = (mentioned.length ? mentioned : cards).map(card =>
+        `${card.name}: ${[card.what, card.features].map(value => value?.trim()).filter(Boolean).join('. ')}`);
+      for (const card of cards) text = RMODE.plain(card, text);
+      fd.set('prompt', [...descriptions, text].join('\n\n'));
+    }
+    input.files.forEach((file, i) => fd.append(i ? `image${i + 1}` : 'image', file));
+    return fd;
+  }
   const P = imgPanel($('.kr-prev', root), {
-    assist: { key: 'img-krea', target: () => ({ krea: 'krea', flux: 'fluxt', qwen: 'qwent', h3img: 'h3t' })[S.engine] || 'krea', field: () => $('.kr-prompt', root), ctx: () => ({ model: S.engine }) },
+    assist: { key: 'img-krea', target: () => ({ krea: 'krea', flux: 'fluxt', qwen: 'qwent', h3img: 'h3t' })[S.engine] || 'krea', field: () => $('.kr-prompt', root), ctx: async () => ({ model: S.engine, ...await agentReferences() }), images: agentCardImages },
     mode: 'krea', url: '/api/generate/krea', promptText: () => $('.kr-prompt', root).value.trim(),
     validate: () => $('.kr-prompt', root).value.trim() ? '' : 'Напишите промпт',
-    form: () => krForm($('.kr-prompt', root).value.trim()),
+    form: async () => {
+      const text = $('.kr-prompt', root).value.trim(), fd = krForm(text);
+      return addCardFiles(fd, text, await readCards());
+    },
     two: () => S.engine === 'krea' && S.style === 'real',
   });
   const upd = () => {
+    paintCards();
     $$('.kr-asp .chip', root).forEach(c => c.classList.toggle('on', c.dataset.a === S.aspect));
     const [w, h] = S.cw && S.ch ? [S.cw, S.ch] : S.engine === 'h3img' ? h3Size(S.aspect, +S.mp) : S.engine === 'moss' ? mossSize(S.aspect, +S.mmp) : IMG_SIZES[S.aspect], k = S.style === 'real' && S.engine === 'krea' ? (S.scale === '4k' ? 2.5 : 1.5) : 1;
     $('.resv', root).textContent = `${Math.round(w * k)}×${Math.round(h * k)}`; P.ratio(w, h);
@@ -14472,10 +15021,17 @@ const imgSeedForm = (S, fd) => { if (S.seedFixed && S.seed) fd.append('seed', S.
     const same = $('.kr-same', root).checked, fixed = S.seedFixed && S.seed;
     const seed = same ? (fixed ? S.seed : String(Math.floor(Math.random() * 1e12))) : null;
     go.disabled = true; generationSubmitting(go, true, 'queueable'); let ok = 0;
+    const forms = items.map(text => krForm(text, project));
+    let input;
+    try {
+      input = await readCards();
+    } catch (err) {
+      st.textContent = err.message; generationSubmitting(go, false); kbRender(); return;
+    }
     for (let i = 0; i < n; i++) {
       st.textContent = `Отправляем в очередь: ${i + 1} из ${n}…`;
       try {
-        const fd = krForm(items[i], project);
+        const fd = addCardFiles(forms[i], items[i], input);
         if (seed) fd.set('seed', seed); else fd.delete('seed');   // every picture its own random seed unless it is a series
         fd.append('batch_label', `${i + 1} из ${n}`);
         const r = await fetch(imgUrl('/api/generate/krea'), { method: 'POST', body: fd }); const txt = await r.text(); let res; try { res = JSON.parse(txt); } catch { res = { error: txt }; }
@@ -14492,6 +15048,8 @@ const imgSeedForm = (S, fd) => { if (S.seedFixed && S.seed) fd.append('seed', S.
   const formFields = () => $$('.ms-box [data-ms]', root);
   IMG.krea.referenceForm = (text, engine, aspect) =>
     krForm(text, null, TEXT_IMAGE_MODELS.some(([id]) => id === engine) ? { engine, aspect } : {});
+  IMG.krea.agentReferences = agentReferences;
+  IMG.krea.agentCardImages = agentCardImages;
   const readMoss = () => Object.fromEntries(formFields().map(el => [el.dataset.ms, el.type === 'checkbox' ? el.checked : el.value]));
   const defaultMoss = readMoss();
   IMG.krea.snapshot = () => ({
@@ -14520,6 +15078,10 @@ const imgSeedForm = (S, fd) => { if (S.seedFixed && S.seed) fd.append('seed', S.
     upd();
   };
   let projectRevision = 0;
+  function saveCards() {
+    projectRevision++;
+    WIP.save('krea', IMG.krea.snapshot);
+  }
   const restoreProjectDraft = IMG.krea.restore;
   IMG.krea.restore = data => {
     projectRevision++;
@@ -14619,7 +15181,6 @@ const imgSeedForm = (S, fd) => { if (S.seedFixed && S.seed) fd.append('seed', S.
   const defaultState = { ...S };
   const promptField = () => $('.qw-prompt', root);
   // The server translates numbered references into the selected model's notation.
-  const imagePromptForRequest = text => text.replace(/(?<![\p{L}\p{N}_@<])(image|picture)_(\d+)(?![\p{L}\p{N}_>])/giu, '$1 $2');
   const mossFields = () => $$('.ms-box [data-ms]', root);
   let defaultMoss = {}, restoringDraft = false, draftRevision = 0;
   const capture = () => ({
@@ -14753,26 +15314,9 @@ const imgSeedForm = (S, fd) => { if (S.seedFixed && S.seed) fd.append('seed', S.
     const kind = S.kind, engine = S.engine, project = imageProject;
     const manual = qwManualFiles(batch), error = qwReferenceError(groups, manual.length + Number(batch));
     if (error) throw new Error(error);
-    let index = manual.length + Number(batch);
-    const definitions = groups.map(({ card }) => {
-      const images = card.images.filter(image => image.on);
-      return { card, images, numbers: images.map(() => `image ${++index}`) };
-    });
-    const extra = await Promise.all(definitions.flatMap(({ images }) => images.map(async image => {
-      const response = await fetch(image.url);
-      if (!response.ok) throw new Error('Не удалось загрузить фото из карточки Reference Mode.');
-      const blob = await response.blob();
-      return new File([blob], image.file, { type: blob.type || 'image/png' });
-    })));
+    const input = await imageCardInput(groups, manual, manual.length + Number(batch));
     if (S.kind !== kind || S.engine !== engine || imageProject !== project) throw new Error('Режим изменился. Запустите генерацию ещё раз.');
-    return { files: [...manual, ...extra], definitions };
-  }
-  function qwReferencePrompt(text, input) {
-    if (!input) return text;
-    const used = input.definitions.filter(({ card }) => RMODE.mentioned(card, text));
-    const prefix = used.map(({ card, numbers }) => `${numbers.join(', ')}: ${card.name}${card.what ? ', ' + card.what : ''}. ${card.features || ''}`.trim());
-    for (const { card } of used) text = RMODE.plain(card, text);
-    return [...prefix, text].join(' ');
+    return input;
   }
   function restoreDraft(kind, draft = {}) {
     restoringDraft = true;
@@ -14850,7 +15394,7 @@ const imgSeedForm = (S, fd) => { if (S.seedFixed && S.seed) fd.append('seed', S.
         imgSeedForm(S, fd); return fd;
       }
       const input = await qwReferenceInput();
-      const prompt = imagePromptForRequest(qwReferencePrompt($('.qw-prompt', root).value.trim(), input));
+      const prompt = imagePromptForRequest(imageCardPrompt($('.qw-prompt', root).value.trim(), input));
       if (input) input.files.forEach((file, i) => fd.append(i ? `image${i + 1}` : 'image', file));
       else if (drop._file) fd.append('image', drop._file);
       if (S.kind === 'bg') { fd.append('size', S.size); imgSeedForm(S, fd); return fd; }
@@ -15063,7 +15607,7 @@ const imgSeedForm = (S, fd) => { if (S.seedFixed && S.seed) fd.append('seed', S.
           if (drop2._file) fd.append('image2', drop2._file);
           if (drop3._file) fd.append('image3', drop3._file);
         }
-        fd.append('prompt', imagePromptForRequest(qwReferencePrompt(prompt, input))); fd.append('size', S.engine === 'h3img' ? S.h3mp : S.size); fd.append('aspect', S.aspect);
+        fd.append('prompt', imagePromptForRequest(imageCardPrompt(prompt, input))); fd.append('size', S.engine === 'h3img' ? S.h3mp : S.size); fd.append('aspect', S.aspect);
         if (S.engine === 'moss') mossForm(root, 'edit', fd, S.mmp || '1');
         if (!input && ['h3img', 'moss'].includes(S.engine) && drop4._file) fd.append('image4', drop4._file);
         if (!input && S.engine === 'h3img' && drop5._file) fd.append('image5', drop5._file);
@@ -15678,6 +16222,10 @@ fetch('/api/version').then(r => r.json()).then(v => { $('#appVer').textContent =
     if (manual) paint('<span>Проверяю обновления…</span>');
     let r; try { r = await (await fetch('/api/update/check')).json(); } catch { if (manual) paint('<span>Не удалось проверить обновления.</span><button class="btn" data-a="later" type="button">Закрыть</button>'); return; }
     if (r.failed) { if (manual) paint(`<span>Не удалось проверить обновления: ${esc(r.failed)}. Проверьте интернет и попробуйте ещё раз.</span><button class="btn" data-a="later" type="button">Закрыть</button>`); return; }
+    if (r.workspace_build) {
+      if (manual) paint('<span>Рабочая сборка для тестирования. Она обновляется из исходников проекта.</span><button class="btn" data-a="later" type="button">Закрыть</button>');
+      return;
+    }
     if (!r.available) { if (manual) paint(`<span>У вас последняя версия (${esc(r.current)}).</span><button class="btn" data-a="later" type="button">Закрыть</button>`); return; }
     if (!r.can_update) { if (manual) paint(`<span>Вышла версия <b>${esc(r.version)}</b>, но эта копия программы не обновляется сама. Скачайте установщик со страницы релиза.</span><button class="btn" data-a="later" type="button">Закрыть</button>`); return; }
     u = r; ask();
@@ -15965,7 +16513,11 @@ if (API) {
     }
     setTimeout(() => goTo('presets'), 700);   // the program always opens on the start page
   });
-  fetch('/api/library').then(r => r.json()).then(items => { items.forEach(it => LIB.push(normItem(it))); renderLib(); }).finally(() => { libraryLoaded = true; });
+  fetch('/api/library').then(r => r.json()).then(items => {
+    items.forEach(it => LIB.push(normItem(it)));
+    renderLib();
+    promptLibrary.restoreSavedIconPrompts().catch(() => toast('Не удалось обновить сохранённые промпты'));
+  }).finally(() => { libraryLoaded = true; });
 } else
 // demo items so the library isn't empty in the mockup
 [
@@ -16555,7 +17107,7 @@ applyZoom();
   };
   root.addEventListener('click', e => {
     const h = e.target.closest('.mt-ahead'), b = e.target.closest('.mt-ab');
-    if (h && e.target.closest('[data-aadd]')) { MT.afT = +h.dataset.t; $('.mt-mfile', root).click(); return; }
+    if (h && e.target.closest('[data-aadd]')) { MT.afT = +h.dataset.t; pickWorkflowFile($('.mt-mfile', root), 'voice', true); return; }
     if (h && e.target.closest('[data-adtr]')) { const ti = +h.dataset.t; const it0 = MT.atr[ti]; (it0 ? it0.items : []).forEach(x => { if (x.kind === 'clip') { const k = MT.ids.indexOf(x.id); if (k >= 0) MT.mute[k] = false; } }); MT.atr.splice(ti, 1); if (!MT.atr.length) MT.atr.push({ vol: 0, items: [] }); render(); return; }
     if (b && e.target.closest('[data-adel]')) { const tr = MT.atr[+b.dataset.t]; if (tr) tr.items.splice(+b.dataset.ii, 1); render(); }
   });
@@ -17534,7 +18086,12 @@ window.agPull = async view => {
       pb = document.createElement('div'); pb.className = 'ag-pb'; pb.hidden = true;
       pb.style.cssText = 'display:flex;align-items:center;gap:10px;margin:8px 0;width:100%';
       pb.innerHTML = '<div style="flex:1;height:6px;border-radius:3px;background:var(--line-2);overflow:hidden"><i style="display:block;height:100%;width:0;background:var(--accent);transition:width .35s"></i></div><span class="hint" style="min-width:38px;text-align:right">0%</span><button type="button" class="btn ag-stop">■ Стоп</button>';
-      const h = $('.card-h', card); (b.closest('#view-icons, #view-tgsticker') ? b : h || b).after(pb);
+      const promptActions = b.closest('.ic-prompt-actions');
+      if (promptActions) promptActions.append(pb);
+      else {
+        const h = $('.card-h', card);
+        (b.closest('#view-icons, #view-tgsticker') ? b : h || b).after(pb);
+      }
     }
     return { el: pb, show: () => { pb.hidden = false; }, hide: () => { pb.hidden = true; },
       set: f => { const q = Math.round(Math.max(0, Math.min(1, f)) * 100); $('i', pb).style.width = q + '%'; $('span', pb).textContent = q + '%'; },
@@ -17580,9 +18137,10 @@ window.agPull = async view => {
     const inpaintAgent = view === 'inpaint' ? IMG.inpaint.agent : null;
     const kit = assistKit({ target: t, field: () => ta, dur: () => vid ? vid.sec : durOf(view), progress: bar.set,
       onReply: inpaintAgent?.onReply,
-      ctx: () => ({ model: motionOf ? 'motion' : IMG[view]?.get?.()?.engine, frames: view === 'qwen' && IMG.qwen.get().kind === 'story' && IMG.qwen.get().frames, refmodes: rmc.length ? rmc.map(c => ({ name: RMODE.tok(c.name), type: c.type, what: c.what, features: c.features, voice: !!c.voice })) : undefined, ...(view === 'qwen' ? IMG.qwen.agentReferences() : {}) }),
-      images: async () => {
+      ctx: async () => ({ model: motionOf ? 'motion' : IMG[view]?.get?.()?.engine, frames: view === 'qwen' && IMG.qwen.get().kind === 'story' && IMG.qwen.get().frames, refmodes: rmc.length ? rmc.map(c => ({ name: RMODE.tok(c.name), type: c.type, what: c.what, features: c.features, voice: !!c.voice })) : undefined, ...await IMG[view]?.agentReferences?.() }),
+      images: async ctx => {
         if (inpaintAgent) return inpaintAgent.images();
+        if (view === 'krea') return IMG.krea.agentCardImages(ctx);
         const pics = await Promise.all(picsOf(view).map(f => fileToDataURL(f)));
         if (!motionOf) return pics;
         const m = await motionOf(), got = await agVideoFrames(m.file, 12, m.limit);
@@ -17594,10 +18152,9 @@ window.agPull = async view => {
         const snd = view === 'video' && SND[$('#vSound')?.value || ''] ? `
 
 [ЗВУК: ${SND[$('#vSound').value].agent}]` : '';
-        const fix = (snd) + (edit ? `\n\n[ПРАВКА ГОТОВОГО ПРОМПТА. Выше текущий промпт. Внеси в него только эти изменения: «${wish}». Всё остальное оставь как есть и верни полный обновлённый промпт целиком, одним блоком.]` : '');
+        const fix = snd + audioReferencePromptNote(root) + (edit ? `\n\n[ПРАВКА ГОТОВОГО ПРОМПТА. Выше текущий промпт. Внеси в него только эти изменения: «${wish}». Всё остальное оставь как есть и верни полный обновлённый промпт целиком, одним блоком.]` : '');
         if (inpaintAgent) return inpaintAgent.extra() + fix;
-        if (view !== 'lipsync' || !L.dur0 || !abuf || !AG.status?.speech_ready) return seen + fix;
-        try { const j = await transcribeWav(wavSlice(abuf, L.start, L.end)); return `\n\n[Аудио для клипа: ${L.len().toFixed(1)} с. ` + (j.text ? `Слова из аудио: «${j.text.trim()}»]` : 'Слов в аудио нет.]') + fix; } catch { return fix; }
+        return view === 'lipsync' ? await lipsyncAgentAudioNote(ta.value) + fix : seen + fix;
       } }, b, fake);
     const prev = before;
     const ok = await kit.run();
@@ -17660,6 +18217,12 @@ function rmEncodeVideo(files) { return new Promise((res, rej) => {
 
 function referenceCardForFile(file, cards) {
   return file && cards.find(card => card.images.some(image => image.file === file.name));
+}
+function audioReferencePromptNote(view) {
+  const files = view._referencePromptAudio?.() || [];
+  if (!files.length) return '';
+  const tags = files.map((_, i) => `<Audio ${i + 1}>`).join(', ');
+  return `\n\n[В этом воркфлоу уже загружены аудиореференсы: ${tags} в порядке загрузки модели. Когда описываешь, какой звук, ритм или тембр использовать, поставь соответствующий тег прямо в эту фразу. Сохраняй номера ссылок из запроса. Не угадывай содержание записи и не копируй из неё слова.]`;
 }
 function insertReferenceName(field, card) {
   const start = field.selectionStart, end = field.selectionEnd;
@@ -18006,7 +18569,7 @@ window.needs = (() => {
     ['green', 'Быстро: по зелёному фону', 'Без нейросети, без дыр. Нужен ровный зелёный фон: выберите его в «Фон под персонажем» (для картинки) или снимите видео на зелёном.'],
   ];
   const SIZES = [[0, 'Как у видео'], [128, '128 px'], [256, '256 px'], [512, '512 px'], [1024, '1024 px'], [2048, '2048 px (увеличится)']];
-  const BGS = [['', 'Как есть (прозрачность файла станет чёрной)'], ['green', 'Зелёный'], ['pink', 'Розовый'], ['blue', 'Синий'], ['white', 'Белый'], ['gray', 'Серый'], ['black', 'Чёрный']];
+  const BGS = [['', 'Как есть (прозрачность файла станет чёрной)'], ['green', 'Зелёный'], ['pink', 'Маджента (ярко-розовый)'], ['blue', 'Синий'], ['white', 'Белый'], ['gray', 'Серый'], ['black', 'Чёрный']];
   const checker = 'background:repeating-conic-gradient(#8885 0 25%,#0000 0 50%) 0 0/16px 16px;border-radius:10px';
   const nm = f => f.name.replace(/\.[^.]+$/, '').replace(/[^\w\-]+/g, '_').slice(0, 30);
 
@@ -18014,41 +18577,54 @@ window.needs = (() => {
     const root = $('#view-' + cfg.view); if (!root) return;
     const tg = !!cfg.tg;
     const S = { src: 'image', method: 'matanyone', busy: false, img: null, imgUrl: '', vid: '', vfile: null, info: null };
+    const exportChoice = (name, title, options, selected) => `
+      <fieldset class="ic-edge-colors ic-export-choice">
+        <legend>${title}</legend>
+        ${options.map(([value, label]) => `<label class="btn"><input type="radio" name="${name}" class="${name}" value="${value}" ${value === selected ? 'checked' : ''}><span>${label}</span></label>`).join('')}
+      </fieldset>`;
+    const exportToggle = (name, title, hint) => `
+      <label class="ic-gen-toggle"><input type="checkbox" class="ic-o-${name}" role="switch" checked><span class="ic-toggle-track" aria-hidden="true"></span>
+        <span class="ic-export-format-text"><b>${title}</b><small class="hint">${hint}</small></span>
+      </label>`;
     const outputs = tg ? `
       <div class="card">
         <div class="card-h"><h3>Что получится</h3></div>
         <div class="ic-opt on"><label><b>Стикер Telegram (WebM)</b></label><span class="hint">прозрачный фон, 512 px, до 256 КБ, до 3 секунд: как требует Telegram</span></div>
         <label class="fld" style="margin-top:16px">Название для файлов<input type="text" class="dl-in ic-name" placeholder="например: privet" style="width:280px"></label>
       </div>` : `
-      <div class="card">
+      <div class="card ic-gen-controls ic-export">
         <div class="card-h"><h3>Размер и что сохранить</h3></div>
-        <label class="fld" style="margin-bottom:6px">Размер WEBP и кадров спрайт-листа (длинная сторона)<select class="dl-in ic-size" style="width:240px">${SIZES.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></label>
-        <div class="hint" style="margin-bottom:14px">Кадры PNG всегда сохраняются в размере самого видео.</div>
-        <div style="display:grid;gap:8px">
-          <div class="ic-opt on"><label><input type="checkbox" class="ic-o-png" checked><b>Кадры PNG</b></label><span class="hint">по порядку, прозрачный фон: для игр и редакторов</span></div>
-          <div class="ic-opt on"><label><input type="checkbox" class="ic-o-sprite" checked><b>Спрайт-лист</b></label><span class="hint">все кадры одной картинкой-сеткой: Unity, Godot, GameMaker</span>
-            <div class="ic-sub ic-spr"><label class="fld">Колонок (0 = само)<input type="number" class="dl-in ic-cols" min="0" max="40" value="0" style="width:80px"></label><label class="fld">Брать кадры<select class="dl-in ic-step"><option value="1">все (24 к/с)</option><option value="2" selected>каждый 2-й (12 к/с)</option><option value="3">каждый 3-й (8 к/с)</option><option value="4">каждый 4-й (6 к/с)</option></select></label></div></div>
-          <div class="ic-opt on"><label><input type="checkbox" class="ic-o-webp" checked><b>Анимированный WEBP</b></label><span class="hint">лёгкий, с прозрачностью: для сайтов</span></div>
+        <div class="ic-export-formats">
+          ${exportToggle('png', 'Кадры PNG', 'Отдельные файлы в размере видео')}
+          ${exportToggle('sprite', 'Спрайт-лист', 'Все выбранные кадры одной сеткой')}
+          ${exportToggle('webp', 'Анимированный WebP', 'Анимация с прозрачным фоном')}
         </div>
-        <label class="fld" style="margin-top:16px">Режим отбора кадров
-          <select class="dl-in ic-pick-mode" style="width:320px">
-            <option value="uniform" selected>Равномерно (как раньше)</option>
-            <option value="smart">Автоотбор важных кадров (ключевые позы)</option>
-            <option value="manual">Выбрать вручную галочками (после видео)</option>
-          </select>
-        </label>
-        <div class="hint ic-pick-hint" style="margin-top:6px">Равномерно по времени (шаг или число кадров) — как раньше.</div>
-        <label class="fld" style="margin-top:14px">Сколько кадров оставить (0 = не ограничивать)<input type="number" class="dl-in ic-count" min="0" max="200" step="1" value="0" style="width:100px"></label>
-        <div class="hint" style="margin-top:6px">Для 2D-игр обычно хватает 6–12 кадров на действие: файлы получаются намного легче. В равномерном режиме кадры берутся через равные интервалы, в автоотборе — выбираются самые выразительные позы. Если число задано, список «Брать кадры» не используется.</div>
-        <label class="fld" style="margin-top:16px">Название для файлов<input type="text" class="dl-in ic-name" placeholder="например: knight_attack" style="width:280px"></label>
+        <div class="ic-export-section">
+          ${exportChoice('ic-size', 'Размер WebP и кадров спрайт-листа по длинной стороне', SIZES, 0)}
+        </div>
+        <div class="ic-export-section">
+          ${exportChoice('ic-pick-mode', 'Режим отбора кадров', [['uniform', 'Равномерно'], ['smart', 'Ключевые позы'], ['manual', 'Вручную']], 'uniform')}
+          <div class="hint ic-pick-hint">Кадры берутся через равные интервалы.</div>
+          ${exportChoice('ic-step', 'Шаг отбора', [['1', 'Все кадры'], ['2', 'Каждый 2-й'], ['3', 'Каждый 3-й'], ['4', 'Каждый 4-й']], '2')}
+          <div class="ic-gen-fields ic-export-fields">
+            <label class="fld">Колонки спрайт-листа (0 — авто)<input type="number" class="dl-in ic-cols" min="0" max="40" value="0"></label>
+            <label class="fld">Сколько кадров оставить (0 — без ограничения)<input type="number" class="dl-in ic-count" min="0" max="200" step="1" value="0"></label>
+            <label class="fld">Название для файлов<input type="text" class="dl-in ic-name" placeholder="например: knight_attack"></label>
+          </div>
+        </div>
       </div>`;
     const HELP_IC = '<details class="ic-help"><summary style="display:flex;align-items:center;justify-content:space-between;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg-2);cursor:pointer;font-size:13.5px;font-weight:600;user-select:none;list-style:none"><span>Как пользоваться</span><span style="font-size:12px;color:var(--muted)">Развернуть ▾</span></summary><ol style="margin:10px 0 0;padding-left:20px;display:grid;gap:9px;font-size:13px;line-height:1.45;color:var(--muted)"><li><b>Источник.</b> «По изображению» — H3 оживит вашу картинку. «Из видео» — H3 не нужен, из готового видео просто удалится фон. «Повтор движений из видео» — персонаж с картинки повторит движения из вашего видео (удары, прыжки), и сразу удалится фон. «Фон у картинки» — только вырезать фон у картинки и получить прозрачный PNG.</li><li><b>Картинка и промпт.</b> Загрузите картинку персонажа. В поле промпта опишите словами, что он делает, и нажмите «Помочь с промптом»: агент напишет готовый промпт для H3. Свой готовый промпт можно вставить как есть.</li><li><b>Длительность, шаги и Seed.</b> Для зацикленной анимации хватает 3–5 секунд. Для проб выберите 2–4 шага, для финала — 6. В поле «FPS экспорта» можно выбрать от 1 до 30 FPS. Чтобы сохранить длительность, выше 24 FPS часть кадров повторяется. В блоке «Seed и быстрый рендер» можно зафиксировать Seed, включить «Рендер с фоном · MP4» (без вырезки фона) или «Без звука» (без аудиодорожки для любого видео).</li><li><b>Вырезка фона и цикл.</b> «MatAnyone» — самый чистый край, «RMBG» — быстрее, «Зелёный ключ» — для ровного зелёного фона. Если по краю остаётся кайма, сдвиньте «Край» к минусу. «Подрезать шов цикла» убирает хвост после возврата в исходную позу.</li><li><b>Отбор кадров и сохранение.</b> Отметьте PNG-кадры, спрайт-лист и/или WEBP. Выберите режим отбора кадров: «Равномерно», «Автоотбор важных кадров» (ключевые позы) или «Выбрать вручную галочками» (после завершения видео можно отметить нужные кадры и пересобрать спрайт-лист).</li><li><b>Результат.</b> Нажмите «Сделать анимацию». Готовое видео, спрайт-лист, кнопки «Использовать этот Seed» / «Скопировать Seed» и «Выбрать кадры галочками» появятся здесь, а файлы сохранятся в папку результатов и Библиотеку.</li></ol></details>', HELP_TG = '<details class="ic-help"><summary style="display:flex;align-items:center;justify-content:space-between;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg-2);cursor:pointer;font-size:13.5px;font-weight:600;user-select:none;list-style:none"><span>Как пользоваться</span><span style="font-size:12px;color:var(--muted)">Развернуть ▾</span></summary><ol style="margin:10px 0 0;padding-left:20px;display:grid;gap:9px;font-size:13px;line-height:1.45;color:var(--muted)"><li><b>Источник.</b> «По изображению» — H3 оживит вашу картинку. «Из видео» — из готового видео просто удалится фон.</li><li><b>Картинка и промпт.</b> Загрузите персонажа. Опишите словами действие и нажмите «Помочь с промптом»: агент напишет промпт для H3.</li><li><b>Вырезка фона.</b> «MatAnyone» — самый чистый край. «RMBG» — быстрее. «Зелёный ключ» — для ровного зелёного фона.</li><li><b>Результат.</b> Размер 512 px и вес до 256 КБ подбираются сами. Нажмите «Сделать стикер»: готовый WebM появится здесь и в папке результатов (кнопка «Открыть папку с результатом»). Его можно сразу загружать в бота @Stickers.</li></ol></details>';
     root.innerHTML = `
     <style>.ic-wrap input[type=checkbox]{accent-color:var(--accent);width:17px;height:17px;flex:none}.ic-wrap .seg2{grid-template-columns:repeat(2,1fr);max-width:380px;margin-bottom:14px}.ic-wrap .seg2.seg3{grid-template-columns:repeat(3,1fr);max-width:620px}.ic-wrap .seg2.seg4{grid-template-columns:repeat(4,1fr);max-width:760px}.ic-wrap .ic-nocut[hidden]{display:none!important}.ic-wrap .card-h:empty{display:none}.ic-wrap .ic-stop[hidden],.ic-wrap .ic-live[hidden]{display:none!important}.ic-wrap .ic-stop{margin-top:10px}.ic-wrap .ic-mbox{display:flex;flex-wrap:wrap;gap:14px;margin-top:10px;align-items:flex-start}.ic-wrap .ic-mvid{flex:1 1 260px;min-width:0;display:grid}.ic-wrap .ic-mvid video{width:100%;max-height:340px;object-fit:contain;border-radius:11px;border:1px solid var(--line);background:#000}.ic-wrap .ic-mempty{display:grid;place-content:center;text-align:center;gap:4px;min-height:250px;padding:12px;border-radius:11px;border:1px dashed var(--line-2);color:var(--muted);font-size:13px}.ic-wrap .ic-mvid video:not([hidden])+.ic-mempty{display:none}.ic-wrap .ic-mctl{flex:0 1 300px;display:grid;gap:12px;align-content:start}.ic-wrap .ic-seg{grid-template-columns:repeat(4,1fr);margin:0}.ic-wrap .ic-two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.ic-wrap .ic-two .dl-in{width:100%;min-width:0}.ic-wrap .ic-tg{display:flex;gap:8px;align-items:center;justify-content:center;cursor:pointer}.ic-wrap .ic-tg input{display:none}.ic-wrap .ic-tg.on span::before{content:"✓ "}.ic-wrap [data-only][hidden]{display:none!important}.ic-wrap .ic-live{display:block;width:100%;max-height:420px;object-fit:contain;margin-top:10px;border-radius:12px;border:1px solid var(--line);background:#000}.ic-wrap[data-icsrc="cut"] .ag-open,.ic-wrap[data-icsrc="cut"] .ag-edit-box{display:none!important}.ic-wrap [data-blk][hidden],.ic-wrap [data-only][hidden],.ic-wrap .ic-rv[hidden],.ic-wrap .ic-vv[hidden]{display:none!important}.ic-wrap .row{display:flex;gap:14px;flex-wrap:wrap;align-items:center}.ic-wrap .fld{display:grid;gap:6px;font-size:12.5px;color:var(--muted)}.ic-wrap .fld .dl-in{width:auto;min-width:90px}.ic-wrap .mcol{display:grid;gap:8px}.ic-wrap .mcol .chip{display:grid;gap:3px;text-align:left;padding:12px 14px;cursor:pointer}.ic-wrap .mcol .chip small{white-space:normal;line-height:1.4}.ic-wrap .ic-opt{display:grid;gap:2px;padding:10px 12px;border-radius:11px;background:var(--bg-2);border:1px solid var(--line)}.ic-wrap .ic-opt.on{border-color:var(--accent);background:var(--accent-soft)}.ic-wrap .ic-opt>label{display:flex;gap:10px;align-items:center;cursor:pointer;font-size:13.5px}.ic-wrap .ic-opt .hint{margin-left:27px}.ic-wrap .ic-sub{display:flex;gap:14px;flex-wrap:wrap;margin:8px 0 2px 27px;align-items:end}.ic-wrap .ic-fgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;margin-top:10px;height:280px;min-height:140px;overflow-y:auto;resize:vertical;padding:4px}.ic-wrap .ic-fcard{position:relative;display:grid;gap:4px;padding:6px;border-radius:10px;border:1px solid var(--line);background:var(--bg-2);cursor:pointer;user-select:none;text-align:center}.ic-wrap .ic-fcard.on{border-color:var(--accent);background:var(--accent-soft)}.ic-wrap .ic-fcard input{position:absolute;top:6px;left:6px;margin:0;cursor:pointer}.ic-wrap .ic-fcard img{width:100%;aspect-ratio:1/1;object-fit:contain;border-radius:6px}.ic-wrap .ic-fcard span{font-size:11.5px;color:var(--muted)}</style>
     <div class="ic-wrap">
     <div class="head"><div><h1>${cfg.title}</h1><p>${cfg.sub}</p></div></div>
-    <div class="seg seg2" style="max-width:520px;margin:-4px 0 16px"><button type="button" data-icsw="icons" class="${tg ? '' : 'on'}">Иконки и персонажи</button><button type="button" data-icsw="tgsticker" class="${tg ? 'on' : ''}">Стикеры для Telegram</button></div>
-    <button type="button" class="btn mini" style="margin-bottom:10px" data-local-models="icons">Модели с диска</button>
+    <details class="ic-workflow-info">
+      <summary class="btn mini">Модели и компоненты</summary>
+      <div class="ic-workflow-body">
+        <div class="ic-workflow-list"><p class="hint">Проверяю модели и ноды ComfyUI…</p></div>
+        <button type="button" class="btn mini" data-local-models="icons">Подключить скачанные файлы…</button>
+      </div>
+    </details>
   <div class="ic-note card" hidden style="margin-bottom:16px;border-color:var(--accent)"></div>
     <div class="grid"><div class="col">
       <div class="card">
@@ -18074,25 +18650,27 @@ window.needs = (() => {
             </div>
             <div class="hint" style="margin-top:8px">Из видео берутся только движения. Персонаж и фон берутся с вашей картинки: поставьте его в похожую позу, как в начале видео, на зелёном фоне.</div>
           </div>
-          <div style="display:grid;grid-template-columns:170px minmax(0,1fr);gap:16px;align-items:start">
-            <label class="drop ic-drop" style="height:170px">
+          <div class="ic-prompt-layout${tg ? ' ic-prompt-layout--telegram' : ''}">
+            <label class="drop ic-drop">
               <input type="file" class="ic-img" accept="image/*" hidden>
               <div class="ph ic-dh"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg><b>${tg ? 'Стикер' : 'Персонаж'}</b><span>перетащите или нажмите</span></div>
-              <img class="ic-ip" alt="" hidden style="width:100%;height:100%;object-fit:contain">
+              <img class="ic-ip" alt="Загруженное изображение" hidden>
             </label>
-            <div style="display:grid;gap:12px">
+            <div class="ic-prompt-editor">
               <textarea class="ic-prompt" placeholder="Опишите словами, что делает персонаж, и нажмите «Агент»: он напишет готовый промпт для H3. Или вставьте свой готовый: он уйдёт в модель как есть"></textarea>
               ${tg ? '' : '<div class="note" data-only="motion" hidden style="display:block"><b>Про кнопку «Агент».</b> Агенту нужна мощная модель, подключённая по API (раздел <b>«LLM»</b>): локальные модели часто описывают движения неверно. Если такой модели у вас нет, <b>оставьте поле промпта пустым</b>: движения берутся из самого видео.</div>'}
-              <div class="row">
-                ${tg ? '' : '<label class="fld" data-only="image">Длительность, с<input type="number" class="dl-in ic-dur" min="3" max="10" step="1" value="3" style="width:80px"></label>'}
-                ${tg ? '' : '<label class="fld" data-only="image" title="Модель делает минимум 3 секунды, а потом всё движение целиком проигрывается за это время: меньше число, и оно быстрее, больше, и медленнее">Анимация длится, с<input type="text" inputmode="decimal" class="dl-in ic-fast" placeholder="как есть" style="width:150px"></label>'}
-                ${tg ? '' : '<label class="fld ic-fps-field" data-only="image" title="Частота экспорта PNG, спрайт-листа и WEBP. До 24 FPS кадры прореживаются, выше 24 — повторяются для сохранения длительности. Исходное видео H3 — 24 FPS.">FPS экспорта<input type="number" class="dl-in ic-fps" min="1" max="30" step="1" placeholder="Авто" style="width:90px"></label>'}
+            </div>
+              <section class="${tg ? '' : 'ic-gen-controls'}">
+              ${tg ? '' : '<h3>Параметры анимации</h3>'}
+              <div class="${tg ? 'row' : 'ic-gen-fields'}">
+                ${tg ? '' : '<label class="fld" data-only="image" title="Длительность видео, которое создаёт модель">Генерация, с<input type="number" class="dl-in ic-dur" min="3" max="10" step="1" value="3"></label>'}
+                ${tg ? '' : '<label class="fld" data-only="image" title="За сколько секунд проигрывается готовое движение. Пустое поле сохраняет исходную скорость">Готовая анимация, с<input type="text" inputmode="decimal" class="dl-in ic-fast" placeholder="Как в исходнике"></label>'}
+                ${tg ? '' : '<div class="fld ic-fps-field" data-only="image"><label class="fld" title="Для PNG, спрайт-листа и WEBP. До 24 FPS кадры прореживаются, выше 24 FPS — повторяются.">FPS экспорта<input type="number" class="dl-in ic-fps" min="1" max="30" step="1" placeholder="Авто"></label><div class="ic-rate-choices" role="group" aria-label="Частые значения FPS"><button class="btn mini" type="button" data-ic-fps="" aria-pressed="true">Авто</button><button class="btn mini" type="button" data-ic-fps="12" aria-pressed="false">12</button><button class="btn mini" type="button" data-ic-fps="24" aria-pressed="false">24</button><button class="btn mini" type="button" data-ic-fps="30" aria-pressed="false">30</button></div></div>'}
                 ${tg ? '' : '<label class="fld" data-only="image">Шаги генерации<select class="dl-in ic-steps"><option value="2">2 — набросок</option><option value="3">3 — черновик</option><option value="4">4 — быстро</option><option value="6" selected>6 — качество</option></select></label>'}
-                <label class="fld">Размер видео<select class="dl-in ic-q"><option value="pic" selected>Как у картинки (до 768 px)</option><option value="256">Маленький: 256 px по длинной стороне</option><option value="384">Меньше: 384 px по длинной стороне</option><option value="512">Меньше: 512 px по длинной стороне</option><option value="1024">Больше: до 1024 px</option></select></label>
+                <label class="fld ic-gen-size">Размер видео<select class="dl-in ic-q"><option value="pic" selected>Как у картинки (до 768 px)</option><option value="256">Маленький: 256 px по длинной стороне</option><option value="384">Меньше: 384 px по длинной стороне</option><option value="512">Меньше: 512 px по длинной стороне</option><option value="1024">Больше: до 1024 px</option></select></label>
               </div>
-              ${tg ? '' : '<div data-only="image"><label class="cw-chk" style="cursor:pointer"><input type="checkbox" class="ic-iroom"> <span>Свободное место вокруг персонажа</span></label><div class="hint" style="margin-top:6px">Добавляет запас по краям, чтобы прыжок, выпад или взмах не обрезались. Персонаж в кадре станет чуть меньше. Если делаете набор анимаций для одного персонажа, используйте одинаковую настройку и одну исходную картинку во всём наборе, чтобы исходный масштаб совпадал.</div></div>'}
-                   ${tg ? '' : '<label class="chip ic-tg" data-only="image" style="justify-self:start" title="В конце персонаж стоит там же и того же размера, что в начале. Ставьте, если он заканчивает стоя, как начинал"><input type="checkbox" class="ic-stay"><span>Вернуть на то же место</span></label>'}
-       </div>
+              ${tg ? '' : '<div class="ic-gen-options" data-only="image"><label class="ic-gen-toggle" title="Добавляет запас по краям для прыжков и взмахов"><input type="checkbox" class="ic-iroom" role="switch"><span class="ic-toggle-track" aria-hidden="true"></span><span>Свободное место вокруг персонажа</span></label><label class="ic-gen-toggle" title="В конце персонаж стоит там же и того же размера, что в начале"><input type="checkbox" class="ic-stay" role="switch"><span class="ic-toggle-track" aria-hidden="true"></span><span>Вернуть на то же место</span></label></div><div class="hint" data-only="image" style="margin-top:8px">При включённом запасе персонаж будет чуть меньше. Для серии анимаций используйте одинаковую настройку и одну исходную картинку.</div>'}
+              </section>
           </div>
           <details style="margin-top:14px"><summary class="hint" style="cursor:pointer">Фон под персонажем (до видео)</summary>
             <div style="display:grid;gap:10px;margin-top:10px">
@@ -18121,31 +18699,44 @@ window.needs = (() => {
           <div class="hint" style="margin-top:8px">Подойдёт любое видео с персонажем: из программы или своё.</div>
         </div>
       </div>
-      ${tg ? '' : `<div class="card" data-blk="image motion">
-        <div class="card-h"><h3>Seed и быстрый рендер</h3></div>
-        <div class="row"><label class="fld">Seed <select class="dl-in ic-seed-mode"><option value="random">Случайный</option><option value="fixed">Фиксированный</option></select></label>
-          <label class="fld ic-seed-field" hidden>Значение <input class="dl-in ic-seed" inputmode="numeric" maxlength="16" spellcheck="false"></label>
-          <button type="button" class="btn mini ic-seed-last" hidden></button></div>
-        <label class="cw-chk" style="margin-top:10px"><input type="checkbox" class="ic-with-bg"> Рендер с фоном · MP4</label>
-        <label class="cw-chk" style="margin-top:10px"><input type="checkbox" class="ic-silent"> Без звука</label>
-        <small class="hint">Пропустить декодирование звука и сохранить MP4 без аудиодорожки.</small>
-      </div>`}
+      ${tg ? '' : `<section class="card ic-gen-controls" data-blk="image motion">
+        <h3>Seed и быстрый рендер</h3>
+        <div class="ic-seed-layout">
+          <div class="ic-gen-fields ic-seed-fields">
+            <label class="fld">Seed <select class="dl-in ic-seed-mode"><option value="random">Случайный</option><option value="fixed">Фиксированный</option></select></label>
+            <label class="fld ic-seed-field" hidden>Значение <input class="dl-in ic-seed" inputmode="numeric" maxlength="16" spellcheck="false"></label>
+            <button type="button" class="btn mini ic-seed-last" hidden></button>
+          </div>
+          <div class="ic-seed-render">
+            <div class="ic-gen-options">
+              <label class="ic-gen-toggle"><input type="checkbox" class="ic-with-bg" role="switch"><span class="ic-toggle-track" aria-hidden="true"></span><span>Рендер с фоном · MP4</span></label>
+              <label class="ic-gen-toggle"><input type="checkbox" class="ic-silent" role="switch"><span class="ic-toggle-track" aria-hidden="true"></span><span>Без звука</span></label>
+            </div>
+            <small class="hint">Быстрый рендер с фоном сохраняет MP4. Без звука аудиодорожка пропускается.</small>
+          </div>
+        </div>
+      </section>`}
       <div class="card ic-nocut ic-alpha">
         <div class="card-h"><h3>Убрать фон</h3></div>
         <div class="ic-meth mcol"></div>
-        <div style="margin-top:16px"><div class="row" style="justify-content:space-between"><b style="font-size:13px">Край: <span class="ic-ev">−2</span></b><span class="hint">зелёная кайма: влево · съедены детали: вправо</span></div>
-          <input type="range" class="ic-edge" min="-8" max="4" step="1" value="-2" style="margin-top:10px"></div>
-        <div class="row" style="margin-top:14px">
-          <label class="cw-chk" style="cursor:pointer" title="Убирает зелёную или синюю кайму, которая остаётся по краю персонажа от фона"><input type="checkbox" class="ic-despill" checked> <span>Убрать цвет по краю</span></label>
-          <label class="fld" style="grid-auto-flow:column;align-items:center;gap:8px" title="Какого цвета был фон у видео: именно этот цвет и будет убран с края">какой цвет<select class="dl-in ic-key"><option value="green">зелёный</option><option value="blue">синий</option></select></label>
-          <label class="cw-chk" style="cursor:pointer" title="Подробное объяснение ниже"><input type="checkbox" class="ic-loop" checked> <span>Подрезать шов цикла</span></label>
-        </div>
+        <section class="ic-gen-controls ic-edge-controls">
+          <h3>Край и зацикливание</h3>
+          <div class="row" style="justify-content:space-between"><b style="font-size:13px">Край: <span class="ic-ev">−2</span></b><span class="hint">цветная кайма: влево · съедены детали: вправо</span></div>
+          <input type="range" aria-label="Край" class="ic-edge" min="-8" max="4" step="1" value="-2" style="margin-top:10px">
+          <div class="ic-edge-line">
+            <label class="ic-gen-toggle"><input type="checkbox" class="ic-despill" role="switch" checked><span class="ic-toggle-track" aria-hidden="true"></span><span>Убрать цвет по краю</span></label>
+            <fieldset class="ic-edge-colors" aria-label="Цвет каймы">
+              ${[['green','Зелёный','#54c66b'],['blue','Синий','#579dff'],['magenta','Маджента','#ff00ff']].map(([value, label, color]) => `<label class="btn mini"><input type="radio" class="ic-key" name="ic-key-${cfg.view}" value="${value}" ${value === 'green' ? 'checked' : ''}><span class="ic-edge-swatch" style="--swatch:${color}" aria-hidden="true"></span>${label}</label>`).join('')}
+            </fieldset>
+            <label class="ic-gen-toggle"><input type="checkbox" class="ic-loop" role="switch" checked><span class="ic-toggle-track" aria-hidden="true"></span><span>Подрезать шов цикла</span></label>
+          </div>
+        </section>
         <div class="ic-expl" style="display:grid;gap:8px;margin-top:12px;font-size:12.5px;line-height:1.5;color:var(--muted)">
           <div><b>Подрезать шов цикла.</b> Программа ищет в видео момент, когда персонаж почти вернулся в начальную позу, и обрезает всё после него, чтобы анимация крутилась по кругу без скачка.
             <br><b>Если ролик длиннее 3 секунд, галочку лучше убрать:</b> в длинном видео персонаж успевает сделать много разных движений, и подрезка может отрезать большую часть, останется короткий обрывок.
             <br>Оставляйте галочку для коротких роликов (3 секунды), когда нужна бесконечная анимация: стоит и дышит, парит, моргает.</div>
-          <div><b>Убрать цвет по краю.</b> После вырезки фона по краю персонажа иногда остаётся тонкая зелёная или синяя кайма. Галочка убирает её. Если фон был другого цвета, можно снять.</div>
-          <div><b>Какой цвет.</b> Цвет фона, на котором снято видео. Выберите «зелёный» или «синий», чтобы убрать именно его с края.</div>
+          <div><b>Убрать цвет по краю.</b> После вырезки выберите цвет исходного фона, чтобы убрать оставшуюся кайму. Если подходящего цвета в списке нет, выключите эту обработку.</div>
+          <div>Для синего или розово-фиолетового фона используйте RMBG или MatAnyone. «По зелёному фону» удаляет только зелёный хромакей.</div>
         </div>
         <details style="margin-top:12px"><summary class="hint" style="cursor:pointer">Тонкие настройки</summary>
           <div style="display:grid;gap:12px;margin-top:10px">
@@ -18193,7 +18784,6 @@ window.needs = (() => {
     </div></div></div></div>`;
     const q = s => $(s, root), qa = s => $$(s, root);
     root._pic = () => S.img;
-    qa('[data-icsw]').forEach(b => { b.onclick = () => { if (b.dataset.icsw !== cfg.view) goTo(b.dataset.icsw); }; });
 
     const paintMeth = () => {
       q('.ic-meth').innerHTML = METHODS.map(([id, t, d]) => `<button type="button" class="chip${S.method === id ? ' on' : ''}" data-m="${id}"><b>${t}</b><small>${d}</small></button>`).join('');
@@ -18209,6 +18799,82 @@ window.needs = (() => {
     const needNodes = () => S.src === 'cut' ? ['RMBG'] : (withBackground() ? [] : ['LoopCleanup', 'JoinImageWithAlpha', 'RMBG', 'MatAnyone2']).concat(tg ? ['TelegramStickerWebM'] : [], S.src === 'image' ? ['MiniMaxH3ImageToVideo'] : [], S.src === 'motion' ? ['MiniMaxH3ReferenceToVideo', 'VHS_LoadVideo'] : []);
     const silentVideo = () => !tg && ['image', 'motion'].includes(S.src) && q('.ic-silent').checked;
     const needFiles = () => S.src === 'image' ? (S.info?.files || []).filter(f => !silentVideo() || f.role !== 'audio_vae') : [];
+    const workflowProfile = () => S.src === 'motion' ? 'motion' : tg ? 'telegram' : 'image';
+    const workflowList = q('.ic-workflow-list');
+    function paintWorkflowInfo() {
+      const info = S.info;
+      const rows = S.src === 'motion' ? (info?.motion_files || []) : needFiles();
+      const files = rows.map(f => `<article class="ic-model-row" data-model-role="${esc(f.role)}">
+        <div><h4>${esc(f.what)}</h4><div class="ic-model-file hint">${esc(f.picked || f.found || f.file)}
+          · ${f.found ? (f.picked ? 'Выбрана для этого процесса' : 'В ComfyUI') : f.missing ? 'Не найдено' : 'Не проверено'}</div></div>
+        <div class="ic-model-actions">
+          <button type="button" class="btn mini" data-ic-model-change>${f.found ? 'Заменить модель' : 'Выбрать модель'}</button>
+          ${f.picked ? '<button type="button" class="btn mini" data-ic-model-reset>По умолчанию</button>' : ''}
+          ${f.missing && !f.picked && f.url ? `<a class="btn mini" href="${esc(f.url)}" target="_blank" rel="noopener noreferrer">Скачать стандартную</a>` : ''}
+        </div></article>`);
+      const nodes = [];
+      if (S.src === 'image') nodes.push('MiniMaxH3ImageToVideo');
+      if (S.src === 'motion') nodes.push('MiniMaxH3ReferenceToVideo', 'VHS_LoadVideo');
+      if (S.src === 'cut' || (!withBackground() && (S.method !== 'green' || ['image', 'motion'].includes(S.src) && q('.ic-cutbg').checked))) {
+        nodes.push('ComfyUI-RMBG · RMBG-2.0');
+      }
+      if (S.src !== 'cut' && !withBackground()) {
+        if (S.method === 'matanyone') nodes.push('ComfyUI-MatAnyone · matanyone2.pth');
+        if (S.method === 'green') nodes.push('ImageBlur и GrowMask · зелёный ключ');
+        if (q('.ic-loop').checked || q('.ic-despill').checked) nodes.push('LoopCleanup · кайма и шов цикла');
+        if (q('.ic-despill').checked && q('.ic-key:checked').value === 'magenta') nodes.push('ImageInvert · обработка мадженты с сохранением прозрачности');
+        if (tg) nodes.push('TelegramStickerWebM · экспорт стикера');
+      }
+      const models = files.length ? `<div class="ic-model-rows">${files.join('')}</div>`
+        : (S.src === 'image' || S.src === 'motion' ? '<p class="hint">Имена файлов будут доступны после проверки ComfyUI.</p>' : '');
+      workflowList.innerHTML = models + (nodes.length ? `<p class="hint">Компоненты процесса</p><ul>${nodes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>` : '');
+    }
+    workflowList.addEventListener('click', async event => {
+      const action = event.target.closest('[data-ic-model-change], [data-ic-model-reset]');
+      if (!action) return;
+      const row = action.closest('.ic-model-row'), role = row.dataset.modelRole, profile = workflowProfile();
+      const save = async (name, button) => {
+        button.disabled = true;
+        try {
+          await postJSON('/api/icons/models', { profile, role, name });
+          await loadInfo();
+          toast(name ? 'Модель выбрана для этого процесса' : 'Восстановлена модель по умолчанию');
+        } catch (err) { toast(err.message); }
+        finally { button.disabled = false; }
+      };
+      if (action.hasAttribute('data-ic-model-reset')) { await save('', action); return; }
+      const previous = $('.ic-model-picker', row);
+      if (previous) { previous.remove(); return; }
+      const picker = document.createElement('div');
+      picker.className = 'ic-model-picker';
+      picker.textContent = 'Получаю список файлов ComfyUI…';
+      row.append(picker);
+      try {
+        const response = await fetch('/api/icons/models?' + new URLSearchParams({ profile, role }));
+        if (!response.ok) throw new Error(await response.text());
+        const { files } = await response.json();
+        if (!files.length) { picker.textContent = 'ComfyUI не видит подходящих файлов для этой роли.'; return; }
+        picker.innerHTML = '<label class="fld">Файл модели<select class="dl-in"></select></label>'
+          + '<div class="row"><button class="btn mini pri" type="button" disabled>Использовать</button><button class="btn mini" type="button" data-cancel>Отмена</button></div>'
+          + '<p class="hint">Файлы отобраны по роли и имени. Работу выбранной модели проверьте пробной генерацией.</p>';
+        const select = $('select', picker), apply = $('.pri', picker);
+        select.append(new Option('Выберите файл…', ''), ...files.map(file => new Option(file, file)));
+        select.onchange = () => { apply.disabled = !select.value; };
+        apply.onclick = () => save(select.value, apply);
+        $('[data-cancel]', picker).onclick = () => picker.remove();
+        select.focus();
+      } catch (err) { picker.textContent = err.message; }
+    });
+    q('.ic-workflow-info').addEventListener('toggle', () => {
+      if (q('.ic-workflow-info').open && !S.info) loadInfo();
+    });
+    q('.ic-cutbg').addEventListener('change', paintWorkflowInfo);
+    q('.ic-loop').addEventListener('change', paintWorkflowInfo);
+    q('.ic-edge-colors').addEventListener('change', paintWorkflowInfo);
+    q('.ic-despill').addEventListener('change', e => {
+      q('.ic-edge-colors').disabled = !e.target.checked;
+      paintWorkflowInfo();
+    });
     const missingNow = () => needNodes().some(c => !S.info.nodes[c]) || needFiles().some(f => f.missing);
     // the step-by-step memo for the two third-party nodes: where to download, where to put, what to do after
     const copyLine = t => `<code style="display:block;margin:4px 0;font-size:11.5px;word-break:break-all;user-select:all">${esc(t)}</code><button type="button" class="btn mini nd-copy" data-u="${esc(t)}">Скопировать</button>`;
@@ -18232,12 +18898,13 @@ window.needs = (() => {
       `<b>Скачайте файл весов matanyone2.pth:</b>${copyLine('https://github.com/pq-yang/MatAnyone2/releases/download/v1.0.0/matanyone2.pth')}`,
       '<b>Положите этот файл</b> в папку <code>checkpoint</code> внутри папки ноды: <code>custom_nodes\\ComfyUI-MatAnyone\\checkpoint</code> (если папки checkpoint нет, создайте её).', lastStep]) + trouble;
     root.addEventListener('click', e => { if (e.target.closest('.ic-opendir')) fetch('/api/dlss_open', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ what: 'nodes' }) }).then(async r => { if (!r.ok) toast(await r.text() || 'Не удалось открыть папку'); }); });
-    const card = needs.make({ page: 'icons', box: q('.ic-note'), url: '/api/icons/prepare', body: () => ({ src: S.src }), reload: () => loadInfo() });
+    const card = needs.make({ page: 'icons', box: q('.ic-note'), url: '/api/icons/prepare', body: () => ({ src: S.src, telegram: tg }), reload: () => loadInfo() });
     function paintNote() {
+      paintWorkflowInfo();
       const info = S.info; if (!info) return;
       if (!info.comfy) { card.show({ rows: [], message: '<b>ComfyUI не отвечает.</b> Запустите его: без него это не работает.' }); return; }
       if (!info.local) { card.show({ rows: [], message: '<b>Эта страница работает только с локальным ComfyUI</b> (не с облаком RunningHub).' }); return; }
-      const n = info.nodes, rows = [], files = needFiles(), lost = files.filter(f => f.missing);
+      const n = info.nodes, rows = [], files = needFiles(), lost = files.filter(f => f.missing && !f.picked);
       if (S.src === 'cut') {   // one picture: only the cut-out node is needed
         const p = info.packs?.rmbg || { loaded: false, weights: [] };
         rows.push({ ok: p.loaded, text: 'Нода ComfyUI-RMBG: вырезка фона (сторонняя, автор 1038lab)', item: 'rmbg', memo: memoRMBG(info), hint: 'Кнопка сама скачает всё для этой ноды и поставит библиотеки (несколько минут).' });
@@ -18249,7 +18916,8 @@ window.needs = (() => {
       rows.push({ ok: fresh, text: 'ComfyUI свежей версии', hint: needs.oldComfy(info.managed), update: true });
       if (S.src === 'motion') rows.push({ ok: n.VHS_LoadVideo, text: 'Нода ComfyUI-VideoHelperSuite (чтение видео с движениями)', hint: 'Установите её через ComfyUI Manager (поиск «VideoHelperSuite») и перезапустите ComfyUI. Модели те же, что в разделе «Референсы»: если их нет, добавьте этот режим в «Настройках».' });
       if (withBackground()) {
-        for (const f of files) rows.push({ ok: !f.missing, text: `Модель «${esc(f.what)}»: ${esc(f.file)}`, item: 'file:' + f.file, kind: 'file', size: f.size });
+        for (const f of files) rows.push({ ok: !f.missing, text: `Модель «${esc(f.what)}»: ${esc(f.picked || f.found || f.file)}`,
+          ...(f.picked ? { hint: 'Проверьте файл в разделе «Модели и компоненты».' } : { item: 'file:' + f.file, kind: 'file', size: f.size }) });
         card.show({ rows, managed: info.managed, nodesDir: info.nodes_dir, modelsDir: info.models_dir, auto: lost.length > 0, size: lost.reduce((sum, f) => sum + f.size, 0) });
         return;
       }
@@ -18263,13 +18931,14 @@ window.needs = (() => {
         const state = p.weights.length ? `Не хватает файла весов: ${p.weights.map(esc).join(', ')}. ` : p.folder ? 'Папка ноды есть, но ComfyUI её не загрузил: кнопка доустановит библиотеки. ' : '';
         rows.push({ ok, text, item: k, memo: memo(info), hint: `${why} ${state}Кнопка сама скачает всё для этой ноды и поставит библиотеки (несколько минут).` });
       });
-      if (S.src === 'image') files.filter(f => f.group === 'video').forEach(f => rows.push({ ok: !f.missing, text: `Модель «${esc(f.what)}»: ${esc(f.file)}`, item: 'file:' + f.file, kind: 'file', size: f.size }));
+      if (S.src === 'image') files.filter(f => f.group === 'video').forEach(f => rows.push({ ok: !f.missing, text: `Модель «${esc(f.what)}»: ${esc(f.picked || f.found || f.file)}`,
+        ...(f.picked ? { hint: 'Проверьте файл в разделе «Модели и компоненты».' } : { item: 'file:' + f.file, kind: 'file', size: f.size }) }));
       if (info.managed && info.rmbg_model) rows.push({ ok: false, text: 'Модель вырезки фона RMBG-2.0', hint: 'Нода может скачать её сама при первом запуске, но лучше заранее.', item: 'rmbgmodel', kind: 'file', size: info.rmbg_model });
       card.show({ rows, managed: info.managed, nodesDir: info.nodes_dir, modelsDir: info.models_dir, auto: !own || packsLost || lost.length > 0,
         size: lost.reduce((a, f) => a + f.size, 0) + (info.managed ? info.rmbg_model || 0 : 0),
         links: lost.map(f => ({ file: f.file, size: f.size, url: f.url, folder: `models/${f.sub}/${f.folder}` })) });
     }
-    async function loadInfo() { try { S.info = await (await fetch('/api/icons/info')).json(); } catch { S.info = { comfy: false, nodes: {}, files: [], local: true }; } paintNote(); }
+    async function loadInfo() { try { S.info = await (await fetch('/api/icons/info' + (tg ? '?telegram=1' : ''))).json(); } catch { S.info = { comfy: false, nodes: {}, files: [], local: true }; } paintNote(); }
 
     root.addEventListener('models-linked', loadInfo);
     const setSrc = s => {
@@ -18286,8 +18955,12 @@ window.needs = (() => {
     if (!tg) {
       q('.ic-with-bg').onchange = paintBackground;
       q('.ic-silent').onchange = () => paintNote();
-      q('.ic-seed-mode').onchange = () => { q('.ic-seed-field').style.display = q('.ic-seed-mode').value === 'fixed' ? 'grid' : 'none'; };
-      q('.ic-seed-field').hidden = false; q('.ic-seed-mode').onchange();
+      const fpsField = q('.ic-fps'), fpsButtons = qa('[data-ic-fps]');
+      const paintFps = () => fpsButtons.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.icFps === fpsField.value)));
+      fpsField.addEventListener('input', paintFps);
+      fpsButtons.forEach(b => { b.onclick = () => { fpsField.value = b.dataset.icFps; paintFps(); }; });
+      q('.ic-seed-mode').onchange = () => { q('.ic-seed-field').hidden = q('.ic-seed-mode').value !== 'fixed'; };
+      q('.ic-seed-mode').onchange();
       q('.ic-seed').oninput = e => { e.target.value = e.target.value.replace(/\D/g, ''); };
       q('.ic-seed-last').onclick = e => {
         q('.ic-seed').value = e.currentTarget.dataset.seed;
@@ -18298,7 +18971,22 @@ window.needs = (() => {
     qa('.ic-seg button').forEach(b => { b.onclick = () => { const g = b.parentElement; q('.' + g.dataset.for).value = b.dataset.v; $$('button', g).forEach(x => x.classList.toggle('on', x === b)); }; });
     qa('.ic-tg input').forEach(c => c.addEventListener('change', () => c.parentElement.classList.toggle('on', c.checked)));
     const preview = (sel, src) => { const v = q(sel); if (v._url) URL.revokeObjectURL(v._url); v._url = typeof src === 'string' ? '' : URL.createObjectURL(src); v.src = v._url || src; v.hidden = false; v.play().catch(() => {}); };   // the chosen video is shown right away
-    q('.ic-img').onchange = e => { const f = e.target.files[0]; if (!f) return; S.img = f; if (S.imgUrl) URL.revokeObjectURL(S.imgUrl); S.imgUrl = URL.createObjectURL(f); const p = q('.ic-ip'); p.src = S.imgUrl; p.hidden = false; q('.ic-dh').hidden = true; if (!q('.ic-name').value) q('.ic-name').value = nm(f); };
+    const characterPreview = q('.ic-ip');
+    if (!tg) characterPreview.addEventListener('load', () => {
+      if (characterPreview.naturalWidth && characterPreview.naturalHeight) {
+        q('.ic-drop').style.setProperty('--ic-image-ratio', `${characterPreview.naturalWidth} / ${characterPreview.naturalHeight}`);
+      }
+    });
+    q('.ic-img').onchange = e => {
+      const f = e.target.files[0]; if (!f) return;
+      S.img = f;
+      if (S.imgUrl) URL.revokeObjectURL(S.imgUrl);
+      S.imgUrl = URL.createObjectURL(f);
+      characterPreview.src = S.imgUrl;
+      characterPreview.hidden = false;
+      q('.ic-dh').hidden = true;
+      if (!q('.ic-name').value) q('.ic-name').value = nm(f);
+    };
     q('.ic-vf').onchange = e => { const f = e.target.files[0]; if (!f) return; S.vfile = f; S.vid = ''; q('.ic-vn').textContent = f.name; preview('.ic-vv', f); if (!q('.ic-name').value) q('.ic-name').value = nm(f); };
     if (!tg) {
       q('.ic-cimg').onchange = e => { const f = e.target.files[0]; if (!f) return; S.cimg = f; if (S.cimgUrl) URL.revokeObjectURL(S.cimgUrl); S.cimgUrl = URL.createObjectURL(f); const p = q('.ic-cip'); p.src = S.cimgUrl; p.hidden = false; q('.ic-ch').hidden = true; };
@@ -18333,13 +19021,14 @@ window.needs = (() => {
     q('.ic-edge').oninput = e => { fill(e.target); q('.ic-ev').textContent = String(e.target.value).replace('-', '−'); };
     q('.ic-th').oninput = e => { fill(e.target); q('.ic-tv').textContent = e.target.value; };
     if (!tg) {
-      q('.ic-o-sprite').addEventListener('change', e => { q('.ic-spr').style.opacity = e.target.checked ? 1 : .4; });
       const PICK_HINTS = {
-        uniform: 'Равномерно по времени (шаг или число кадров) — как раньше.',
+        uniform: 'Кадры берутся через равные интервалы. Если задано количество кадров, оно имеет приоритет над шагом.',
         smart: 'Программа сама оценит движение в кадрах: уберёт почти одинаковые и оставит ключевые позы, замахи и пики.',
         manual: 'Сохранит все кадры и сразу откроет выбор галочками, чтобы отметить только нужные для спрайт-листа.',
       };
-      q('.ic-pick-mode').addEventListener('change', e => { q('.ic-pick-hint').textContent = PICK_HINTS[e.target.value] || ''; });
+      const syncPickHint = () => { q('.ic-pick-hint').textContent = PICK_HINTS[q('.ic-pick-mode:checked').value]; };
+      qa('.ic-pick-mode').forEach(input => input.addEventListener('change', syncPickHint));
+      syncPickHint();
     }
     const setSt = t => { q('.ic-st').textContent = t; };
     const waitEv = r => new Promise((res, rej) => onPrompt(r.prompt_id, ev => {
@@ -18532,9 +19221,9 @@ window.needs = (() => {
         else if (S.src === 'image') { fd.append('file', S.img, S.img.name); if (on('.ic-iroom')) fd.append('room', '1'); } else if (S.vid) fd.append('id', S.vid); else fd.append('file', S.vfile, S.vfile.name);
         Object.entries({ prompt: q('.ic-prompt').value.trim(), duration: tg ? '3' : (q('.ic-dur').value || '3'), export_fps: !tg && S.src === 'image' && !withBackground() ? q('.ic-fps').value : '', steps: !tg && S.src === 'image' ? q('.ic-steps').value : '6', vsize: q('.ic-q').value, bg: q('.ic-bg').value, cutbg: on('.ic-cutbg') ? '1' : '0',
           method: S.method, edge: q('.ic-edge').value, threshold: q('.ic-th').value, r_erode: q('.ic-er').value, r_dilate: q('.ic-di').value,
-          despill: on('.ic-despill') ? '1' : '0', loop: on('.ic-loop') ? '1' : '0', key: q('.ic-key').value, name: q('.ic-name').value.trim(),
-          size: tg ? '0' : q('.ic-size').value, png: !tg && on('.ic-o-png') ? '1' : '0', sprite: !tg && on('.ic-o-sprite') ? '1' : '0', webp: !tg && on('.ic-o-webp') ? '1' : '0',
-          telegram: tg ? '1' : '0', cols: tg ? '0' : (q('.ic-cols').value || '0'), step: tg ? '1' : q('.ic-step').value, count: tg ? '0' : (q('.ic-count').value || '0'), pick_mode: tg ? 'uniform' : q('.ic-pick-mode').value, fast: tg ? '' : q(S.src === 'motion' ? '.ic-mfast' : '.ic-fast').value.trim(), slow: !tg && S.src === 'motion' ? q('.ic-slow').value : '1', stay: !tg && on(S.src === 'motion' ? '.ic-mstay' : '.ic-stay') ? '1' : '0' }).forEach(([a, b]) => fd.append(a, b));
+          despill: on('.ic-despill') ? '1' : '0', loop: on('.ic-loop') ? '1' : '0', key: q('.ic-key:checked').value, name: q('.ic-name').value.trim(),
+          size: tg ? '0' : q('.ic-size:checked').value, png: !tg && on('.ic-o-png') ? '1' : '0', sprite: !tg && on('.ic-o-sprite') ? '1' : '0', webp: !tg && on('.ic-o-webp') ? '1' : '0',
+          telegram: tg ? '1' : '0', cols: tg ? '0' : (q('.ic-cols').value || '0'), step: tg ? '1' : q('.ic-step:checked').value, count: tg ? '0' : (q('.ic-count').value || '0'), pick_mode: tg ? 'uniform' : q('.ic-pick-mode:checked').value, fast: tg ? '' : q(S.src === 'motion' ? '.ic-mfast' : '.ic-fast').value.trim(), slow: !tg && S.src === 'motion' ? q('.ic-slow').value : '1', stay: !tg && on(S.src === 'motion' ? '.ic-mstay' : '.ic-stay') ? '1' : '0' }).forEach(([a, b]) => fd.append(a, b));
         const label = (tg ? 'Стикер Telegram: ' : 'Анимация: ') + (q('.ic-name').value.trim() || 'без названия');
          const j = await postForm('/api/icons/run', fd); current = followJob(j, label);
          const live = q('.ic-live'), liveVid = q('.ic-live-vid');
@@ -18598,9 +19287,14 @@ window.needs = (() => {
   const prompt = $('.ic-prompt', view), promptActions = document.createElement('div');
   prompt.placeholder = 'Опишите движение персонажа или вставьте готовый промпт из чата.';
   promptActions.className = 'ic-prompt-actions';
-  promptActions.innerHTML = '<button type="button" class="btn mini" data-ic-discuss>Обсудить в чате</button>'
+  promptActions.innerHTML = '<button type="button" class="btn" data-ic-discuss>Обсудить в чате</button>'
     + '<button type="button" class="btn mini" data-ic-undo hidden>Вернуть прежнее описание</button>';
   prompt.after(promptActions);
+  const help = $('.ag-open', view);
+  if (help) {
+    help.style.removeProperty('justify-self');
+    promptActions.prepend(help);
+  }
   const discuss = $('[data-ic-discuss]', promptActions), undo = $('[data-ic-undo]', promptActions);
   const updateUndo = () => { undo.hidden = !open || !prompt._agUndo?.length; };
   let open = false, hideResult = false;
@@ -18766,8 +19460,34 @@ window.needs = (() => {
     ['triposplat', 'Точно', 'TripoSplat', 'Ближе к вашей картинке: передаёт форму и мелкие детали персонажа. Обычно считается быстрее.'],
     ['trellis', 'Чисто', 'Trellis 2', 'Более гладкая и аккуратная поверхность. Считается дольше и требует больше видеопамяти.'],
   ];
-  const FORMATS = [['glb', 'GLB: открывается почти везде (Blender, Windows 3D, сайты)'], ['fbx', 'FBX: для 3ds Max, Maya, Unity, Unreal'], ['obj', 'OBJ: самый простой формат']];
-  const FACES = [[50000, 'Лёгкая: 50 000 граней'], [100000, 'Средняя: 100 000 граней'], [200000, 'Подробная: 200 000 граней (рекомендуется)'], [500000, 'Максимум: 500 000 граней']];
+  const FORMATS = [['glb', 'GLB'], ['fbx', 'FBX'], ['obj', 'OBJ']];
+  const FACES = [[50000, '50 000'], [100000, '100 000'], [200000, '200 000'], [500000, '500 000']];
+  function wireChoices(scope) {
+    $$('select[data-three-choice]', scope).forEach(select => {
+      const title = select.closest('.fld');
+      const group = document.createElement('div');
+      group.className = 'three-options';
+      group.setAttribute('role', 'group');
+      group.setAttribute('aria-label', select.dataset.threeChoice);
+      Array.from(select.options).forEach(option => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'btn';
+        button.textContent = option.textContent;
+        button.onclick = () => {
+          select.value = option.value;
+          select.dispatchEvent(new Event('change', { bubbles: true }));
+        };
+        group.append(button);
+      });
+      const sync = () => Array.from(group.children).forEach((button, i) =>
+        button.setAttribute('aria-pressed', String(i === select.selectedIndex)));
+      select.hidden = true;
+      title.append(group);
+      select.addEventListener('change', sync);
+      sync();
+    });
+  }
   const nm = f => f.name.replace(/\.[^.]+$/, '').replace(/[^\w\-]+/g, '_').slice(0, 30);
   const S = { variant: 'triposplat', img: null, imgUrl: '', busy: false, info: null };
   root.innerHTML = `
@@ -18776,7 +19496,7 @@ window.needs = (() => {
   .td-wrap .tdq{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;background:var(--accent-soft);color:var(--text);font-size:11px;font-weight:700;cursor:help;margin-left:6px}
   .td-wrap .tdf{display:grid;gap:6px;padding:12px 14px;border-radius:12px;background:var(--accent-soft)}.td-wrap .tdf b{word-break:break-all}
   .td-wrap [hidden]{display:none!important}
-  .td-wrap .tdsave{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:12px;background:var(--accent-soft);cursor:pointer}</style>
+  </style>
   <div class="td-wrap">
   <div class="head"><div><h1>3D моделинг</h1><p>Загрузите одну картинку: программа построит 3D-модель и сохранит её файлом GLB, FBX или OBJ</p></div></div>
   <button type="button" class="btn mini" style="margin-bottom:10px" data-local-models="td">Модели с диска</button>
@@ -18797,27 +19517,29 @@ window.needs = (() => {
       <div class="card-h"><h3><span class="n">2</span>Как строить<span class="tdq" title="Две разные нейросети. Если результат не понравился, попробуйте второй способ: у них разный характер.">?</span></h3></div>
       <div class="tdv td-var"></div>
     </div>
-    <div class="card">
-      <div class="card-h"><h3><span class="n">3</span>Файл</h3></div>
+    <div class="card three-settings">
+      <div class="card-h"><h3><span class="n">3</span>Файл и параметры модели</h3></div>
       <div class="row" style="align-items:flex-start">
-        <label class="fld">Формат файла<select class="dl-in td-fmt" style="width:330px">${FORMATS.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></label>
-        <label class="fld"><span>Подробность сетки<span class="tdq" title="Сколько граней (маленьких многоугольников) в модели. Больше: точнее форма, но тяжелее файл. Для игр хватает 50 000, для печати и показа лучше 200 000.">?</span></span><select class="dl-in td-faces" style="width:300px">${FACES.map(([v, t]) => `<option value="${v}"${v === 200000 ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
+        <div class="fld">Формат файла<select data-three-choice="Формат файла" class="td-fmt">${FORMATS.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></div>
+        <div class="fld"><span>Подробность сетки · грани<span class="tdq" title="Чем больше граней, тем точнее форма и тяжелее файл. Рекомендуем 200 000.">?</span></span><select data-three-choice="Подробность сетки" class="td-faces">${FACES.map(([v, t]) => `<option value="${v}"${v === 200000 ? ' selected' : ''}>${t}</option>`).join('')}</select></div>
       </div>
       <div class="row" style="margin-top:14px;align-items:flex-end">
-        <label class="fld"><span>Seed (номер варианта)<span class="tdq" title="Число, от которого зависит результат. Случайный: каждый раз получится новая модель. Фиксированный: с тем же номером и той же картинкой получится та же модель. Номер последней модели запоминается, его можно вписать и повторить.">?</span></span><select class="dl-in td-seedm" style="width:230px"><option value="rnd">Случайный каждый раз</option><option value="fix">Фиксированный</option></select></label>
+        <div class="fld">Seed<select class="td-seedm" data-three-choice="Режим Seed"><option value="rnd">Случайный</option><option value="fix">Фиксированный</option></select></div>
         <label class="fld td-seedn" hidden>Номер<span style="display:flex;gap:8px;align-items:center"><input type="number" class="dl-in td-seed" min="1" step="1" placeholder="например 12345" style="width:170px"><button type="button" class="btn mini td-dice" title="Подставить другой случайный номер">Другой</button></span></label>
       </div>
       <label class="fld" style="margin-top:14px">Название файла<input type="text" class="dl-in td-name" placeholder="например: knight" style="width:280px"></label>
-      <label class="cw-chk td-nobg-w" style="cursor:pointer;margin-top:14px" hidden><input type="checkbox" class="td-nobg" checked> <span>Сначала вырезать фон картинки (рекомендуется)</span></label>
+      <label class="ic-gen-toggle td-nobg-w" hidden><input type="checkbox" class="td-nobg" role="switch" checked><span class="ic-toggle-track" aria-hidden="true"></span><span>Сначала вырезать фон картинки</span></label>
     </div>
-    <div class="card">
+    <div class="card three-settings">
       <div class="card-h"><h3><span class="n">4</span>Сохранение<span class="tdq" title="Включено: готовый файл сам ложится в папку ниже. Выключено: программа покажет результат, а место для сохранения вы выберете сами, когда он понравится.">?</span></h3></div>
-      <label class="tdsave"><input type="checkbox" class="td-auto" checked><span><b class="td-autot">Автосохранение включено</b><br><span class="hint td-autoh"></span></span></label>
+      <label class="ic-gen-toggle"><input type="checkbox" class="td-auto" role="switch" checked><span class="ic-toggle-track" aria-hidden="true"></span><b class="td-autot">Автосохранение включено</b></label>
+      <div class="hint td-autoh"></div>
       <label class="fld td-fold" style="margin-top:14px">Папка для готовых моделей<input type="text" class="dl-in td-dir" style="width:100%"></label>
     </div>
   </div>
   <div class="preview"><div class="card td-run">
-    <button type="button" class="btn pri big td-go">Создать 3D-модель</button>
+    <button type="button" class="btn pri big td-go" data-queue-label="Добавить в очередь">Создать 3D-модель</button>
+    <div class="three-jobs" data-three-jobs hidden></div>
     <div class="hint td-st" style="margin-top:10px"></div>
     <div class="td-help" style="margin-top:16px"><h3 style="margin:0 0 10px;font-size:14px">Как пользоваться</h3>
       <ol style="margin:0;padding-left:20px;display:grid;gap:9px;font-size:13px;line-height:1.45;color:var(--muted)">
@@ -18856,6 +19578,7 @@ window.needs = (() => {
   q('.td-auto').onchange = paintAuto;
   const seedUi = () => { const fix = q('.td-seedm').value === 'fix'; q('.td-seedn').hidden = !fix; if (fix && !q('.td-seed').value) q('.td-seed').value = Math.floor(Math.random() * 1e9); };
   q('.td-seedm').onchange = seedUi; q('.td-dice').onclick = () => { q('.td-seed').value = Math.floor(Math.random() * 1e9); };
+  wireChoices(root);
 
   const card = needs.make({ page: 'td', box: q('.td-note'), url: '/api/td/prepare', body: () => ({ variant: S.variant }), reload: () => loadInfo() });
   function paintNote() {
@@ -18887,7 +19610,7 @@ window.needs = (() => {
     if (ev.prompt_id !== r.prompt_id) return;
     if (ev.type === 'done') { offPrompt(r.prompt_id); res(ev); }
     else if (ev.type === 'error') { offPrompt(r.prompt_id); rej(new Error(ev.message)); }
-    else if (ev.type === 'interrupted') { offPrompt(r.prompt_id); rej(new Error('остановлено')); }
+    else if (ev.type === 'interrupted') { offPrompt(r.prompt_id); rej(new DOMException('Задание остановлено.', 'AbortError')); }
   }));
   const mb = n => (n / 1048576).toFixed(1).replace('.', ',') + ' МБ';
   const openDir = p => fetch('/api/td/open', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: p }) }).then(r => { if (!r.ok) toast('Не удалось открыть папку'); });
@@ -18906,12 +19629,10 @@ window.needs = (() => {
   function makeViewer(container) {
   const q = s => $(s,container), qa = s => $$(s,container);
   let V = null;
-  const loadLib = () => window.H3Three ? Promise.resolve() : new Promise((res, rej) => { const s = document.createElement('script'); s.src = '/vendor/three-viewer.js'; s.onload = res; s.onerror = () => rej(new Error('нет файла просмотра')); document.head.append(s); });
   async function showModel(name) {
     const wrap = q('.td-view'), host = q('.td-cv'); wrap.hidden = false;
     try {
-      await loadLib();
-      const { THREE, GLTFLoader, OrbitControls } = window.H3Three;
+      const { THREE, GLTFLoader, OrbitControls } = await loadThreeViewer();
       if (V) { V.stop = true; V.r.dispose(); host.innerHTML = ''; }
       const r = new THREE.WebGLRenderer({ antialias: true, alpha: true }); r.setPixelRatio(Math.min(devicePixelRatio, 2));
       const W = host.clientWidth || 420, H = host.clientHeight || 380; r.setSize(W, H); host.append(r.domElement);
@@ -18988,7 +19709,7 @@ window.needs = (() => {
     S.busy = true; generationSubmitting(tdGo, true, 'queueable'); q('.td-res').innerHTML = ''; q('.td-help').hidden = true; q('.td-view').hidden = true;
     let promptId;
     try {
-      setSt('Идёт расчёт модели: несколько минут. Ход работы виден в очереди.');
+      setSt('Отправляю модель в очередь…');
       const fd = new FormData(); fd.append('file', S.img, S.img.name);
       Object.entries({ variant: S.variant, format: q('.td-fmt').value, faces: q('.td-faces').value, name: q('.td-name').value.trim(), nobg: q('.td-nobg').checked ? '1' : '0',
         autosave: q('.td-auto').checked ? '1' : '0', folder: q('.td-dir').value.trim(), seed: q('.td-seedm').value === 'fix' ? String(Math.max(1, Math.floor(+q('.td-seed').value || 1))) : '0' }).forEach(([a, b]) => fd.append(a, b));
@@ -18996,11 +19717,11 @@ window.needs = (() => {
       if (!r.ok) throw new Error(j.error || t || r.statusText);
       promptId = latestJob = j.prompt_id;
       qAdd(promptId, 'td', '3D: ' + (fd.get('name') || 'модель'), tdGo);
+      setSt('');
       S.busy = false; generationSubmitting(tdGo, false);
       const ev = await waitEv(j);
-      if (latestJob !== promptId) return;
       setSt(ev.td?.autosave ? 'Готово. Модель сохранена в папку.' : 'Готово. Нажмите «Сохранить как…», чтобы выбрать место.'); show(ev);
-    } catch (er) { if (!promptId || latestJob === promptId) setSt('Не получилось: ' + (er.message || er)); }
+    } catch (er) { if (!promptId || latestJob === promptId) setSt(er.name === 'AbortError' ? er.message : 'Не получилось: ' + (er.message || er)); }
     finally { if (!promptId) { S.busy = false; generationSubmitting(tdGo, false); } }
   };
   window.gridResize?.($('.grid', root));   // the divider: drag it left or right to change the width of the right column
@@ -19015,6 +19736,9 @@ window.needs = (() => {
   #view-texture .tx-pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(175px,100%),1fr));gap:12px}
   #view-texture .tx-input{display:grid;align-content:start;gap:6px;min-width:0}
   #view-texture .tx-input img{width:100%;height:130px;object-fit:contain}
+  #view-texture .tx-mesh-preview{width:min(100%,280px);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-wrap:anywhere}
+  #view-texture .tx-mesh-preview[hidden]{display:none}
+  #view-texture .tx-mesh-preview img{display:block}
   #view-texture .tx-input input[type=file]{font:inherit;width:100%;min-width:0}
   #view-texture .hint{line-height:1.55;overflow-wrap:anywhere}
   #view-texture a{color:var(--accent);overflow-wrap:anywhere}
@@ -19035,31 +19759,38 @@ window.needs = (() => {
       <button type="button" class="btn mini tx-check">Проверить снова</button>
     </details>
     <div class="grid"><div class="col">
-      <div class="card tx-stack"><div class="card-h"><h3><span class="n">1</span>Готовая модель</h3></div>
+      <div class="card tx-stack three-settings"><div class="card-h"><h3><span class="n">1</span>Готовая модель</h3></div>
         <div class="hint">Выберите файл GLB, FBX, OBJ, PLY или STL. Можно передать результат из раздела «3D моделинг» кнопкой «Текстурировать».</div>
-        <input type="file" name="mesh" accept=".glb,.fbx,.obj,.ply,.stl" style="max-width:100%">
-        <label class="fld">UV-развёртка<select class="dl-in" name="uv"><option value="new">Создать новую</option><option value="keep">Сохранить свою</option></select></label>
+        <div class="three-options" style="align-items:center">
+          <input type="file" name="mesh" accept=".glb,.fbx,.obj,.ply,.stl" hidden>
+          <button type="button" class="btn tx-mesh-pick">Выбрать 3D-модель</button>
+          <button type="button" class="btn tx-mesh-lib">Из Библиотеки</button>
+          <span class="hint tx-mesh-name" role="status" style="overflow-wrap:anywhere">Файл не выбран</span>
+        </div>
+        <div class="lib-model-preview tx-mesh-preview" role="status" hidden></div>
+        <div class="fld">UV-развёртка<select name="uv" data-three-choice="UV-развёртка"><option value="new">Создать новую</option><option value="keep">Сохранить свою</option></select></div>
         <div class="hint">Оставьте «Создать новую», если не уверены, что у модели есть готовая UV-развёртка.</div>
       </div>
       <div class="card tx-stack"><div class="card-h"><h3><span class="n">2</span>Изображения для текстуры</h3></div>
         <div class="hint">Достаточно вида спереди. Для точности добавьте другие ракурсы того же объекта в той же позе. Покажите его целиком.</div>
         <div class="tx-pair">${views.map(([key,title])=>`<div class="tx-input"><b>${title}</b><label class="drop" style="height:145px"><input hidden type="file" name="${key}" accept=".png,.jpg,.jpeg,.webp"><img hidden alt="${title}"><span>+ Выбрать картинку</span></label><button hidden type="button" class="btn mini">Убрать</button></div>`).join('')}</div>
       </div>
-      <div class="card tx-stack"><div class="card-h"><h3><span class="n">3</span>Настройки качества</h3></div>
+      <div class="card tx-stack three-settings"><div class="card-h"><h3><span class="n">3</span>Настройки качества</h3></div>
         <label class="fld">Шаги (Steps)<input class="dl-in" name="steps" type="number" min="1" max="100" required value="16"></label>
         <div class="hint">4 шага — быстрая проба. Для финального качества выберите 16–25 шагов.</div>
-        <div class="tx-pair"><label class="fld">Seed<select name="mode" class="dl-in"><option value="fixed">Фиксированный</option><option value="random">Случайный</option></select></label>
+        <div class="tx-pair"><div class="fld">Seed<select name="mode" data-three-choice="Режим Seed"><option value="fixed">Фиксированный</option><option value="random">Случайный</option></select></div>
         <label class="fld tx-number">Значение<input class="dl-in" name="seed" required type="number" min="0" max="9007199254740991" value="42"></label></div>
         <div class="hint">Seed 42 фиксирует вариант генерации. Для другого результата с теми же картинками измените число или выберите «Случайный».</div>
-        <label class="fld">Размер карты (texture_size)<select name="size" class="dl-in">${[512,1024,2048,4096,8192].map(n=>`<option value="${n}" ${n===2048?'selected':''}>${n} × ${n} px</option>`).join('')}</select></label>
+        <div class="fld">Размер карты Albedo<select name="size" data-three-choice="Размер карты Albedo">${[512,1024,2048,4096,8192].map(n=>`<option value="${n}" ${n===2048?'selected':''}>${n} px</option>`).join('')}</select></div>
         <div class="hint">Это разрешение готовой карты Albedo. Чем оно выше, тем больше нужно памяти.</div>
-        <label class="fld">Количество видов (views)<select name="views" class="dl-in"><option value="6">6 видов</option><option value="10">10 видов</option></select></label>
+        <div class="fld">Количество видов<select name="views" data-three-choice="Количество видов"><option value="6">6 видов</option><option value="10">10 видов</option></select></div>
         <div class="hint">Столько видов UltraTex проецирует на модель. Обычно хватает 6. Для сложной формы можно попробовать 10 — это дольше, а разница часто незаметна.</div>
       </div></div>
     <div class="col"><div class="card tx-stack">
       <div class="card-h"><h3>Модель и карта Albedo</h3></div>
       <label class="fld">Имя результата<input class="dl-in" name="name" placeholder="Название модели" maxlength="48"></label>
-      <button type="button" class="btn pri big tx-run">Нанести текстуру</button>
+      <button type="button" class="btn pri big tx-run" data-queue-label="Добавить в очередь">Нанести текстуру</button>
+      <div class="three-jobs" data-three-jobs hidden></div>
       <div class="tx-msg" role="status"></div>
       <div class="tx-result tx-stack" hidden></div>
       <div class="hint">В отдельной папке сохранятся модель GLB со встроенной текстурой и карта цвета Albedo в PNG. Блеск, свечение и прозрачность отдельных деталей, например кристаллов, можно настроить в Blender с помощью маски или отдельного материала.</div>
@@ -19074,6 +19805,7 @@ window.needs = (() => {
     a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
   };
   const field = key => get('[name="'+key+'"]');
+  wireChoices(tx);
   const output = get('.tx-result');
   const viewer = q('.td-view').cloneNode(true);
   output.before(viewer);
@@ -19116,7 +19848,41 @@ window.needs = (() => {
   get('.tx-check').onclick=inspect;
   $('.nav[data-view="texture"]').addEventListener('click',inspect);
   field('mode').onchange=()=>{get('.tx-number').hidden=field('seed').disabled=field('mode').value==='random';};
-  field('mesh').onchange=()=>{field('name').value=(field('mesh').files[0]?.name||'').replace(/\.[^.]+$/,'')+'_texture';};
+  get('.tx-mesh-pick').onclick = () => field('mesh').click();
+  get('.tx-mesh-lib').onclick = () => pickWorkflowFile(field('mesh'), 'mesh');
+  let meshPreviewRevision = 0;
+  async function showMeshPreview(file) {
+    const revision = ++meshPreviewRevision;
+    const preview = get('.tx-mesh-preview');
+    preview.hidden = !file;
+    preview.textContent = '';
+    if (!file) return;
+    if (!/\.glb$/i.test(file.name)) {
+      preview.textContent = 'Модель загружена. Для этого формата превью недоступно.';
+      return;
+    }
+    preview.textContent = 'Строим превью модели…';
+    const url = URL.createObjectURL(file);
+    try {
+      const src = await createModelPreview(url);
+      if (revision !== meshPreviewRevision) return;
+      const image = new Image();
+      image.alt = 'Исходная 3D-модель';
+      image.src = src;
+      preview.replaceChildren(image);
+    } catch {
+      if (revision === meshPreviewRevision) preview.textContent = 'Не удалось показать превью модели.';
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+  field('mesh').onchange = () => {
+    const file = field('mesh').files[0];
+    const name = file?.name || '';
+    get('.tx-mesh-name').textContent = name || 'Файл не выбран';
+    field('name').value = name ? name.replace(/\.[^.]+$/, '') + '_texture' : '';
+    showMeshPreview(file);
+  };
   for(const [key] of views){
     const input=field(key), parent=input.closest('.tx-input'), pic=$('img',parent), clear=$('button',parent);
     input.onchange=()=>{
@@ -19136,11 +19902,14 @@ window.needs = (() => {
     }catch(e){toast(e.message);}
   }
   const run=get('.tx-run');
+  let textureSending = false, latestTexture;
   run.onclick=async()=>{
-    if(run.disabled)return;
+    if(textureSending)return;
     if(!field('mesh').files.length||!field('front').files.length){msg('Выберите модель и изображение спереди.');return;}
     if(!field('steps').reportValidity()||!field('seed').reportValidity())return;
-    run.disabled=true;
+    textureSending = true;
+    generationSubmitting(run, true, 'queueable');
+    let promptId;
     try{
       const fd=new FormData();
       for(const el of $$('[name]',tx)){
@@ -19154,8 +19923,11 @@ window.needs = (() => {
       const r=await fetch('/api/texture/run',{method:'POST',body:fd});
       if(!r.ok)throw new Error(await r.text());
       const job=await r.json();
+      promptId = latestTexture = job.prompt_id;
       qAdd(job.prompt_id,'td','3D текстуринг · '+fd.get('name'),run);
-      msg('Идёт текстурирование. Ход работы виден в очереди.');
+      msg('');
+      textureSending = false;
+      generationSubmitting(run, false);
       const {td}=await waitEv(job);
       const file=td.files[0],url=n=>'/api/td/file?inline=1&name='+encodeURIComponent(n);
       msg(td.warning||'Готово. Модель и карта сохранены.');
@@ -19164,10 +19936,10 @@ window.needs = (() => {
         <div class="hint">${esc(file.path)}</div><a download="${esc(file.name)}" href="${url(td.preview)}">Скачать GLB</a>
         ${td.map?`<b>Albedo · ${td.pixels} × ${td.pixels} px</b><img style="width:100%;border-radius:10px" alt="Карта Albedo" src="${url(td.map)}"><a download="${esc(td.name)}_Albedo.png" href="${url(td.map)}">Скачать PNG</a>`:''}`;
       get('.tx-open').onclick=()=>openDir(file.path);
-      get('.tx-repeat').onclick=()=>{field('mode').value='fixed';field('mode').onchange();field('seed').value=td.seed;msg('Зафиксирован Seed '+td.seed);};
+      get('.tx-repeat').onclick=()=>{field('mode').value='fixed';field('mode').dispatchEvent(new Event('change', { bubbles: true }));field('seed').value=td.seed;msg('Зафиксирован Seed '+td.seed);};
       renderTexture(td.preview);
-    }catch(e){msg('Не получилось. '+e.message);}
-    finally{run.disabled=false;}
+    }catch(e){if (!promptId || latestTexture === promptId) msg(e.name === 'AbortError' ? e.message : 'Не получилось. '+e.message);}
+    finally{if (!promptId) { textureSending = false; generationSubmitting(run, false); }}
   };
 
 })();
@@ -19596,12 +20368,15 @@ window.needs = (() => {
 .rp-chip{position:absolute;left:-2px;right:-2px;top:50%;transform:translateY(-50%);height:1.85em;display:flex;align-items:center;gap:4px;overflow:hidden;box-sizing:border-box;border:1px solid var(--accent);border-radius:7px;background:var(--surface);white-space:nowrap;line-height:1}
 .rp-chip img{height:100%;width:1.85em;object-fit:cover;flex:none}
 .rp-chip i{font-style:normal;flex:none;width:1.7em;text-align:center;color:initial}
+.rp-chip.rp-dialogue{justify-content:center}
+.rp-chip.rp-dialogue i{width:auto;font-size:.85em;color:var(--accent)}
 .rp-chip b{font-weight:600;font-size:.78em;color:var(--accent);overflow:hidden;text-overflow:ellipsis}
 .rp-chip.rp-none{border:1px dashed #e5534b}
 .rp-chip.rp-none b{color:#e5534b}
 .rp-chip.rp-off{visibility:hidden}
 .rp-big{position:fixed;z-index:200;pointer-events:none;padding:4px;border:1px solid var(--accent);border-radius:10px;background:var(--surface);box-shadow:0 8px 30px rgba(0,0,0,.45)}
 .rp-big img{display:block;max-width:260px;max-height:260px;border-radius:7px}
+.rp-big.rp-audio-name{max-width:260px;padding:6px 9px;overflow-wrap:anywhere;font-size:12px;color:var(--text)}
 </style>
 <script>
 /* mini previews of the references right inside the prompt (request from a subscriber): a layer over the field draws a chip over every <Picture N>, @image1, <Video N>, <Audio N> and @card.
@@ -19612,6 +20387,11 @@ window.needs = (() => {
   const urls = new WeakMap(), urlOf = f => { let u = urls.get(f); if (!u) { u = URL.createObjectURL(f); urls.set(f, u); } return u; };
   const img = el => ({ src: el.querySelector('img')?.src || '' });
   const bg = el => ({ src: (/url\("?(data:[^")]+)"?\)/.exec(el.style.backgroundImage) || [])[1] || '' });
+  function dialogueAudio(ta) {
+    if (ta.id === 'lPrompt') return MEM.audio && abuf && L.end > L.start ? MEM.audio : null;
+    const scene = ta.closest('.sc');
+    return scene?._voice && ta === scene.querySelector('textarea') && ta.closest('.view')?._snd !== 'own' ? scene._voice : null;
+  }
   function refs(ta) {
     const v = ta.closest('.view'), r = { image: [], video: [], audio: [], any: {} }; if (!v) return r;
     const drops = ids => ids.map(id => document.querySelector(id)).filter(z => z && z._file).map(z => ({ src: urlOf(z._file) }));
@@ -19633,7 +20413,8 @@ window.needs = (() => {
     else {
       r.image = all('.rm-imgs .ref.filled', v).map(img);
       r.video = all('.rm-vids .slot.filled', v).map(bg);
-      r.audio = all('.rm-auds .slot.filled', v).map(() => ({ src: '' }));
+      const audio = v._referencePromptAudio?.() || all('.rm-auds .slot.filled', v).map(slot => slot._file).filter(Boolean);
+      r.audio = audio.map(file => ({ src: '', audioName: file.name }));
     }
     const sc = ta.closest('.sc'); if (sc && sc._files && sc._files.length) r.image = sc._files.map(f => ({ src: urlOf(f) }));   // a scene with its own references
     if (v._rmCards && v._rmCards().length) { r.any.image = r.any.video = r.any.audio = 1; }   // heroes of Reference Mode add numbers of their own
@@ -19663,11 +20444,17 @@ window.needs = (() => {
         const n = Number(m[2] || m[4] || m[7] || m[8] || 1), f = r[kind][n - 1];
         if (imageEditor && !m[1] && !m[3] && !m[6] && !f) continue;
         const label = { image: 'Фото ', video: 'Видео ', audio: 'Аудио ' }[kind] + n;
-        Object.assign(t, { n, src: f ? f.src : '', icon: { image: '🖼', video: '🎬', audio: '🎵' }[kind], label, none: !f && !r.any[kind] });
+        Object.assign(t, { n, src: f ? f.src : '', audioName: f?.audioName, icon: { image: '🖼', video: '🎬', audio: '♫' }[kind], label, none: !f && !r.any[kind] });
       }
       out.push(t);
     }
-    return out;
+    const voice = dialogueAudio(ta);
+    if (voice) {
+      for (const mark of text.matchAll(/<d>/gi)) {
+        out.push({ a: mark.index, b: mark.index + mark[0].length, src: '', audioName: voice.name, icon: '♫', label: '', dialogue: true });
+      }
+    }
+    return out.sort((a, b) => a.a - b.a);
   }
   const imageEditorLabel = (ta, label) => ta.classList.contains('qw-prompt') ? '@' + label : label;
   const PROPS = ['fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'letterSpacing', 'wordSpacing', 'lineHeight', 'textTransform', 'textIndent', 'textAlign', 'tabSize', 'wordBreak', 'overflowWrap', 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft', 'direction'];
@@ -19689,10 +20476,10 @@ window.needs = (() => {
       tags.forEach(t => {
         L.append(ta.value.slice(p, t.a));
         const s = document.createElement('span'); s.className = 'rp-tag'; s.textContent = ta.value.slice(t.a, t.b);
-        const c = document.createElement('span'); c.className = 'rp-chip' + (t.none ? ' rp-none' : '');
+        const c = document.createElement('span'); c.className = 'rp-chip' + (t.none ? ' rp-none' : '') + (t.dialogue ? ' rp-dialogue' : '');
         const pic = document.createElement(t.src ? 'img' : 'i'); if (t.src) { pic.src = t.src; pic.alt = ''; } else pic.textContent = t.icon;
         const b = document.createElement('b'); b.textContent = t.none ? 'нет файла' : imageEditorLabel(ta, t.label);
-        c.append(pic, b); s.append(c); L.append(s); p = t.b;
+        c.append(pic); if (!t.dialogue) c.append(b); s.append(c); L.append(s); p = t.b;
       });
       L.append(ta.value.slice(p) + '​');
     }
@@ -19700,7 +20487,7 @@ window.needs = (() => {
     all('.rp-chip', L).forEach((c, i) => {   // the caret inside a mark: show the text to edit it; a mark broken over two lines stays as text
       const t = c._t = tags[i], inside = on && ta.selectionStart > t.a && ta.selectionStart < t.b;
       c.classList.toggle('rp-off', inside || c.parentNode.getClientRects().length > 1);
-      const b = c.querySelector('b'); if (t.n && b.clientWidth && b.scrollWidth > b.clientWidth) b.textContent = t.none ? 'нет' : imageEditorLabel(ta, '№' + t.n);   // a narrow mark: the number only
+      const b = c.querySelector('b'); if (t.n && b?.clientWidth && b.scrollWidth > b.clientWidth) b.textContent = t.none ? 'нет' : imageEditorLabel(ta, '№' + t.n);   // a narrow mark: the number only
     });
     L.scrollTop = ta.scrollTop; L.scrollLeft = ta.scrollLeft;
   }
@@ -19712,8 +20499,17 @@ window.needs = (() => {
     ta.addEventListener('mouseleave', hide);
     ta.addEventListener('mousemove', e => {   // the mouse over a mark: a big picture
       const c = ta._rp && all('.rp-chip:not(.rp-off)', ta._rp).find(x => { const q = x.getBoundingClientRect(); return e.clientX >= q.left && e.clientX <= q.right && e.clientY >= q.top && e.clientY <= q.bottom; });
-      if (!c || !c._t.src) return hide();
-      if (!big || big._src !== c._t.src) { hide(); big = document.createElement('div'); big.className = 'rp-big'; big._src = c._t.src; const i = document.createElement('img'); i.src = c._t.src; big.append(i); document.body.append(big); }
+      const tag = c?._t, key = tag?.src || tag?.audioName;
+      if (!key) return hide();
+      if (!big || big._src !== key) {
+        hide();
+        big = document.createElement('div');
+        big.className = 'rp-big';
+        big._src = key;
+        if (tag.src) { const i = document.createElement('img'); i.src = tag.src; big.append(i); }
+        else { big.classList.add('rp-audio-name'); big.textContent = tag.audioName; }
+        document.body.append(big);
+      }
       const q = c.getBoundingClientRect(); big.style.left = Math.max(8, Math.min(innerWidth - 280, q.left)) + 'px';
       if (q.top > 290) { big.style.top = ''; big.style.bottom = innerHeight - q.top + 8 + 'px'; } else { big.style.bottom = ''; big.style.top = q.bottom + 8 + 'px'; }
     });
@@ -19839,7 +20635,9 @@ window.needs = (() => {
        if(data.warn)throw Error(data.warn);
        changed.add('catalog');say('Выбор сохранён · '+r.relative);
      });
-     if(r.url){const a=el(tools,'a','Скачать у автора');a.href=r.url;a.target='_blank';a.rel='noopener noreferrer';}
+     if(r.url && (group.value!=='icons' || !(r.relative || r.path))){
+       const a=el(tools,'a','Скачать у автора');a.href=r.url;a.target='_blank';a.rel='noopener noreferrer';
+     }
      for(const hit of hits.filter(h=>h.id===r.id)){
        el(card,'div','Найдено · '+hit.path);
        if(!r.folder||r.relative)continue;
@@ -19896,6 +20694,9 @@ window.needs = (() => {
    const b=e.target.closest('[data-local-models]');if(!b)return;
    e.preventDefault();e.stopPropagation();
    sourceView=b.closest('.view');initialRole=b.closest('.mdl-pick')?.dataset.role||'';
+   const title=b.dataset.localModels==='icons'?'Подключить скачанные модели':'Модели с диска';
+   find('h2').textContent=title;
+   dialog.setAttribute('aria-label',title);
    group.value=b.dataset.localModels==='td'?(sourceView.querySelector('.td-var .on')?.dataset.v||'triposplat'):b.dataset.localModels;
    dialog.showModal();reset();
  },true);

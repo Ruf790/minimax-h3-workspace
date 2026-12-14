@@ -1,9 +1,14 @@
-# PyInstaller spec: python -m PyInstaller app/build/h3studio.spec --noconfirm --distpath app/build/dist --workpath app/build/work
+# Update the in-place workspace with: python app/build/workspace_build.py local
 from pathlib import Path
 import os
 import re
+from PyInstaller.config import CONF
 
 APP = Path(SPECPATH).parent
+workspace = APP / "build" / "dist" / "MinimaxH3Workspace"
+destination = Path(CONF["distpath"]) / workspace.name
+if destination.resolve() == workspace.resolve() and workspace.exists():
+    raise SystemExit("Refusing to let PyInstaller replace the existing Workspace. Run app/build/workspace_build.py local.")
 
 # version metadata inside the exe: unsigned builds with no resource at all get flagged by AVs far more often
 _ver = re.search(r'APP_VERSION\s*=\s*"(\d+)\.(\d+)\.(\d+)"', (APP / "version.py").read_text(encoding="utf-8"))

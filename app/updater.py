@@ -31,6 +31,8 @@ def parse(v):
 async def check(session):
     """{"available": bool, "current", "version", "url", "asset", "size", "sha256"}; never raises (no internet is normal)."""
     out = {"available": False, "current": APP_VERSION}
+    if is_workspace_build():
+        return {**out, "workspace_build": True}
     rel = None
     try:
         async with session.get(API, headers=HEADERS, timeout=aiohttp.ClientTimeout(total=15)) as r:
@@ -107,6 +109,15 @@ def run(installer):
                      creationflags=flags, close_fds=True)
 
 
+def is_workspace_build():
+    if not getattr(sys, "frozen", False):
+        return False
+    app_dir = Path(sys.executable).resolve().parent
+    build_dir = app_dir.parent.parent
+    return (app_dir.parent.name.lower() == "dist"
+            and (build_dir / "h3studio.spec").is_file()
+            and (build_dir.parent / "version.py").is_file())
+
+
 def can_update():
-    """Only an installed build updates itself: a run from source or the maker's folder does not."""
-    return bool(getattr(sys, "frozen", False))
+    return bool(getattr(sys, "frozen", False)) and not is_workspace_build()

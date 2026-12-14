@@ -3210,7 +3210,7 @@ class App:
             "src": item.get("id", ""), "src_file": src_file})
 
     async def h_generate_krea(self, req):
-        form, _, seed = await self.read_image_form(req)
+        form, image, seed = await self.read_image_form(req)
         prompt = form.get("prompt", "").strip()
         if not prompt:
             raise web.HTTPBadRequest(text="Напишите промпт")
@@ -3223,9 +3223,17 @@ class App:
         if custom:
             width, height = custom
         engine = form.get("engine", "krea")
+        refs = ([image] if image else []) + form["_extra"]
+        ref_limit = {"h3img": 5, "moss": 4, "flux": 3, "qwen": 3}.get(engine, 0)
+        if len(refs) > ref_limit:
+            raise web.HTTPBadRequest(text=f"Допустимое количество фото для этой модели: {ref_limit}")
+        conditioned = wf.image_ref_prompt(prompt, engine) if refs else prompt
         if engine == "flux":
             await self.need_models("flux")
-            graph, stages = wf.flux_t2i_graph(self.model_names, prompt, width, height, seed)
+            if refs:
+                graph, stages = wf.flux_edit_graph(self.model_names, conditioned, refs[0], 1.0, seed, refs[1:], (width, height))
+            else:
+                graph, stages = wf.flux_t2i_graph(self.model_names, prompt, width, height, seed)
             graph = self.with_loras(graph, "flux")
             return await self.queue(graph, stages, {
                 "mode": "krea", "sub": "Изображение (FLUX.2)", "prompt": prompt, "aspect": aspect, "q": "1K",
@@ -3234,26 +3242,38 @@ class App:
             await self.need_models("h3img")
             mp = wf.H3IMG_MP.get(form.get("mp", "4"), 4.0)
             width, height = round_size(form, high=8192, max_px=H3IMG_MAX_PX) or wf.h3img_size(aspect, mp)   # the own size is not cut to 2 MP here
-            graph, stages = wf.h3img_t2i_graph(self.model_names, prompt, width, height, seed)
+            if refs:
+                graph, stages = wf.h3img_edit_graph(self.model_names, conditioned, refs, mp, seed, (width, height), min(mp, 4.0))
+            else:
+                graph, stages = wf.h3img_t2i_graph(self.model_names, prompt, width, height, seed)
             graph = self.with_loras(graph, "h3img")
             return await self.queue(graph, stages, {
-                "mode": "krea", "sub": "Изображение (MiniMax H3 Image)", "prompt": prompt, "aspect": aspect, "q": f"{mp:g} МП",
+                "mode": "krea", "engine": "h3img", "sub": "Изображение (MiniMax H3 Image)", "prompt": prompt, "aspect": aspect, "q": f"{mp:g} МП",
                 "len": 0.0, "res": f"{width}×{height}", "seed": seed, **lab})
         if engine == "moss":   # MOSS-Image: all the settings of its workflow come from the page
             await self.need_models("moss")
             try:
-                o = mossimg.options(form, "t2i")
+                o = mossimg.options(form, "edit" if refs else "t2i")
             except ValueError as e:
                 raise web.HTTPBadRequest(text=str(e))
-            width, height = round_size(form, step=16, high=4096, max_px=4_200_000) or mossimg.size(aspect, o["mp"])
-            graph, stages = mossimg.t2i_graph(self.model_names, prompt, width, height, seed, o)
+            mp = mossimg.MP.get(form.get("moss_mp", "1"), 1.0)
+            width, height = round_size(form, step=16, high=4096, max_px=4_200_000) or mossimg.size(aspect, mp)
+            if refs:
+                graph, stages = mossimg.edit_graph(self.model_names, conditioned, refs[0], seed, o, (width, height), refs[1:])
+            else:
+                graph, stages = mossimg.t2i_graph(self.model_names, prompt, width, height, seed, o)
             graph = self.with_loras(graph, "moss")
             return await self.queue(graph, stages, {
-                "mode": "krea", "model": "moss", "sub": "Изображение (MOSS-Image)", "prompt": prompt, "aspect": aspect, "q": f"{o['mp']:g} МП",
+                "mode": "krea", "model": "moss", "sub": "Изображение (MOSS-Image)", "prompt": prompt, "aspect": aspect, "q": f"{mp:g} МП",
                 "len": 0.0, "res": f"{width}×{height}", "seed": seed, **lab})
         if engine == "qwen":
             await self.need_models("qwen")
-            graph, stages = wf.qwen_t2i_graph(self.model_names, prompt, form.get("negative", "").strip()[:600], width, height, seed)
+            negative = form.get("negative", "").strip()[:600]
+            if refs:
+                graph, stages = wf.qwen_edit_graph(self.model_names, conditioned, refs[0], 1.0, seed, (width, height), refs[1:])
+                graph["7"]["inputs"]["negative_prompt"] = negative
+            else:
+                graph, stages = wf.qwen_t2i_graph(self.model_names, prompt, negative, width, height, seed)
             graph = self.with_loras(graph, "qwen")
             return await self.queue(graph, stages, {
                 "mode": "krea", "sub": "Изображение (Qwen 2.1)", "prompt": prompt, "aspect": aspect, "q": "1K",
@@ -3610,7 +3630,8 @@ class App:
         width, height = wf.r32(out_w / scale), wf.r32(out_h / scale)
         extra = self.optional_loras(form, (("realism", "realism_lora"),)) + self.custom_loras("lipsync")
         graph, stages = wf.lipsync_graph(self.model_names, wf.lipsync_prompt(prompt, len(refs)), width, height,
-                                         seconds, seed, files["audio"], refs, scale, ref_size, extra, rvids)
+                                         seconds, seed, files["audio"], refs, scale, ref_size, extra, rvids,
+                                         output_size=(out_w, out_h))
         speed = "максимум" if ref_size == "max" else "быстро"
         return await self.queue(graph, stages, {
             "mode": "lipsync", "sub": f"{len(refs)} реф. ({speed}) · аудио {seconds:.1f} с", "prompt": prompt,
@@ -5522,6 +5543,40 @@ class App:
             return web.FileResponse(p, headers={"Cache-Control": "no-store"})
         return web.FileResponse(p, headers={"Content-Disposition": f'attachment; filename="{name}"'})
 
+    TD_LIBRARY_EXTS = {".glb", ".fbx", ".obj", ".mtl", ".png"}
+
+    async def h_td_library(self, _req):
+        root = self.td_dest()
+
+        def entries():
+            files = []
+            for folder in [root, *root.glob("Textures_*")]:
+                if not folder.is_dir() or folder.is_symlink() or not folder.resolve().is_relative_to(root.resolve()):
+                    continue
+                for path in folder.iterdir():
+                    if path.suffix.lower() not in self.TD_LIBRARY_EXTS or path.is_symlink() or not path.is_file():
+                        continue
+                    if path.suffix.lower() == ".png" and folder == root:
+                        continue
+                    stat = path.stat()
+                    files.append({"name": path.name, "path": path.relative_to(root).as_posix(),
+                                  "date": stat.st_mtime, "size": stat.st_size})
+            return sorted(files, key=lambda item: item["date"], reverse=True)
+
+        return web.json_response(await asyncio.to_thread(entries))
+
+    async def h_td_library_file(self, req):
+        root = self.td_dest().resolve()
+        rel = Path(req.query.get("name", ""))
+        path = (root / rel).resolve()
+        if (rel.anchor or ".." in rel.parts or not path.is_relative_to(root)
+                or len(rel.parts) not in (1, 2)
+                or (len(rel.parts) == 2 and not rel.parts[0].startswith("Textures_"))
+                or path.suffix.lower() not in self.TD_LIBRARY_EXTS
+                or (path.suffix.lower() == ".png" and len(rel.parts) == 1) or not path.is_file()):
+            raise web.HTTPNotFound()
+        return web.FileResponse(path)
+
     async def h_vendor(self, req):
         name = req.match_info["name"]
         if name not in ("three-viewer.js",):
@@ -5568,12 +5623,68 @@ class App:
     ICON_NODE_FILES = ("loop_cleanup.py", "telegram_sticker_webm.py")   # the program's own two nodes: they are copied into custom_nodes
 
     ICON_OWN = ("LoopCleanup", "TelegramStickerWebM")
+    ICON_IMAGE_NODES = {"fl2va": "105:6", "fl2v_lora": "105:121", "text_encoder": "105:13",
+                        "video_vae": "105:11", "audio_vae": "105:24"}
+    ICON_MOTION_LOADERS = {"lipsync_unet": ("UNETLoader", "unet_name"),
+                           "ref2v_turbo_lora": ("LoraLoaderModelOnly", "lora_name"),
+                           "text_encoder": ("CLIPLoader", "clip_name"),
+                           "video_vae": ("VAELoader", "vae_name"), "audio_vae": ("VAELoader", "vae_name")}
+
+    def icon_model_picks(self, profile):
+        return (self.config.get("icon_model_picks") or {}).get(profile) or {}
+
+    @staticmethod
+    def icon_model_fits(role, name):
+        filename = name.replace(chr(92), "/").rsplit("/", 1)[-1].lower()
+        family = catalog.model_family(filename)
+        if role in ("fl2va", "fl2v_lora"):
+            return family == "fast" and (role == "fl2va" or "turbo" in filename or "lora" in filename)
+        if role in ("lipsync_unet", "ref2v_turbo_lora"):
+            return family == "ref2" and (role == "lipsync_unet" or "turbo" in filename)
+        return "h3" in filename and catalog.looks_right(role, filename)
+
+    async def h_icons_models(self, req):
+        if self.rh():
+            raise web.HTTPBadRequest(text="Эти модели выбираются для локального ComfyUI.")
+        body = await req.json() if req.method == "POST" else req.query
+        profile, role = body.get("profile"), body.get("role")
+        if profile in ("image", "telegram"):
+            loaders = {f["role"]: (cls, field) for _, cls, field, f in self.icon_files()}
+        elif profile == "motion":
+            loaders = self.ICON_MOTION_LOADERS
+        else:
+            raise web.HTTPBadRequest(text="Неизвестный режим 2D Animation.")
+        if role not in loaders:
+            raise web.HTTPBadRequest(text="Этот компонент в данном режиме заменить нельзя.")
+        name = body.get("name", "")
+        if not isinstance(name, str):
+            raise web.HTTPBadRequest(text="Нужно указать имя файла.")
+        if req.method == "GET" or name:
+            cls, field = loaders[role]
+            available = await self.comfy_choices(cls, field, strict=True)
+            if available is None:
+                raise web.HTTPServiceUnavailable(text="Не удалось получить список файлов от ComfyUI.")
+            files = sorted({file for file in available if self.icon_model_fits(role, file)}, key=str.casefold)
+            if req.method == "GET":
+                return web.json_response({"files": files})
+            if name not in files:
+                raise web.HTTPBadRequest(text="Этот файл не найден в списке подходящих моделей ComfyUI.")
+        all_picks = dict(self.config.get("icon_model_picks") or {})
+        picks = dict(all_picks.get(profile) or {})
+        if name:
+            picks[role] = name
+        else:
+            picks.pop(role, None)
+        all_picks[profile] = picks
+        self.config.update(icon_model_picks=all_picks)
+        return web.json_response({"ok": True})
 
     async def icons_nodes(self):
         """True / False for each node the page needs; None when ComfyUI does not answer."""
         out = {}
         for cls in ("RMBG", "MatAnyone2", "LoopCleanup", "TelegramStickerWebM", "ImageBlur", "GrowMask",
-                    "JoinImageWithAlpha", "LoadVideo", "MiniMaxH3ImageToVideo", "MiniMaxH3ReferenceToVideo", "VHS_LoadVideo"):
+                    "JoinImageWithAlpha", "SplitImageWithAlpha", "ImageInvert", "LoadVideo",
+                    "MiniMaxH3ImageToVideo", "MiniMaxH3ReferenceToVideo", "VHS_LoadVideo"):
             try:
                 status, d = await self.comfy_json("GET", f"/object_info/{cls}", timeout=aiohttp.ClientTimeout(total=15))
                 out[cls] = status == 200 and isinstance(d, dict) and cls in d
@@ -5584,31 +5695,44 @@ class App:
     def icon_files(self):
         """The model files of «picture -> video» on this page: (group, loader node, its field, description)."""
         hf = "https://huggingface.co/{}/resolve/main/{}"
-        out = [("video", "UNETLoader", "unet_name", {"file": wf.ICON_UNET, "sub": "diffusion_models", "folder": "MinimaxH3",
-                "url": hf.format("Comfy-Org/MiniMax-H3", "diffusion_models/" + wf.ICON_UNET), "size": 20970379616, "what": "видео из картинки"}),
-               ("video", "LoraLoaderModelOnly", "lora_name", {"file": wf.ICON_LORA, "sub": "loras", "folder": "MinimaxH3",
-                "url": hf.format("lightx2v/Minimax-h3-Turbo", wf.ICON_LORA), "size": 1956193000, "what": "ускоритель"})]
-        for role, cls, field, what in (("text_encoder", "CLIPLoader", "clip_name", "понимание текста"), ("video_vae", "VAELoader", "vae_name", "картинка видео"),
-                                       ("audio_vae", "VAELoader", "vae_name", "звук видео")):
+        out = [("video", "UNETLoader", "unet_name", {"role": "fl2va", "file": wf.ICON_UNET, "sub": "diffusion_models", "folder": "MinimaxH3",
+                "url": hf.format("Comfy-Org/MiniMax-H3", "diffusion_models/" + wf.ICON_UNET), "size": 20970379616,
+                "what": "Основная модель · MiniMax H3 FL2VA"}),
+               ("video", "LoraLoaderModelOnly", "lora_name", {"role": "fl2v_lora", "file": wf.ICON_LORA, "sub": "loras", "folder": "MinimaxH3",
+                "url": hf.format("lightx2v/Minimax-h3-Turbo", wf.ICON_LORA), "size": 1956193000, "what": "Ускоритель · LoRA FL2V"})]
+        for role, cls, field, what in (("text_encoder", "CLIPLoader", "clip_name", "Кодировщик текста"), ("video_vae", "VAELoader", "vae_name", "VAE видео"),
+                                       ("audio_vae", "VAELoader", "vae_name", "VAE звука")):
             m = next(iter(catalog.VARIANTS[role].values()))
             out.append(("video", cls, field, {"role": role, "file": m["file"], "sub": m["category"], "folder": "MinimaxH3", "url": m["url"], "size": m["size"], "what": what}))
         return out
 
-    async def icons_check(self):
+    async def icons_check(self, profile="image"):
         nodes = await self.icons_nodes()
         online = all(v is not None for v in nodes.values())
         files, choices = [], {}
-        if online:
-            for group, cls, field, f in self.icon_files():
+        picks = self.icon_model_picks(profile)
+        for group, cls, field, f in self.icon_files():
+            have = None
+            if online:
                 if (cls, field) not in choices:
                     choices[(cls, field)] = await self.comfy_choices(cls, field, strict=True)
                 have = choices[(cls, field)]
-                found = next((n for n in (have or []) if n.replace(chr(92), "/").split("/")[-1].lower() == f["file"].lower()), "")
-                files.append(dict(f, group=group, found=found, missing=have is not None and not found))
+            picked = picks.get(f["role"], "")
+            if picked:
+                found = picked if picked in (have or []) else ""
+            else:
+                expected = f'{f["folder"]}/{f["file"]}'.lower()
+                found = next((n for n in (have or []) if n.replace(chr(92), "/").lower() == expected), "")
+                if not found:
+                    found = next((n for n in (have or []) if n.replace(chr(92), "/").rsplit("/", 1)[-1].lower() == f["file"].lower()), "")
+                if f.get("role") == "audio_vae":
+                    found = next((n for n in (have or []) if n.replace(chr(92), "/").split("/")[-1].lower()
+                                  == "minimax_h3_audio_vae_fp32.safetensors"), found)
+            files.append(dict(f, group=group, found=found, picked=picked, missing=have is not None and not found))
         return nodes, online, files
 
-    async def h_icons_info(self, _req):
-        nodes, online, files = await self.icons_check()
+    async def h_icons_info(self, req):
+        nodes, online, files = await self.icons_check("telegram" if req.query.get("telegram") == "1" else "image")
         md, nd = (None, None) if self.rh() else await self.comfy_dirs()
         py = (await self.comfy_python(nd))[0] if nd else None
         managed = self.config.get("engine") == "managed"
@@ -5618,8 +5742,24 @@ class App:
             lost = [w["file"] for w in p["weights"] if folder and not (folder / w["sub"] / w["file"]).is_file()]
             packs[key] = {"loaded": bool(nodes.get(p["cls"])), "folder": str(folder) if folder else "", "weights": lost}
         rmbg_model = self.rmbg_model_files(md) if managed else []
+        motion_files = []
+        choice = self.choice()
+        missing = {model["role"] for model in self.missing}
+        motion_picks = self.icon_model_picks("motion")
+        for role in catalog.MODE_ROLES["refs"]:
+            entry = catalog.model_entry(role, choice[role])
+            picked = motion_picks.get(role, "")
+            found = self.model_names.get(role, "") if online and role not in missing else ""
+            absent = online and role in missing
+            if picked and online:
+                choices = await self.comfy_choices(*self.ICON_MOTION_LOADERS[role], strict=True)
+                found = picked if picked in (choices or []) else ""
+                absent = choices is not None and not found
+            motion_files.append({"role": role, "what": entry["title"], "file": entry["file"], "url": entry["url"],
+                                 "found": found, "picked": picked, "missing": absent})
         return web.json_response({"packs": packs, "rmbg_model": sum(f["size"] for f in rmbg_model), "models_dir": str(md) if md else "",
-                                  "nodes_dir": str(nd) if nd else "", "python": str(py) if py else "", "nodes": nodes, "comfy": online, "local": not self.rh(), "files": files, "managed": self.config.get("engine") == "managed",
+                                  "nodes_dir": str(nd) if nd else "", "python": str(py) if py else "", "nodes": nodes, "comfy": online,
+                                  "local": not self.rh(), "files": files, "motion_files": motion_files, "managed": managed,
                                   "dir": self.config.get("results_dir") or str(self.default_results_dir())})
 
     def icons_copy_nodes(self, nodes_dir):
@@ -5633,11 +5773,11 @@ class App:
     async def h_icons_prepare(self, req):
         """One button: the program's nodes and every model file the chosen source needs."""
         body = await req.json()
-        nodes, online, files = await self.icons_check()
+        nodes, online, files = await self.icons_check("telegram" if body.get("telegram") else "image")
         if not online:
             raise web.HTTPBadGateway(text="ComfyUI не отвечает. Запустите его и повторите.")
-        groups = {"video"} if body.get("src") not in ("video", "cut") else set()
-        lost = [f for f in files if f["missing"] and f["group"] in groups]
+        groups = {"video"} if body.get("src") == "image" else set()
+        lost = [f for f in files if f["missing"] and not f["picked"] and f["group"] in groups]
         keys = ["own"] if any(not nodes.get(c) for c in self.ICON_OWN) else []
         md, nd = await self.comfy_dirs(body.get("dir"))
         for key, p in nodepacks.PACKS.items():
@@ -5740,15 +5880,24 @@ class App:
                 "fps": round(fps, 2), "sheet_width": fw * cols, "sheet_height": fh * rows}
         (dest / f"{name}_спрайт-лист.json").write_text(json.dumps(info, ensure_ascii=False, indent=2), encoding="utf-8")
 
+        source = next((item for item in self.library.items
+                       if item.get("mode") == "icons" and item.get("result_name") == name
+                       and item.get("prompt") and item.get("file", {}).get("type") == "local"
+                       and self.file_path(item).resolve().is_relative_to(dest)), {})
+
         def upsert_lib(path, kind, sub):
             existing = next((x for x in self.library.items if x.get("file", {}).get("type") == "local" and x["file"].get("path") == str(path)), None)
             if existing:
                 existing["sub"] = sub
                 existing["date"] = datetime.now().isoformat(timespec="seconds")
+                if source and existing.get("prompt") in ("", name, None):
+                    existing.update(prompt=source["prompt"], result_name=name, prompt_id=source.get("prompt_id", ""),
+                                    seed=source.get("seed"))
                 self.library.save()
                 return self.public(existing)
-            item = {"id": uuid.uuid4().hex[:12], "prompt_id": "", "date": datetime.now().isoformat(timespec="seconds"), "fav": False,
-                    "mode": "icons", "sub": sub, "prompt": name, "aspect": "", "q": "", "len": 0, "res": f"{fw}×{fh}" if fw else "", "seed": 0,
+            item = {"id": uuid.uuid4().hex[:12], "prompt_id": source.get("prompt_id", ""), "date": datetime.now().isoformat(timespec="seconds"), "fav": False,
+                    "mode": "icons", "sub": sub, "prompt": source.get("prompt", ""), "result_name": name, "aspect": "", "q": "",
+                    "len": 0, "res": f"{fw}×{fh}" if fw else "", "seed": source.get("seed"),
                     "file": {"type": "local", "path": str(path), "filename": path.name}, "ext": path.suffix.lstrip(".").lower(), "kind": kind}
             self.library.add(item)
             return self.public(item)
@@ -5797,6 +5946,8 @@ class App:
                 "LoopCleanup": "нода программы: нажмите «Установить ноды» на странице", "TelegramStickerWebM": "нода программы: нажмите «Установить ноды» на странице",
                 "ImageBlur": "ComfyUI (обновите его)", "GrowMask": "ComfyUI (обновите его)", "JoinImageWithAlpha": "ComfyUI (обновите его)"}
         need = ["JoinImageWithAlpha", "LoopCleanup"] + {"green": ["GrowMask", "ImageBlur"], "rmbg": ["RMBG"], "matanyone": ["RMBG", "MatAnyone2", "GrowMask"]}[method]
+        if form.get("key") == "magenta" and form.get("despill", "1") == "1":
+            need += ["SplitImageWithAlpha", "ImageInvert"]
         if want["telegram"]:
             need.append("TelegramStickerWebM")
         miss = [c for c in need if not nodes.get(c)]
@@ -5935,8 +6086,14 @@ class App:
             raise web.HTTPBadRequest(text="Seed должен быть целым числом от 0 до 9007199254740991.")
         seed = int(seed_text) if seed_text else random.randrange(2 ** 50)
         prompt = form.get("prompt", "").strip()
+        motion_picks = self.icon_model_picks("motion") if motion else {}
         if motion:
-            await self.need_models("refs")
+            await self.need_models("refs", replaced=motion_picks)
+            for role, name in motion_picks.items():
+                cls, field = self.ICON_MOTION_LOADERS[role]
+                have = await self.comfy_choices(cls, field, strict=True)
+                if name not in (have or []):
+                    raise web.HTTPBadRequest(text=f"ComfyUI не видит {name}. Проверьте выбор в разделе «Модели и компоненты».")
             if ref is None:
                 item = self.library.get(form.get("refid", ""))
                 if not item or item.get("kind") == "image":
@@ -6048,7 +6205,8 @@ class App:
             status, res = await self.comfy_json("POST", "/upload/image", data=fd)
             if status != 200:
                 raise web.HTTPBadGateway(text="Не удалось передать видео с движениями в ComfyUI")
-            o["motion"] = {"models": self.model_names, "video": res["name"], "prompt": wf.icons_motion_prompt(prompt), "width": vs[0], "height": vs[1], "keep": keep}
+            o["motion"] = {"models": {**self.model_names, **motion_picks}, "video": res["name"],
+                           "prompt": wf.icons_motion_prompt(prompt), "width": vs[0], "height": vs[1], "keep": keep}
             if not o["bg"] and not with_background:
                 o["bg"] = "green"   # a transparent picture needs a flat background for the video
         count = num("count", 0, 0, 200)
@@ -6084,24 +6242,35 @@ class App:
                      "TelegramStickerWebM": "кнопка «Скачать и установить всё» на странице", "GLSLShader": "обновите ComfyUI", "VHS_LoadVideo": "ComfyUI-VideoHelperSuite, ставится через ComfyUI Manager", "ComfySwitchNode": "обновите ComfyUI"}
             raise web.HTTPBadRequest(text="В вашем ComfyUI нет нод: " + "; ".join(f"{c}" + (f" ({hints[c]})" if c in hints else "") for c in missing))
         if mode == "image" and not motion:
-            for cls, field, key in (("UNETLoader", "unet_name", "105:6"), ("LoraLoaderModelOnly", "lora_name", "105:121"), ("CLIPLoader", "clip_name", "105:13"),
-                                    ("VAELoader", "vae_name", "105:11")):
-                have = await self.comfy_choices(cls, field)
-                if have and graph[key]["inputs"][field] not in have:
-                    tail = graph[key]["inputs"][field].replace("\\", "/").split("/")[-1].lower()
-                    alt = next((n for n in have if n.replace("\\", "/").split("/")[-1].lower() == tail), None)
-                    if not alt:
-                        raise web.HTTPBadRequest(text="В ComfyUI не найден файл модели: " + graph[key]["inputs"][field] + ". Он нужен для видео из картинки: "
-                                                      "на странице «2D Game Animation» нажмите «Скачать и установить всё».")
-                    graph[key]["inputs"][field] = alt
-            alt = next((n for n in await self.comfy_choices("VAELoader", "vae_name") if n.replace("\\", "/").split("/")[-1].lower() == "minimax_h3_audio_vae_fp32.safetensors"), None)
-            if alt and "105:24" in graph:
-                graph["105:24"]["inputs"]["vae_name"] = alt
+            picks = self.icon_model_picks("telegram" if want["telegram"] else "image")
+            choices = {}
+            for _, cls, field, model in self.icon_files():
+                role = model["role"]
+                key = self.ICON_IMAGE_NODES[role]
+                if key not in need:
+                    continue
+                if (cls, field) not in choices:
+                    choices[cls, field] = await self.comfy_choices(cls, field)
+                have = choices[cls, field]
+                inputs = graph[key]["inputs"]
+                if picked := picks.get(role):
+                    if picked not in have:
+                        raise web.HTTPBadRequest(text=f"ComfyUI не видит {picked}. Проверьте выбор в разделе «Модели и компоненты».")
+                    inputs[field] = picked
+                elif have and (role == "audio_vae" or inputs[field] not in have):
+                    defaults = [inputs[field].replace(chr(92), "/").rsplit("/", 1)[-1].lower()]
+                    if role == "audio_vae":
+                        defaults.insert(0, "minimax_h3_audio_vae_fp32.safetensors")
+                    by_file = {n.replace(chr(92), "/").rsplit("/", 1)[-1].lower(): n for n in reversed(have)}
+                    found = next((by_file[n] for n in defaults if n in by_file), "")
+                    if not found:
+                        raise web.HTTPBadRequest(text=f"ComfyUI не видит {inputs[field]}. Выберите файл или скачайте модель в разделе «Модели и компоненты».")
+                    inputs[field] = found
         icons = {"export_fps": export_fps, "run": run, "name": name, "folder": folder, "step": num("step", 1, 1, 12), "cols": num("cols", 0, 0, 40), "fps": 24.0,
                  "w": sz[0] if sz else 0, "h": sz[1] if sz else 0, "src": "motion" if motion else mode, "count": count, "loop": o["loop"], "fast": fast, "slow": slow, "stay": stay, "pick_mode": pick_mode, **want}
         sub = {"green": "по зелёному", "rmbg": "RMBG", "matanyone": "MatAnyone"}[method]
         meta = {"mode": "icons", "sub": "2D Game Animation · MP4 с фоном" if with_background else "Анимированные иконки · " + sub,
-                "prompt": (prompt or name) if with_background else name, "aspect": "", "q": "",
+                "prompt": prompt, "result_name": name, "aspect": "", "q": "",
                                                 "len": keep / wf.FPS if keep else float(o["seconds"]) if mode == "image" else float((item or {}).get("len") or 0),
                                                 "res": f"{vs[0]}×{vs[1]}" if vs else "", "seed": o["seed"]}
         if not with_background:
@@ -7724,7 +7893,10 @@ class App:
         return web.json_response({"ok": True})
 
     async def h_interrupt(self, req):
-        pid = (await req.json()).get("prompt_id")
+        body = await req.json()
+        pid = body.get("prompt_id")
+        if body.get("only_job"):
+            return await self.interrupt_three_job(pid)
         if pid in self.ff_procs:   # a montage written by ffmpeg
             box = self.ff_procs[pid]
             box["stopped"] = True
@@ -7763,11 +7935,50 @@ class App:
             task.add_done_callback(self._bg.discard)
         return web.json_response({"ok": True})
 
-    async def interrupt_watch(self, pid, wait=15):
+    async def interrupt_three_job(self, pid):
+        job = self.jobs.get(pid)
+        if not job or job.get("meta", {}).get("mode") != "td":
+            raise web.HTTPConflict(text="Это 3D-задание уже завершилось или недоступно.")
+
+        async def queue_ids():
+            status, data = await self.comfy_json("GET", "/queue")
+            if status != 200 or not isinstance(data, dict):
+                raise web.HTTPBadGateway(text="Не удалось получить очередь ComfyUI.")
+            return tuple({entry[1] for entry in data.get(key, []) if len(entry) > 1}
+                         for key in ("queue_running", "queue_pending"))
+
+        running, pending = await queue_ids()
+        if pid in pending:
+            status, _ = await self.comfy_json("POST", "/queue", json={"delete": [pid]})
+            if status != 200:
+                raise web.HTTPBadGateway(text="ComfyUI не удалил задание из очереди.")
+            running, pending = await queue_ids()
+            if pid in pending:
+                raise web.HTTPConflict(text="Задание осталось в очереди ComfyUI.")
+            if pid not in running:
+                if self.jobs.pop(pid, None):
+                    await self.broadcast({"type": "interrupted", "prompt_id": pid})
+                return web.json_response({"ok": True})
+        if pid not in running:
+            raise web.HTTPConflict(text="Задание уже вышло из очереди. Дождитесь результата.")
+        status, _ = await self.comfy_json("POST", "/interrupt", json={"prompt_id": pid})
+        if status != 200:
+            raise web.HTTPBadGateway(text="ComfyUI не принял команду остановки.")
+        task = asyncio.create_task(self.interrupt_watch(pid, restart_engine=False))
+        self._bg.add(task)
+        task.add_done_callback(self._bg.discard)
+        return web.json_response({"ok": True})
+
+    async def interrupt_watch(self, pid, wait=15, *, restart_engine=True):
         """ComfyUI sometimes ignores «Cancel» (stuck on a heavy step). If the job is still there after `wait` seconds:
         managed engine - restart it; the user's own ComfyUI - only tell the user."""
         await asyncio.sleep(wait)
         if pid not in self.jobs:
+            return
+        if not restart_engine:
+            text = "ComfyUI ещё не остановил 3D-задание. Возможно, он заканчивает текущий шаг."
+            self.note_error(text)
+            await self.broadcast({"type": "notice", "text": text})
             return
         if not self.process:
             text = ("ComfyUI не отвечает на «Отмена» уже больше 15 секунд. Это ваш собственный ComfyUI: "
@@ -7868,7 +8079,45 @@ class App:
         await self.broadcast({"type": "error", "prompt_id": pid, "message": message})
         self.jobs.pop(pid, None)
 
+    async def restore_icon_prompts(self):
+        """Older 2D jobs put the output name in the prompt field. Recover text from their own ComfyUI job."""
+        now = time.monotonic()
+        if now < getattr(self, "_icon_prompt_retry_at", 0):
+            return
+        legacy = {}
+        for item in self.library.items:
+            name = item.get("prompt") or ""
+            if (item.get("mode") == "icons" and item.get("prompt_id") and not item.get("result_name")
+                    and item.get("file", {}).get("filename") == f"{name}_видео.{item.get('ext')}"
+                    and re.fullmatch(r"[\w-]{1,40}", name)):
+                legacy[item["prompt_id"]] = name
+        if not legacy:
+            return
+        self._icon_prompt_retry_at = now + 30
+        try:
+            status, history = await self.comfy_json("GET", "/history", params={"max_items": 100},
+                                                   timeout=aiohttp.ClientTimeout(total=3))
+        except (aiohttp.ClientError, asyncio.TimeoutError, AuthNeeded, ValueError):
+            return
+        if status != 200 or not isinstance(history, dict):
+            return
+        recovered = {}
+        for pid in legacy:
+            job = history.get(pid, {}).get("prompt") or []
+            graph = job[2] if len(job) > 2 and isinstance(job[2], dict) else {}
+            node = graph.get("105:104") or {}
+            prompt = node.get("inputs", {}).get("prompt")
+            if node.get("class_type") == "MiniMaxH3ImageToVideo" and isinstance(prompt, str) and prompt.strip():
+                recovered[pid] = prompt
+        if recovered:
+            for item in self.library.items:
+                pid = item.get("prompt_id")
+                if item.get("mode") == "icons" and pid in recovered and item.get("prompt") == legacy[pid]:
+                    item.update(prompt=recovered[pid], result_name=legacy[pid])
+            self.library.save()
+
     async def h_library(self, _req):
+        await self.restore_icon_prompts()
         return web.json_response([self.public(x) for x in self.library.items])
 
     async def h_library_import_video(self, req):
@@ -8442,19 +8691,22 @@ class App:
             if target == "chat" and body.get("web"):   # «search the internet» ticked: the last question goes to the search, the answers are given to the model
                 q = next((m.get("content") or "" for m in reversed(messages) if m["role"] == "user"), "")
                 await send({"type": "status", "text": "Ищу в интернете…"})
-                found, err = [], ""
+                found, search_error = [], ""
                 try:
                     found = await websearch.search(self.session, await self.web_query(q))
+                except websearch.SearchUnavailable as e:
+                    search_error = str(e)
                 except Exception as e:
-                    err = f" ({e})"
+                    self.note_error(f"Поиск в интернете: {type(e).__name__}")
+                    search_error = "Поиск в интернете сейчас недоступен."
                 if found:
                     system += ("\n\nРезультаты поиска в интернете по последнему вопросу пользователя (найдены только что). Отвечай по ним: "
                                "бери факты оттуда, не выдумывай то, чего в них нет. Если в результатах нет ответа, они противоречат друг другу или заметно устарели "
                                "(смотри даты), так и скажи. Называй сайт, откуда взят факт. Если пользователь не спрашивал про свежие данные, поиск можно не использовать.\n"
                                + websearch.as_text(found))
                 else:
-                    system += ("\n\nПоиск в интернете включён, но ничего не нашёл" + err + ". Скажи об этом пользователю и "
-                               "не выдумывай свежие данные: у тебя нет интернета.")
+                    system += (f"\n\n{search_error or 'Поиск в интернете не дал результатов.'} "
+                               "Скажи об этом пользователю и не выдумывай свежие данные.")
             if not self.remote():   # a local model has a fixed memory (tokens): old messages go first, so a long text of the user always fits
                 limit = ag.LLM_VARIANTS[variant]["ctx"]
                 est = lambda s: int(len(s or "") / 2.6) + 4   # measured on a real request: about 2.8 characters per token for Russian + the skill texts (the estimate is slightly on the careful side)
@@ -8492,17 +8744,24 @@ class App:
                     raise RuntimeError(llmapi.friendly_error(r.status, body_text) if self.remote() else f"Модель ответила ошибкой {r.status}: {body_text[:300]}")
                 async for raw in r.content:
                     line = raw.decode("utf-8", errors="replace").strip()
-                    if not line.startswith("data:") or line == "data: [DONE]":
+                    if not line.startswith("data:"):
                         continue
-                    delta = (json.loads(line[5:]).get("choices") or [{}])[0].get("delta", {})
+                    if line[5:].strip() == "[DONE]":
+                        break
+                    choice = (json.loads(line[5:]).get("choices") or [{}])[0]
+                    delta = choice.get("delta") or {}
                     if delta.get("content"):
                         await send({"type": "delta", "text": delta["content"]})
                     elif delta.get("reasoning_content") and not thinking:
                         thinking = True
                         await send({"type": "status", "text": "Думаю над сценой…"})
+                    if choice.get("finish_reason"):
+                        break
             await send({"type": "done"})
         except (ConnectionResetError, asyncio.CancelledError):
             raise
+        except aiohttp.ClientPayloadError:
+            await send({"type": "error", "message": "Связь с моделью прервалась во время ответа. Попробуйте отправить сообщение ещё раз."})
         except Exception as e:
             await send({"type": "error", "message": str(e)})
         return resp
@@ -8960,10 +9219,14 @@ def build_app(comfy_override=None):
         web.post("/api/td/prepare-cancel", state.h_td_prepare_cancel),
         web.post("/api/icons/prepare", state.h_icons_prepare),
         web.get("/api/td/file", state.h_td_file),
+        web.get("/api/td/library", state.h_td_library),
+        web.get("/api/td/library-file", state.h_td_library_file),
         web.get("/vendor/{name}", state.h_vendor),
         web.post("/api/td/save-to", state.h_td_save_to),
         web.post("/api/td/open", state.h_td_open),
         web.get("/api/icons/info", state.h_icons_info),
+        web.get("/api/icons/models", state.h_icons_models),
+        web.post("/api/icons/models", state.h_icons_models),
         web.post("/api/icons/cut", state.h_icons_cut),
         web.post("/api/icons/prep", state.h_icons_prep),
         web.post("/api/icons/picture", state.h_icons_picture),
