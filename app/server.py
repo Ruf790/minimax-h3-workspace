@@ -1543,7 +1543,7 @@ class App:
         info = await updater.check(self.session)
         self.update_info = info if info.get("available") else None
         return web.json_response({**{k: v for k, v in info.items() if k not in ("asset", "sha256")},
-                                  "can_update": updater.can_update()})
+                                  "can_update": updater.can_update(), "own_build": updater.OWN_BUILD})
 
     async def h_update_progress(self, _req):
         return web.json_response(getattr(self, "update_prog", None) or {"done": 0, "total": 0})
