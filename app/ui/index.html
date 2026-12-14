@@ -3564,7 +3564,7 @@ function previewPanel(el, st, opts) {
   const batchN = () => batchBox.hidden ? 1 : Math.max(1, Math.min(20, Math.round(+batchIn.value) || 1));
   const batchHint = () => { const n = batchN(); $('.own-batch-h', el).textContent = n === 1 ? 'один ролик'
     : st.seedFixed && st.seed ? `${n} шт. · seed ${st.seed}, +1, +2…` : `${n} шт. · каждый со своим случайным seed`; };
-  batchBox.hidden = !(opts.real && !opts.tag && !opts.noBatch);
+  batchBox.hidden = !(opts.real && !opts.noBatch);
   batchIn.oninput = batchHint; batchHint();
   if (opts.compactPreview) {
     const tools = document.createElement('div');
@@ -9781,6 +9781,7 @@ function makeRefMode(cfg) {
     root._setStudioSteps = values => { Object.assign(studioSteps, values); onScenes(); };
   }
   const prev = previewPanel($('.rm-preview', root), S, {
+    noBatch: !!cfg.scenes,   // own build: no «Пакет» in the scene studios
     assist: (!cfg.scenes && !cfg.rh && ['refs', 'actor', 'action', 'swap'].includes(cfg.mode) ? { target: cfg.mode, field: () => RM[cfg.mode].prompt(), dur: () => S.dur, extra: () => audioReferencePromptNote(root) } : null),
     singleScene: () => cfg.scenes && root._mode === 'parts' && root._chainPart == null,
     cloud: !!cfg.rh,
