@@ -96,6 +96,7 @@ jobs:
         if: ${{ steps.release-state.outputs.publish == 'true' }}
         uses: softprops/action-gh-release@v2
         with:
+          name: Minimax H3 Workspace ${{ steps.release-version.outputs.version }}
           files: signed/Minimax.H3.Workspace-Setup.exe
-          body_path: docs/release-${{ steps.release-version.outputs.version }}.md
+          body_path: ${{ hashFiles(format('docs/release-{0}.md', steps.release-version.outputs.version)) != '' && format('docs/release-{0}.md', steps.release-version.outputs.version) || '' }}
           draft: true

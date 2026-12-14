@@ -1571,7 +1571,7 @@ def lipsync_prompt(text, n_refs, n_videos=0, cam_videos=(), n_audio=0, audio_lab
             f"overall_soundscape: {sound}\n\nnon_diegetic_music: {music}")
 
 
-def lipsync_graph(m, prompt, width, height, seconds, seed, audio, ref_images, scale, ref_size="max", extra_loras=(), videos=()):
+def lipsync_graph(m, prompt, width, height, seconds, seed, audio, ref_images, scale, ref_size="max", extra_loras=(), videos=(), *, output_size=None):
     """MiniMax H3 Singularity Ref2V + Audio Lock, two passes.
 
     width/height are pass 1 size; pass 2 upscales the latent by `scale`.
@@ -1627,6 +1627,14 @@ def lipsync_graph(m, prompt, width, height, seconds, seed, audio, ref_images, sc
             "video": ["21", 0], "filename_prefix": "H3Workspace/lipsync",
             "format": "auto", "format.codec": "auto"}},
     }
+    if output_size:
+        out_w, out_h = output_size
+        upscaler = g["17"]["inputs"]
+        upscaler.pop("mode.scale")
+        upscaler.update({"mode": "target dimensions", "mode.width": out_w, "mode.height": out_h})
+        g["24"] = {"class_type": "ImageScale", "inputs": {
+            "image": ["20", 0], "upscale_method": "lanczos", "width": out_w, "height": out_h, "crop": "center"}}
+        g["21"]["inputs"]["images"] = ["24", 0]
     for i, image in enumerate(ref_images[:9]):
         node_id = str(30 + i)
         g[node_id] = {"class_type": "LoadImage", "inputs": {"image": image}}
@@ -1641,6 +1649,8 @@ def lipsync_graph(m, prompt, width, height, seconds, seed, audio, ref_images, sc
     stages.update({n: "encode" for n in ["8", "9"] + [str(30 + i) for i in range(9)]})
     stages.update({"15": "sample", "16": "upscale", "17": "upscale", "18": "upscale",
                    "19": "sample2", "20": "decode", "21": "save", "22": "save"})
+    if output_size:
+        stages["24"] = "decode"
     return g, stages
 
 
@@ -2215,14 +2225,16 @@ def qwen_edit_graph(m, prompt, image, megapixels, seed, size=None, extras=()):
     return _qwen_base(m, image, megapixels, prompt, seed, size, extras)
 
 
-def qwen_inpaint_graph(m, prompt, image, crop, mask, x, y, megapixels, seed, size=None, *, fill_color=None, feather=8):
+def qwen_inpaint_graph(m, prompt, image, crop, mask, x, y, megapixels, seed, size=None, *, fill_color=None, feather=8, crisp=False):
     """Local edit like the proven crop-and-stitch inpainting: Qwen Image 2.1 redraws only the masked area.
     `crop`/`mask` are the picture cut around the painted region (client-side), `x`/`y` its place in the original
     `image`, `size` = (width, height) of that crop. The crop is scaled to ~megapixels for the model, so the redrawn
     patch comes back at that size: it MUST be scaled back to the size of the crop before it is pasted at x,y
     (without it the patch lands enlarged and shifted). The mask keeps the size of the crop."""
-    prompt = prompt.rstrip() + (" Keep the line art, outlines, shading and colors of the surrounding picture; "
-                                "the redrawn part must continue the existing lines seamlessly.")
+    edges = (" Keep the new object edges sharply defined with no blurred or dark halo; match the surrounding style."
+             if crisp else " Keep the line art, outlines, shading and colors of the surrounding picture; "
+                           "the redrawn part must continue the existing lines seamlessly.")
+    prompt = prompt.rstrip() + edges
     g, stages = _qwen_base(m, crop, megapixels, prompt, seed)
     g["19"] = {"class_type": "InvertMask", "inputs": {"mask": ["21", 1]}}   # LoadImage's MASK is 1-alpha: invert = «painted area»
     blend_mask = ["19", 0]
@@ -2513,11 +2525,28 @@ def upscale_graph(m, video, scale, seed, soften=0.0):
     return g, stages
 
 
+def _icon_magenta_cleanup(graph, node_id):
+    """Use the existing green despill on complementary RGB, while preserving alpha."""
+    cleanup = graph[node_id]
+    source = cleanup["inputs"]["images"]
+    before, inverse, rgba, filtered, after, restore = (
+        f"{node_id}:magenta:{step}" for step in ("before", "inverse", "rgba", "filter", "after", "restore")
+    )
+    graph[before] = {"class_type": "SplitImageWithAlpha", "inputs": {"image": source}}
+    graph[inverse] = {"class_type": "ImageInvert", "inputs": {"image": [before, 0]}}
+    graph[rgba] = {"class_type": "JoinImageWithAlpha", "inputs": {"image": [inverse, 0], "alpha": [before, 1]}}
+    cleanup["inputs"]["images"] = [rgba, 0]
+    graph[filtered] = cleanup
+    graph[after] = {"class_type": "SplitImageWithAlpha", "inputs": {"image": [filtered, 0]}}
+    graph[restore] = {"class_type": "ImageInvert", "inputs": {"image": [after, 0]}}
+    graph[node_id] = {"class_type": "JoinImageWithAlpha", "inputs": {"image": [restore, 0], "alpha": [after, 1]}}
+
+
 def icons_graph(video, o):
     """Animated icons: a video on a plain or any background -> transparent frames (PNG), an animated WEBP and a Telegram WebM.
     Built from the user's workflows «WebP Loop» (cut by green / RMBG / MatAnyone2, then LoopCleanup).
     `video`: a file in ComfyUI's input folder. `o`: method ('green' | 'rmbg' | 'matanyone'), edge (-8..4: negative = the edge goes inside, the green rim goes away),
-    threshold (green only), loop (cut the seam of a loop), despill, key ('green' | 'blue'), width/height (0: as the video), prefix, png, webp, telegram,
+    threshold (green only), loop (cut the seam of a loop), despill, key ('green' | 'blue' | 'magenta'), width/height (0: as the video), prefix, png, webp, telegram,
     r_erode, r_dilate (MatAnyone's start mask)."""
     method = o.get("method", "matanyone")
     edge = int(o.get("edge", -2))
@@ -2557,6 +2586,8 @@ def icons_graph(video, o):
         add("A", "JoinImageWithAlpha", image=["N", 0], alpha=["IM", 0])
     add("C", "LoopCleanup", images=["A", 0], despill=bool(o.get("despill", True)), find_loop=bool(o.get("loop", True)),
         min_loop_frames=40, key_color=o.get("key", "green") if o.get("key") in ("green", "blue") else "green")
+    if o.get("key") == "magenta" and o.get("despill", True):
+        _icon_magenta_cleanup(g, "C")
     X = ["C", 0]
     w, h = int(o.get("width") or 0), int(o.get("height") or 0)
     if w >= 16 and h >= 16:   # the size of the frames (PNG, WEBP, sprite sheet)
@@ -2658,6 +2689,8 @@ def icons_api_graph(base, o):
         put(i, "despill", bool(o.get("despill", True)))
         put(i, "find_loop", bool(o.get("loop", True)))
         put(i, "key_color", o.get("key") if o.get("key") in ("green", "blue") else "green")
+        if o.get("key") == "magenta" and o.get("despill", True):
+            _icon_magenta_cleanup(g, i)
     sz = o.get("size")
     for i in ("188", "213"):
         put(i, "value", bool(sz))                    # WEBP: own size / as the video
@@ -2666,12 +2699,14 @@ def icons_api_graph(base, o):
             put(i, "value", int(sz[0]))
         for i in ("185", "210"):
             put(i, "value", int(sz[1]))
+    with_background = o["mode"] == "image" and o.get("with_background")
     out = {"image": ("92", "133", "137", "242"), "video": ("191", "192", "245")}
     if o["mode"] == "image":
         put("114", "image", o["image"])
         put("105:104", "prompt", o["prompt"])
         put("105:111", "value", float(o["seconds"]))
         put("105:15", "noise_seed", int(o["seed"]))
+        put("105:125", "value", o.get("steps", 6))
         put("138", "value", folder)
         vs = o.get("vsize")
         put("164", "value", bool(vs))                # own resolution / the picture's own size
@@ -2682,6 +2717,11 @@ def icons_api_graph(base, o):
             put(i, "value", o.get("bg") == k)
         put("167", "value", bool(o.get("cutbg")))
         want = {"92": True, "133": bool(o.get("png")), "137": bool(o.get("webp")), "242": bool(o.get("telegram"))}
+        if with_background:
+            want = {"92": True}
+            # Compose transparent sources without evaluating the optional RMBG branch.
+            put("130", "mask", ["127", 0])
+            put("92", "format", "mp4")
     else:
         put("214", "file", o["video"])
         put("191", "filename_prefix", folder + "/alpha_frames/frame")
@@ -2710,6 +2750,14 @@ def icons_api_graph(base, o):
         if mo.get("keep"):   # a motion video shorter than the model can make: only its own frames go on, the invented rest is dropped
             g["mo:trim"] = {"class_type": "ImageFromBatch", "inputs": {"image": g["mo:17"]["inputs"]["images"], "batch_index": 0, "length": int(mo["keep"])}}
             g["mo:17"]["inputs"]["images"] = ["mo:trim", 0]
+    if o.get("silent") and o["mode"] == "image" and not o.get("telegram"):
+        g["105:91"]["inputs"].pop("audio", None)
+        g.pop("105:23", None)
+        g.pop("105:24", None)
+        if mo:
+            # The reference encoder still takes the audio VAE as an input.
+            g["mo:17"]["inputs"].pop("audio", None)
+            g.pop("mo:16", None)
     # what really runs: everything upstream of the kept outputs
     need, stack = set(), [i for i in want if want[i] and i in g]
     while stack:
@@ -2728,7 +2776,7 @@ def icons_api_graph(base, o):
         stage.update({"mo:" + k: v for k, v in rstages.items()})
         stage["mo:trim"] = "decode"
     stages = {i: stage[i] for i in need if i in stage}
-    return g, stages, need
+    return ({i: n for i, n in g.items() if i in need} if with_background else g), stages, need
 
 
 # ---------- 3D model from one picture (her two ComfyUI graphs: TripoSplat «Точно» and Trellis 2 «Чисто», API format in graphs3d/) ----------

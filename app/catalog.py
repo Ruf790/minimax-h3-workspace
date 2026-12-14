@@ -300,7 +300,8 @@ def marks_text(role):
 
 # Plain words for the "another version" choice in the Models section (only versions of the same model replace each other)
 VARIANT_LABELS = {
-    "fast_unet": {"int8": "обычная (int8)", "nvfp4": "лёгкая NVFP4 — только для видеокарт RTX 50-й серии"},
+    "fast_unet": {"int8": "обычная (int8 — стабильнее для длинных роликов 20–30 с)",
+                  "nvfp4": "лёгкая NVFP4 — только для RTX 50-й серии (до ~15 с)"},
     "lipsync_unet": {"full": "v1.3 полная (самая тяжёлая)", "pruned": "v1.3 облегчённая", "lite": "v1.3 лёгкая (слабее качество)",
                      "v2": "v2 облегчённая — по отзывам, звук лучше", "v2_full": "v2 полная"},
     "action_unet": {"int8": "обычная (int8)", "lite": "лёгкая (меньше памяти, чуть слабее)"},
@@ -469,7 +470,7 @@ def choose_models(hw, profile=None):
 
     if blackwell and vram >= 16:
         choice["fast_unet"] = "nvfp4"
-        notes.append("Видеокарта RTX 50-й серии: для генерации видео берём версию NVFP4 — она легче и быстрее на этих картах.")
+        notes.append("Видеокарта RTX 50-й серии: для генерации видео берём версию NVFP4 — она легче и быстрее для роликов до 15 с. Для длинных роликов (20–30 с) в Настройках можно переключить её на int8.")
 
     if hw.get("nvidia") and 0 < (hw.get("driver") or 0) < MIN_DRIVER:
         notes.insert(0, f"Драйвер видеокарты устарел ({hw['driver']:g}). Нужен {MIN_DRIVER} или новее, иначе ComfyUI не запустится — обновите драйвер.")

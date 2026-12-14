@@ -229,6 +229,12 @@ class JsApi:
         threading.Timer(0.5, lambda: self._window.destroy()).start()   # lets this call answer first; webview.start() then returns
         return {"ok": True}
 
+    def pick_model_file(self):
+        import webview
+        files = self._window.create_file_dialog(webview.FileDialog.OPEN, allow_multiple=False,
+                                                file_types=("Safetensors (*.safetensors)",))
+        return files[0] if files else None
+
     def pick_folder(self, start=""):
         import webview
         res = self._window.create_file_dialog(webview.FOLDER_DIALOG, directory=start if os.path.isdir(start) else "")

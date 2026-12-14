@@ -9,6 +9,10 @@ import aiohttp
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
 
 
+class SearchUnavailable(RuntimeError):
+    """The search provider did not return a usable response."""
+
+
 def _clean(s):
     return html.unescape(re.sub(r"<[^>]+>", "", s)).strip()
 
@@ -56,16 +60,28 @@ async def search(session, query, limit=5):
     query = " ".join((query or "").split())[:200]
     if not query:
         return []
-    for attempt in range(3):   # Bing sometimes answers with an empty page; a short pause and one more try usually helps
-        async with session.get("https://www.bing.com/search", params={"q": query, "setlang": "ru", "cc": "ru"},
-                               headers={"User-Agent": UA, "Accept-Language": "ru-RU,ru;q=0.9"},
-                               timeout=aiohttp.ClientTimeout(total=15)) as r:
-            if r.status != 200:
-                raise RuntimeError(f"поиск ответил кодом {r.status}")
-            found = parse(await r.text(), limit)
-        if found:
-            return found
-        await asyncio.sleep(1.5)
+    error = None
+    for attempt in range(3):
+        try:
+            async with session.get("https://www.bing.com/search", params={"q": query, "setlang": "ru", "cc": "ru"},
+                                   headers={"User-Agent": UA, "Accept-Language": "ru-RU,ru;q=0.9"},
+                                   timeout=aiohttp.ClientTimeout(total=15)) as response:
+                response.raise_for_status()
+                found = parse(await response.text(), limit)
+        except aiohttp.ClientResponseError as exc:
+            if not 500 <= exc.status < 600:
+                raise SearchUnavailable(f"Bing вернул код HTTP {exc.status}. Попробуйте повторить поиск позже.") from exc
+            error = exc
+        except (aiohttp.ClientPayloadError, aiohttp.ClientConnectionError, asyncio.TimeoutError) as exc:
+            error = exc
+        else:
+            if found:
+                return found
+            error = None
+        if attempt < 2:
+            await asyncio.sleep(1.5)
+    if error is not None:
+        raise SearchUnavailable("Не удалось получить полный ответ от Bing. Попробуйте повторить поиск позже.") from error
     return []
 
 

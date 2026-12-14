@@ -1,0 +1,16 @@
+{
+  "fbx_reader.py": "9dc754715912b0b24ca96156abfb7b1e2bd20ad709613bda959f85bdc4249e99",
+  "LICENSE": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+  "mesh_upload.py": "cea5400b54134d5266755dc57eeaadc6b006d99fffefc73bfbe600055d4aea27",
+  "mesh_writers.py": "97796f19ba18c87a42052dac3048bfd0ec3132be7781021fc950600d0e2002b0",
+  "native_match.py": "4daafc06d2f0e3ce7cd780caf19191c32addf9fd75524bb4eaac75f7671b2c28",
+  "parts.py": "6ef9b4ab84a6349529e419544c5fed38e38e4be5b257c2134bccfd0f451578da",
+  "polygon_topology.py": "b7361a8b1454de6291077bf29f38730aeac3d87e17ba0cf9a118deb80eb329ce",
+  "polygon_writers.py": "885be92a3480c2e8f2d3575d95117bd14c0b4d0301cd31ab7f71989f2857b5bb",
+  "textured_writers.py": "980b40166d1fb4e1082a101eb44148f7e521ee54de5501bfbd2d8cd7e291275b",
+  "ultratex.py": "b9b033bb3e20b42e3481a9919427a8204e1350134e63e23f447f92fad40623db",
+  "unified_bridge.py": "aece5f1398856ec89546317baf2b32a1604fb1add4a1d5b681513139c55a4be4",
+  "__init__.py": "0dfff8abbcd2ad91c359265d3ac998937af853ce098388228e02ac56ea05688d",
+  "js/mesh_drop.js": "2f646ec30aaad4eaf84b3a9c13ec4ceeb177df2afd6aa2a16b0c7d63409ae9c1",
+  "js/s_tools.js": "ccb3dd17127e284335efddbe92c1d4c49481ab1d2a4d4cd922ae7cd705119c31"
+}
