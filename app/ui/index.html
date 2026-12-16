@@ -5909,11 +5909,18 @@ function doneBanner(text, sub) {
 // The interface scale (A− / A+) is a CSS zoom: mouse positions are in screen pixels, the ribbons are in CSS pixels. This is how many screen pixels one CSS pixel of an element is now.
 const zs = el => { const w = el && el.offsetWidth, r = el && el.getBoundingClientRect(); return w && r.width ? r.width / w : 1; };
 function toast(msg) {
-  noteMsg(msg);
-  const t = $('#toast'); t.textContent = msg; t.classList.add('on');
-  const long = String(msg).length > 120;   // an explained error: stays longer, a click closes it
+  msg = String(msg); noteMsg(msg);
+  const t = $('#toast'), now = performance.now();
+  // A message that comes right after the previous one goes UNDER it instead of replacing it: at the end of a job
+  // «Промт записан → …» and «Готово: … в Библиотеке» arrive a few milliseconds apart and the first was never seen.
+  const stack = t.classList.contains('on') && t._msgs && now - (t._at || 0) < 4000;
+  t._msgs = stack ? t._msgs.filter(x => x !== msg).slice(-2).concat(msg) : [msg];
+  t._at = now;
+  const all = t._msgs.join('\n');
+  t.textContent = all; t.classList.add('on');
+  const long = all.length > 120;   // an explained error: stays longer, a click closes it
   t.classList.toggle('long', long); t.onclick = long ? () => t.classList.remove('on') : null;
-  clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('on'), Math.min(30000, Math.max(2600, String(msg).length * 70)));
+  clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('on'), Math.min(30000, Math.max(2600, all.length * 70)));
 }
 function fmtDate(d) {
   const now = new Date(), hm = d.toLocaleTimeString('ru', { hour: '2-digit', minute: '2-digit' });
