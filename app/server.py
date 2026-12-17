@@ -38,6 +38,7 @@ import catalog
 import cloud
 import rhimg
 import customwf
+import accelerated
 import engine
 import nodepacks
 import extrafiles
@@ -337,7 +338,7 @@ class App:
             name = studio_video_name(part, draft=bool(long_job and long_job.get("draft")), test=bool(long_job and long_job.get("test")))
             tag_studio_outputs(graph, project, name)
             meta = {**meta, "studio_project": project, "studio_video_name": name}
-        if profile in ("long", "clip"):
+        if profile in ("long", "clip", "accelerated"):
             return meta
         picks, tuning = settings.get("models") or {}, settings.get("tuning") or {}
         base_names = dict(self.model_names)
@@ -957,6 +958,7 @@ class App:
             job["last_ev"] = asyncio.get_event_loop().time()
         if t == "execution_start":
             job["state"] = "running"
+            job["t_exec"] = asyncio.get_event_loop().time()
             await self.send_stage(job, "load")
         elif t == "executing" and d.get("node"):
             stage = job["stages"].get(d["node"])
@@ -1060,11 +1062,14 @@ class App:
             await self._log_prompts(job.get("graph"), job.get("meta"), [f.get("filename") for f in picked])
         except Exception as e:
             self.note_error(f"Лог промтов (финал) не записался: {e}")
+        secs = round(max(0.0, asyncio.get_event_loop().time() - (job.get("t_exec") or job["t0"])), 1) if job.get("t_exec") or job.get("t0") else None
         items = []
         for f in picked:
             item = dict(job["meta"], id=uuid.uuid4().hex[:12], prompt_id=pid,
                         date=datetime.now().isoformat(timespec="seconds"), fav=False, file=f,
                         ext=Path(f["filename"]).suffix.lstrip(".").lower() or "mp4")
+            if secs is not None and item.get("secs") is None:
+                item["secs"] = secs
             if not videos:
                 item["kind"] = "image"
                 title = (job.get("titles") or {}).get(node_of.get(id(f)), "")  # "Результат: апскейл (после…)" -> "апскейл"
@@ -1263,6 +1268,15 @@ class App:
                 # the name of a rented server (never the login or the password): the UI shows plainly which engine is in use
                 "server_host": (urllib.parse.urlparse(self.comfy).hostname or "") if self.config.get("engine") == "external"
                                and urllib.parse.urlparse(self.comfy).hostname not in ("127.0.0.1", "localhost", "::1", None) else ""}
+        if self.config.get("engine") == "cloud":
+            return web.json_response({
+                **base,
+                "online": False,
+                "cloud_only": True,
+                "has_rh_key": bool(self.config.get("rh_key")),
+                "rh_host": self.config.get("rh_host", "ai"),
+                "paths": {"assistant": str(self.llm.root), "data": str(DATA_DIR)},
+            })
         try:
             stats = await self.system_stats()
         except Exception:
@@ -2573,10 +2587,10 @@ class App:
             info["cost"] = round(info["bal0"] - bal1, 4)
 
     async def h_setup_cloud(self, _req):
-        """First-run choice "cloud only": nothing installed locally."""
-        if not (self.config.get("rh_key") and self.config.get("rh_enabled")):
-            return web.json_response({"error": "Сначала сохраните ключ и включите облако"}, status=400)
-        self.config.update(engine="cloud", setup_done=True, modes=list(catalog.MODE_ROLES))
+        """First-run or settings choice "RunningHub only": nothing installed locally."""
+        if not self.config.get("rh_key"):
+            return web.json_response({"error": "Сначала вставьте и сохраните API-ключ RunningHub"}, status=400)
+        self.config.update(engine="cloud", rh_enabled=False, setup_done=True, modes=list(catalog.MODE_ROLES))
         return web.json_response({"ok": True})
 
     async def h_cloud_test(self, _req):
@@ -2988,7 +3002,8 @@ class App:
         if rh:
             return await self.queue_cloud(rh, graph, stages, meta)
         await self.stop_llm()  # the agent's model and H3 do not fit in VRAM together
-        self.apply_lora_strengths(graph)
+        if (meta or {}).get("mode") != "accelerated":
+            self.apply_lora_strengths(graph)
         if scope := VIDEO_SCOPE.get():
             meta = self.video_queue_settings(graph, meta, scope)
         if studio_tune:
@@ -8702,10 +8717,42 @@ class App:
         if not item:
             raise web.HTTPNotFound()
         body = await req.json()
+        changed = False
         if "fav" in body:
             item["fav"] = bool(body["fav"])
+            changed = True
+        if "trashed" in body:
+            if body["trashed"]:
+                item["trashed"] = True
+                item["trashed_at"] = datetime.now().isoformat(timespec="seconds")
+            else:
+                item.pop("trashed", None)
+                item.pop("trashed_at", None)
+            changed = True
+        if changed:
             self.library.save()
         return web.json_response(self.public(item))
+
+    async def h_library_trash(self, req):
+        body = await req.json()
+        ids = [i for i in body.get("ids", []) if isinstance(i, str)][:2000]
+        trashed = bool(body.get("trashed", True))
+        now = datetime.now().isoformat(timespec="seconds")
+        updated = []
+        for i in ids:
+            item = self.library.get(i)
+            if not item:
+                continue
+            if trashed:
+                item["trashed"] = True
+                item["trashed_at"] = now
+            else:
+                item.pop("trashed", None)
+                item.pop("trashed_at", None)
+            updated.append(i)
+        if updated:
+            self.library.save()
+        return web.json_response({"ok": True, "ids": updated, "trashed": trashed})
 
     async def h_library_delete(self, req):
         item = self.library.get(req.match_info["id"])
@@ -9892,6 +9939,11 @@ def build_app(comfy_override=None):
         web.post("/api/report", state.h_report),
         web.post("/api/setup/reset", state.h_setup_reset),
         web.post("/api/generate/video", state.video_route("video", state.h_generate_video)),
+        web.get("/api/accelerated/status", functools.partial(accelerated.status, state)),
+        web.get("/ui/accelerated.js", accelerated.ui),
+        web.post("/api/accelerated/prepare", functools.partial(accelerated.prepare, state)),
+        web.post("/api/accelerated/file", functools.partial(accelerated.file_action, state)),
+        web.post("/api/generate/accelerated", state.video_route('accelerated', functools.partial(accelerated.generate, state))),
         web.post("/api/generate/krea", state.image_route(state.h_generate_krea)),
         web.get("/api/rh_images", state.h_rh_images),
         web.post("/api/rh_images", state.h_rh_images),
@@ -10032,6 +10084,7 @@ def build_app(comfy_override=None):
         web.get("/api/library/folders", state.h_lib_folders),
         web.get("/api/pih3_check", state.h_pih3_check),
         web.post("/api/library/folders", state.h_lib_folders),
+        web.post("/api/library/trash", state.h_library_trash),
         web.post("/api/frame", state.h_frame_save),
         web.get("/api/rhlib", state.h_rhlib_get),
         web.post("/api/rhlib/id", state.h_rhlib_id),

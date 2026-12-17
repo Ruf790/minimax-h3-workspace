@@ -303,6 +303,13 @@ dialog.studio-title-dialog{position:fixed;inset:0;margin:auto;box-sizing:border-
 .cw-hist{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,84px),1fr));gap:8px}
 .cw-th{aspect-ratio:1;border-radius:10px;overflow:hidden;border:2px solid var(--line);background:var(--screen);padding:0;display:grid;place-items:center}
 .cw-th.on{border-color:var(--accent)}.cw-th img,.cw-th video{width:100%;height:100%;object-fit:cover}
+.cw-th .cw-del{position:absolute;top:4px;right:4px;width:22px;height:22px;border-radius:6px;background:rgba(12,14,22,.82);border:1px solid var(--line-2);color:#fff;font-size:12px;line-height:1;display:grid;place-items:center;opacity:0;transition:opacity .15s,background .15s;cursor:pointer;z-index:2}
+.cw-th:hover .cw-del,.cw-th:focus-within .cw-del,.cw-del:focus{opacity:1}
+.cw-th .cw-del:hover{background:#e5484d;border-color:#e5484d}
+.img-ctx{position:fixed;z-index:260;min-width:176px;background:var(--surface);border:1px solid var(--line-2);border-radius:11px;padding:5px;box-shadow:0 14px 36px rgba(0,0,0,.5);display:grid;gap:2px}
+.img-ctx button{background:none;border:0;color:var(--text);text-align:left;padding:8px 11px;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:8px}
+.img-ctx button:hover{background:var(--surface-2)}
+.img-ctx button.bad{color:#ff7b80}
 .cw-ok{color:var(--ok);font-weight:700;padding:2px 4px}
 .cw-prompts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:10px}
 .cw-pp{border:1px solid var(--line);border-left:4px solid var(--ok);border-radius:12px;padding:9px 12px;background:var(--bg-2)}
@@ -374,9 +381,12 @@ body.nosb-on #workspaceHeader{left:0}
 body.sb-drag{user-select:none;cursor:col-resize}
 body.nosb-on #sbRs{display:none}
 #sbToggle:hover{opacity:1;border-color:var(--accent)}
-/* RunningHub cloud is switched off in the interface for now (not finished, would mislead) */
-.opt[data-opt="cloud"],#optCloudShow,#mdCloudBox{display:none!important}
+/* Old incomplete cloud-override card stays hidden; the 3rd wizard option ("cloud" = RunningHub only) is enabled */
+#optCloudShow,#mdCloudBox{display:none!important}
 body.cloud-on #mdCloudBox{display:block!important}
+body.rh-only aside .nav[data-view]:not([data-view="models"]):not([data-view="library"]):not([data-view="prompts"]):not([data-view="queue"]):not([data-view="refmode"]):not([data-view="agent"]),body.rh-only aside .side-sep,body.rh-only aside .nav-group{display:none!important}
+body.rh-only #sysBox .memb,body.rh-only #sysBox .stat:has(#gpuName),body.rh-only #sysBox .meter:has(#gpuLoad),body.rh-only #sysBox .meter:has(#vramTxt),body.rh-only #sysBox #tempRow,body.rh-only #sysBox #powerRow{display:none!important}
+body.rh-only #mdGpuCard,body.rh-only #mdCmUpd,body.rh-only #mdFix,body.rh-only #mdFixExt,body.rh-only #mdAdd,body.rh-only #mdFlagsCard,body.rh-only #mdModelsCard,body.rh-only #mlist{display:none!important}
 /* pinned bar of all sections (video, images): switch without going back to «Главная» */
 #modeBar{flex:1;min-width:0;height:40px;display:flex;align-items:flex-start;gap:3px;overflow-x:auto;overflow-y:hidden;white-space:nowrap;scrollbar-width:thin}
 /* «Я новичок» (own engine of the app): everything is set up and fixed; nothing that can break it is shown (own model / LoRA, Pika switch, own Gemma and whisper) */
@@ -517,6 +527,29 @@ h1{font-size:26px;font-weight:800;letter-spacing:-.02em}
 .card{background:linear-gradient(180deg,var(--surface),rgba(var(--surface-rgb),.85));border:1px solid var(--line);border-radius:var(--radius);padding:18px;min-width:0}
 .card .btn{white-space:normal;text-align:center;line-height:1.3}
 .card input,.card select{min-width:0;max-width:100%}
+#view-accelerated select{width:100%;background-color:var(--bg-2);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:12px 36px 12px 14px;font:inherit;font-size:13px;outline:none;appearance:none;cursor:pointer;text-overflow:ellipsis;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%239aa4b2' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center}
+#view-accelerated select:focus{border-color:var(--accent)}
+#view-accelerated option{background:var(--bg-2);color:var(--text)}
+#view-accelerated .ac-file{padding:13px 0;border-bottom:1px solid var(--line)}
+#view-accelerated .ac-file-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:13px}
+#view-accelerated .ac-filename{overflow-wrap:anywhere;margin:7px 0;font-family:var(--mono);font-size:11px}
+#view-accelerated .ac-file-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px}
+#view-accelerated .ac-replace{margin-top:10px}
+#view-accelerated .ac-group-title{font-size:13px;color:var(--muted);margin:20px 0 2px}
+#view-accelerated .ac-agent{display:inline-flex;align-items:center;gap:7px;margin-left:10px;white-space:normal}
+#view-accelerated .ac-agent svg{width:17px;height:17px;flex-shrink:0}
+#view-accelerated .ac-preparation>summary{list-style:none;cursor:pointer;user-select:none;gap:12px;margin:0;min-height:36px}
+#view-accelerated .ac-preparation>summary::-webkit-details-marker{display:none}
+#view-accelerated .ac-preparation[open]>summary{margin-bottom:16px}
+#view-accelerated .ac-preparation>summary h3{flex:1}
+#view-accelerated .ac-preparation>summary:focus-visible{outline:2px solid var(--accent);outline-offset:6px;border-radius:8px}
+#view-accelerated .ac-fold{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--bg-2);border-radius:10px;padding:8px 11px;font-size:12px;color:var(--text)}
+#view-accelerated .ac-preparation>summary:hover .ac-fold{border-color:var(--accent);color:var(--accent)}
+#view-accelerated .ac-preparation[open]>.card-h .ac-fold svg{transform:rotate(180deg)}
+#view-accelerated details:not(#acModelCard):not(#acDeps)>summary{display:flex;align-items:center;gap:12px;cursor:pointer;padding:10px 0;list-style:none}
+#view-accelerated details:not(#acModelCard):not(#acDeps)>summary::before{display:none}
+#view-accelerated details:not(#acModelCard):not(#acDeps)>summary::after{content:'';width:9px;height:9px;border-right:2px solid var(--accent);border-bottom:2px solid var(--accent);transform:rotate(45deg);margin-left:auto;margin-right:7px;flex-shrink:0}
+#view-accelerated details[open]:not(#acModelCard):not(#acDeps)>summary::after{transform:rotate(225deg)}
 .card-h{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:14px}
 .view :is(.card,.preview,.head,.card-h,.row,.summary)>*{min-width:0;max-width:100%}
 .view :is(.card,.preview,.head,.summary,.m,.q-row){overflow-wrap:anywhere}
@@ -755,6 +788,17 @@ details[open] summary::before{content:'－ '}
 #lPreview .go,#lPreview .generation-actions .btn{font-size:13px;padding:9px 12px;min-height:36px;border-radius:10px}
 #lPreview .stop{width:auto;margin:0 0 0 auto;padding:6px 10px;min-height:30px;border-radius:8px;font-size:12px}
 #lPreview .status:empty{display:none}
+#acPreview{gap:8px;min-width:0}
+#acPreview .screen{min-height:240px;max-height:82vh;padding:10px;resize:vertical;overflow:hidden}
+#acPreview .frame{width:100%;max-height:100%}
+#acPreview .summary{grid-template-columns:repeat(auto-fit,minmax(min(100%,98px),1fr));gap:5px}
+#acPreview .sum{padding:5px 8px}
+#acPreview .sum small{font-size:10px}
+#acPreview .sum b{font-size:12px}
+#acPreview .pbox{padding:9px 10px;margin:0}
+#acPreview .go,#acPreview .generation-actions .btn{font-size:13px;padding:9px 12px;min-height:36px;border-radius:10px}
+#acPreview .stop{width:auto;margin:0 0 0 auto;padding:6px 10px;min-height:30px;border-radius:8px;font-size:12px}
+#acPreview .status:empty{display:none}
 .go{width:100%;padding:16px;border-radius:14px;background:var(--grad);color:#fff;font-weight:800;font-size:15.5px;display:flex;align-items:center;justify-content:center;gap:10px;box-shadow:0 12px 30px rgba(var(--accent-rgb),.35);transition:.15s}
 .go:hover{transform:translateY(-1px);box-shadow:0 16px 36px rgba(var(--accent-rgb),.45)}
 .go:disabled{opacity:.6;transform:none;cursor:default}
@@ -1622,6 +1666,10 @@ dialog.prompt-detail{width:min(720px,calc(100vw - 32px))}
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="13" height="14" rx="2"/><path d="m16 10 5-3v10l-5-3"/></svg>
       Image-to-Video
     </button>
+    <button class="nav sub" data-view="accelerated">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m13 2-9 12h7l-1 8 10-12h-7z"/></svg>
+      Ускоренная генерация
+    </button>
     <button class="nav sub" data-view="lipsync">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3Z"/><path d="M19 11a7 7 0 0 1-14 0M12 18v3"/></svg>
       Lipsync
@@ -1786,6 +1834,24 @@ dialog.prompt-detail{width:min(720px,calc(100vw - 32px))}
 
         <div class="preview" id="vPreview"></div>
       </div>
+    </section>
+
+    <section class="view" id="view-accelerated">
+      <div class="head"><div><h1>Ускоренная генерация</h1><p>Видео со звуком · 2 или 4 шага · персонажи и референсы</p></div><div class="mode-pill"><i></i><span id="acMode">2 шага · один проход</span></div></div>
+      <div class="grid"><div class="col">
+        <div class="card"><div class="card-h"><h3><span class="n">1</span>Кадры</h3><span class="hint">необязательно</span></div>
+          <div class="frames">
+            <label class="drop" id="acFirst"><input type="file" accept="image/*"><div class="ph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg><b>Первый кадр</b><span>перетащите или нажмите</span></div><span class="tag" hidden>Первый кадр</span><button class="x" type="button" aria-label="Убрать первый кадр">✕</button></label>
+            <svg class="arrow" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+            <label class="drop disabled" id="acLast"><input type="file" accept="image/*"><div class="ph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M12 8v8M8 12h8"/></svg><b>Последний кадр</b><span>сначала загрузите первый</span></div><span class="tag" hidden>Последний кадр</span><button class="x" type="button" aria-label="Убрать последний кадр">✕</button></label>
+          </div>
+          <div class="hint" id="acFrameHint" style="margin-top:10px">Изображение задаёт героя и стиль видео.</div>
+          <div class="row" style="margin-top:14px"><div class="row-l">Зациклить видео</div><div class="seg ac-loop" style="grid-template-columns:1fr 1fr"><button type="button" data-loop="0">Выключено</button><button type="button" data-loop="1">Включено<small>первый кадр станет последним</small></button></div></div>
+        </div>
+        <div class="card"><div class="card-h"><h3><span class="n">2</span>Промпт</h3><span class="hint" id="acCount">0 символов</span></div><textarea id="acPrompt" placeholder="Опишите героев, действие, движение камеры, свет и звук. Для речи укажите язык и точные слова."></textarea></div>
+        <div class="card" id="acParams"></div>
+        <details class="card" id="acDeps"><summary>Что нужно для работы <small id="acReadyLabel">· проверить файлы</small></summary><div style="margin-top:14px" id="acRequirements"></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn pri" type="button" id="acPrepare">Скачать и установить недостающее</button><button class="btn" type="button" id="acCheck">Проверить снова</button></div><div class="row" id="acDirRow" hidden><div class="row-l">Папка ComfyUI с models и custom_nodes</div><div class="path on"><input id="acDir" spellcheck="false" placeholder="Путь к папке ComfyUI"><button class="btn" type="button" id="acPickDir">Выбрать папку</button></div></div><div class="hint" id="acDownload" role="status" style="margin-top:10px"></div></details>
+      </div><div class="preview" id="acPreview"></div></div>
     </section>
 
     <!-- ============ LIPSYNC ============ -->
@@ -2219,13 +2285,16 @@ dialog.prompt-detail{width:min(720px,calc(100vw - 32px))}
           <button class="chip" data-f="voicelab">Voice Lab</button>
           <button class="chip" data-f="icons">2D Animation</button>
           <button class="chip" data-f="fav">★ Избранное</button>
+          <button class="chip" data-f="trash" id="libTrashChip">🗑 Корзина</button>
         </div>
         <select id="libProject" class="dl-in" aria-label="Проект в Библиотеке"><option value="">Все результаты</option></select>
         <span class="sp"></span>
         <span class="counter" id="selCount" hidden></span>
         <button class="btn" id="selAll" type="button" hidden title="Выбрать всё, что видно в этом разделе (с учётом выбранного фильтра)">Выбрать все</button>
+        <button class="btn pri" id="bulkRestore" hidden>Восстановить выбранные</button>
         <button class="btn" id="bulkSave" hidden>Сохранить выбранные</button>
         <button class="btn danger" id="bulkDel" hidden>Удалить выбранные</button>
+        <button class="btn danger" id="libEmptyTrash" type="button" hidden>Очистить корзину</button>
         <span class="zoom-btns" title="Размер значков (или Ctrl + колесо мыши)"><button class="btn" id="libSm" type="button">−</button><button class="btn" id="libLg" type="button">+</button></span>
         <button class="btn" id="libFolders" type="button" title="Показывать в Библиотеке видео и картинки из других папок (например, OutputSwarmUI или video в output ComfyUI)">📂 Папки</button>
         <button class="btn" id="selToggle">Выбрать</button>
@@ -2270,10 +2339,10 @@ dialog.prompt-detail{width:min(720px,calc(100vw - 32px))}
             <b>У меня уже есть ComfyUI или арендованный сервер</b>
             <span>Для опытных: подключиться к вашему запущенному ComfyUI (на этом компьютере или на арендованном сервере в интернете) — ничего не скачиваем и не ставим. Только здесь доступен раздел «Свои workflow» для полной настройки</span>
           </button>
-          <button class="opt" data-opt="cloud" hidden>
+          <button class="opt" data-opt="cloud">
             <div class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19a4.5 4.5 0 1 0-1.4-8.8A6 6 0 0 0 4.5 12 3.5 3.5 0 0 0 6 19z"/></svg></div>
-            <b>Только облако</b>
-            <span>Слабый компьютер: генерировать на RunningHub по вашему API-ключу, ничего не скачивая</span>
+            <b>Только RunningHub</b>
+            <span>Слабый компьютер без видеокарты: генерировать на серверах RunningHub по вашему API-ключу, ничего не скачивая</span>
           </button>
         </div>
         <div style="margin:-6px 0 16px"><button class="btn mini" id="optCloudShow" type="button">Слабый компьютер? Показать вариант «Облако RunningHub» ▾</button></div>
@@ -2386,12 +2455,12 @@ dialog.prompt-detail{width:min(720px,calc(100vw - 32px))}
           <p class="hint" style="margin-bottom:12px">Генерация на серверах RunningHub — для слабого компьютера: модели и видеокарта не нужны. Нужна платная подписка RunningHub с доступом к API. Ключ хранится только на этом компьютере.</p>
           <div class="fld"><label>API-ключ <span class="hint">(runninghub.ai → личный кабинет → API)</span></label>
             <div class="path on"><input class="cl-key" type="password" placeholder="вставьте ключ" autocomplete="off"><button class="btn cl-clear" type="button">Удалить ключ</button></div></div>
-          <div class="fld"><label>ID любого вашего workflow на RunningHub <span class="hint">(цифры из адреса workflow; API требует его, а граф приложение отправит своё)</span></label>
+          <div class="fld cl-wf-fld"><label>ID любого вашего workflow на RunningHub <span class="hint">(цифры из адреса workflow; API требует его, а граф приложение отправит своё)</span></label>
             <div class="path on"><input class="cl-wf" placeholder="например 1904136902449209346"></div></div>
-          <div class="fld"><label>Сервер и мощность</label>
+          <div class="fld"><label>Сервер <span class="cl-inst-fld">и мощность</span></label>
             <div class="chips"><button class="chip cl-host" data-h="ai">runninghub.ai</button><button class="chip cl-host" data-h="cn">runninghub.cn</button>
-              <span style="width:12px"></span>
-              <button class="chip cl-inst" data-i="default">24 ГБ</button><button class="chip cl-inst" data-i="plus">48 ГБ</button><button class="chip cl-inst" data-i="ultra">84 ГБ</button></div></div>
+              <span class="cl-inst-fld" style="width:12px"></span>
+              <button class="chip cl-inst cl-inst-fld" data-i="default">24 ГБ</button><button class="chip cl-inst cl-inst-fld" data-i="plus">48 ГБ</button><button class="chip cl-inst cl-inst-fld" data-i="ultra">84 ГБ</button></div></div>
           <div class="wz-go"><span class="hint cl-msg"></span><button class="btn cl-test" type="button">Проверить</button><button class="btn pri cl-toggle" type="button"></button></div>
         </div>
       </template>
@@ -2552,6 +2621,7 @@ equirements.txt</code><br>
       <div class="v-prompt" id="vwPrompt"></div>
       <div class="v-btns">
         <button class="btn pri" id="vwSave">Сохранить на компьютер</button>
+        <button class="btn" id="vwCopyImg" hidden>Копировать в буфер</button>
         <button class="btn" id="vwCopy">Скопировать промпт</button>
         <button class="btn" id="vwKeepPrompt">Сохранить промпт</button>
         <button class="btn" id="vwRepeat">Повторить с этими настройками</button>
@@ -2577,6 +2647,7 @@ equirements.txt</code><br>
     <p id="cfText">Файл переместится в корзину Windows.</p>
     <div class="v-btns">
       <button class="btn" data-close>Отмена</button>
+      <button class="btn pri" id="cfTrash" hidden>В корзину</button>
       <button class="btn danger" id="cfOk">Удалить</button>
     </div>
   </div>
@@ -2608,7 +2679,7 @@ function connectEvents() {
     if (m.type === 'setup') { onSetupEvent(m); return; }
     if (m.type === 'agent_setup') { onAgentSetup(m); return; }
     if (m.type === 'mdl') { onMdl(m); return; }
-    if (m.type === 'td_dl') { window.tdOnDl?.(m); return; }
+    if (m.type === 'td_dl') { if (m.page === 'accelerated') document.dispatchEvent(new CustomEvent('accelerated-download', { detail: m })); else window.tdOnDl?.(m); return; }
     if (m.type === 'library_changed') { reloadLib(); return; }
     qHandle(m);
     const fn = promptHandlers.get(m.prompt_id);
@@ -2620,9 +2691,9 @@ function connectEvents() {
 let ENGINE_ON = true, ENGINE_SERVER = '';
 function setEngine(on) {
   ENGINE_ON = on;
-  const cloudOn = typeof CLOUD !== 'undefined' && CLOUD.enabled;
+  const cloudOn = window.RH_ONLY || (typeof CLOUD !== 'undefined' && CLOUD.enabled);
   $('#engDot').classList.toggle('off', !on && !cloudOn);
-  $('#engTxt').textContent = cloudOn ? 'облако' : on ? (ENGINE_SERVER ? 'сервер подключён' : 'подключён') : (ENGINE_SERVER ? 'сервер не отвечает' : 'не запущен');
+  $('#engTxt').textContent = window.RH_ONLY ? 'RunningHub' : cloudOn ? 'облако' : on ? (ENGINE_SERVER ? 'сервер подключён' : 'подключён') : (ENGINE_SERVER ? 'сервер не отвечает' : 'не запущен');
   $('#engTxt').title = ENGINE_SERVER ? 'Арендованный сервер: ' + ENGINE_SERVER : '';
 }
 /* the main menu on the left can be hidden (to give the page the whole window) and shown again */
@@ -2672,39 +2743,66 @@ function rhMenuToggle(btn) {
   // editing of images is ONE page of cards (edit by description, inpaint, remove background, outpaint, character sheet, storyboard)
   const motionEnabled = document.documentElement.hasAttribute('data-motion');
   if(motionEnabled) document.querySelector('.nav[data-view="motion"]').hidden=false;
-  const DDS = { models3d: { label: '3D', items: motionEnabled ? ['td', 'texture','motion'] : ['td','texture'] }, vid: { label: 'Генерация видео', items: ['video', 'long', 'clip', 'refs', 'action', 'actionsc', 'swap', 'lipsync', 'actor', 'v2p'] }, img: { label: 'Генерация изображений', items: ['krea', 'imgedit'] }, voice: { label: 'Voice Lab', items: ['voicelab'] }, anim2d: { label: '2D Animation', items: ['icons', 'tgsticker'] } };
-  const DDN = { motion: 'Студия движений', td: '3D моделинг', texture: '3D текстуринг', v2p: 'Промпт по видео', video: 'Image to Video', long: 'Видеостудия', clip: 'Создание клипа', refs: 'Референсы', action: 'Экшн-видео', actionsc: 'Экшн-видеостудия', swap: 'Замена персонажа', lipsync: 'Липсинг (Lipsync)', actor: 'Актёр', krea: 'Изображение по тексту', imgedit: 'Редактирование изображений', icons: 'Анимация иконок, персонажей', tgsticker: 'Стикеры для Телеграм' };
+  const DDS = { models3d: { label: '3D', items: motionEnabled ? ['td', 'texture','motion'] : ['td','texture'] }, vid: { label: 'Генерация видео', items: ['video', 'accelerated', 'long', 'clip', 'refs', 'action', 'actionsc', 'swap', 'lipsync', 'actor', 'v2p'] }, img: { label: 'Генерация изображений', items: ['krea', 'imgedit'] }, voice: { label: 'Voice Lab', items: ['voicelab'] }, anim2d: { label: '2D Animation', items: ['icons', 'tgsticker'] } };
+  const DDN = { accelerated: 'Ускоренная генерация', motion: 'Студия движений', td: '3D моделинг', texture: '3D текстуринг', v2p: 'Промпт по видео', video: 'Image to Video', long: 'Видеостудия', clip: 'Создание клипа', refs: 'Референсы', action: 'Экшн-видео', actionsc: 'Экшн-видеостудия', swap: 'Замена персонажа', lipsync: 'Липсинг (Lipsync)', actor: 'Актёр', krea: 'Изображение по тексту', imgedit: 'Редактирование изображений', icons: 'Анимация иконок, персонажей', tgsticker: 'Стикеры для Телеграм' };
   const navOf = v => $(`.nav[data-view="${v === 'imgedit' ? 'qwen' : v}"]`);
   const GROUPS = [['presets'], ['dd:vid'], ['dd:img'], ['dd:models3d'], ['dd:voice', 'dd:anim2d', 'reflab', 'refmode'], ['upfile', 'library', 'prompts']];
+  const RH_ALLOWED_VIEWS = new Set(['rhlib', 'rhaction', 'rhlong', 'rhclip', 'rhrefs', 'video', 'lipsync', 'krea', 'qwen', 'inpaint', 'refmode', 'library', 'prompts', 'queue', 'models', 'help', 'agent']);
+  const RH_VID_LIST = RH_ITEMS.filter(([, sub, , ], i) => i < 7);
+  const RH_IMG_LIST = RH_ITEMS.filter(([, sub]) => sub === 'img');
   function paint() {
     let cur = ($('.view.active')?.id || '').replace('view-', '');
     if (cur === 'qwen' || cur === 'inpaint') cur = 'imgedit';
     let html = '';
-    GROUPS.forEach((g, gi) => {
-      const part = g.map(v => {
-        if (v.startsWith('dd:')) {   // one button with a list that opens on hover: every video section / every picture section
-          const d = DDS[v.slice(3)], its = d.items.filter(x => { const n = navOf(x); return n && !n.hidden; }); if (!its.length) return '';
-          return `<button type="button" class="mb mb-dd${its.includes(cur) && !(v === 'dd:img' && window.rhImgCloud) ? ' on' : ''}" data-dd="${v.slice(3)}">${v === 'dd:voice' ? navOf('voicelab').querySelector('svg')?.outerHTML || '' : ''}${d.label}</button>`;
-        }
-        const n = navOf(v); if (!n || n.hidden) return '';
-        return `<button type="button" class="mb${v === cur ? ' on' : ''}" data-go="${v}" title="${n.textContent.trim().replace(/["<>&]/g, '')}">${n.querySelector('svg')?.outerHTML || ''}${v === 'presets' ? 'Главная' : SHORT[v]}</button>`;
-      }).join('');
-      if (part) html += gi === GROUPS.length - 1 ? `<span class="mb-end"><i class="mb-sep"></i>${part}</span>` : (html ? '<i class="mb-sep"></i>' : '') + part;
-      if (gi === 0) html += `<i class="mb-sep"></i><button type="button" class="mb mb-rh${window.rhImgCloud && (cur === 'krea' || cur === 'imgedit') ? ' on' : ''}" data-rhdd title="Готовые workflow на RunningHub">☁ RunningHub</button>`;
-    });
+    if (window.RH_ONLY) {
+      const vidOn = ['rhaction', 'rhlong', 'rhclip', 'rhrefs', 'video', 'lipsync'].includes(cur);
+      const imgOn = cur === 'krea' || cur === 'imgedit';
+      html = `<button type="button" class="mb mb-rh${cur === 'rhlib' ? ' on' : ''}" data-rhgo="rhlib">☁ Все workflow</button>`
+        + `<i class="mb-sep"></i><button type="button" class="mb mb-dd${vidOn ? ' on' : ''}" data-dd="rhvid">Генерация видео</button>`
+        + `<i class="mb-sep"></i><button type="button" class="mb mb-dd${imgOn ? ' on' : ''}" data-dd="rhimg">Генерация изображений</button>`
+        + `<i class="mb-sep"></i><button type="button" class="mb${cur === 'refmode' ? ' on' : ''}" data-go="refmode">${navOf('refmode')?.querySelector('svg')?.outerHTML || ''}${SHORT.refmode}</button>`
+        + `<span class="mb-end"><i class="mb-sep"></i>`
+        + ['library', 'prompts'].map(v => { const n = navOf(v); return n ? `<button type="button" class="mb${v === cur ? ' on' : ''}" data-go="${v}">${n.querySelector('svg')?.outerHTML || ''}${SHORT[v]}</button>` : ''; }).join('')
+        + `</span>`;
+    } else {
+      GROUPS.forEach((g, gi) => {
+        const part = g.map(v => {
+          if (v.startsWith('dd:')) {   // one button with a list that opens on hover: every video section / every picture section
+            const d = DDS[v.slice(3)], its = d.items.filter(x => { const n = navOf(x); return n && !n.hidden; }); if (!its.length) return '';
+            return `<button type="button" class="mb mb-dd${its.includes(cur) && !(v === 'dd:img' && window.rhImgCloud) ? ' on' : ''}" data-dd="${v.slice(3)}">${v === 'dd:voice' ? navOf('voicelab').querySelector('svg')?.outerHTML || '' : ''}${d.label}</button>`;
+          }
+          const n = navOf(v); if (!n || n.hidden) return '';
+          return `<button type="button" class="mb${v === cur ? ' on' : ''}" data-go="${v}" title="${n.textContent.trim().replace(/["<>&]/g, '')}">${n.querySelector('svg')?.outerHTML || ''}${v === 'presets' ? 'Главная' : SHORT[v]}</button>`;
+        }).join('');
+        if (part) html += gi === GROUPS.length - 1 ? `<span class="mb-end"><i class="mb-sep"></i>${part}</span>` : (html ? '<i class="mb-sep"></i>' : '') + part;
+        if (gi === 0) html += `<i class="mb-sep"></i><button type="button" class="mb mb-rh${window.rhImgCloud && (cur === 'krea' || cur === 'imgedit') ? ' on' : ''}" data-rhdd title="Готовые workflow на RunningHub">☁ RunningHub</button>`;
+      });
+    }
     if (bar.innerHTML !== html) bar.innerHTML = html;
     const over = () => bar.scrollWidth > bar.clientWidth + 2;
     bar.classList.remove('tight', 'tight2'); if (over()) bar.classList.add('tight'); if (over()) bar.classList.add('tight2');
     const on = bar.querySelector('.on'); if (on && !on.closest('.mb-end') && on.offsetLeft + on.offsetWidth > bar.scrollLeft + bar.clientWidth) bar.scrollLeft = on.offsetLeft - 20;
   }
+  window._paintModeBar = paint;
+  window._rhAllowedViews = RH_ALLOWED_VIEWS;
   bar.addEventListener('wheel', e => { if (bar.scrollWidth > bar.clientWidth && Math.abs(e.deltaY) > Math.abs(e.deltaX)) { bar.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });   // the wheel scrolls the bar sideways when it does not fit
   // the hover list of the «Генерация видео» / «Генерация изображений» buttons (floating, because the bar scrolls and would clip it)
   let ddT = 0;
   const ddClose = () => { clearTimeout(ddT); $('#ddMenu')?.remove(); };
   const ddOpen = btn => {
     clearTimeout(ddT); let m = $('#ddMenu'); if (m && m.dataset.k === btn.dataset.dd) return; m?.remove();
-    const d = DDS[btn.dataset.dd], cur = ($('.view.active')?.id || '').replace('view-', '').replace(/^(qwen|inpaint)$/, 'imgedit');
+    const cur = ($('.view.active')?.id || '').replace('view-', '').replace(/^(qwen|inpaint)$/, 'imgedit');
     m = document.createElement('div'); m.id = 'ddMenu'; m.dataset.k = btn.dataset.dd;
+    if (btn.dataset.dd === 'rhvid' || btn.dataset.dd === 'rhimg') {
+      const list = btn.dataset.dd === 'rhvid' ? RH_VID_LIST : RH_IMG_LIST;
+      m.innerHTML = list.map(([v, sub, t, h], i) => `<button type="button" data-rhidx="${i}"><span><b>${t}</b><br><small style="color:var(--muted);font-weight:500">${h}</small></span></button>`).join('');
+      document.body.appendChild(m);
+      const r = btn.getBoundingClientRect(); m.style.top = (r.bottom + 2) + 'px'; m.style.left = Math.max(8, Math.min(innerWidth - 280, r.left)) + 'px';
+      m.onmouseenter = () => clearTimeout(ddT); m.onmouseleave = () => { ddT = setTimeout(ddClose, 220); };
+      m.onclick = e => { const b = e.target.closest('[data-rhidx]'); if (!b) return; const [v, sub] = list[+b.dataset.rhidx]; ddClose(); rhGo(v, sub); };
+      return;
+    }
+    const d = DDS[btn.dataset.dd];
     m.innerHTML = btn.dataset.dd === 'voice' ? '<button type="button" data-engine="omni">OmniVoice</button><button type="button" data-engine="drama3">Fish Audio</button>' : d.items.filter(v => { const n = navOf(v); return n && !n.hidden; }).map(v => `<button type="button" data-go="${v}" class="${v === cur ? 'on' : ''}">${navOf(v).querySelector('svg')?.outerHTML || ''}${DDN[v]}</button>`).join('');
     document.body.appendChild(m);
     const r = btn.getBoundingClientRect(); m.style.top = (r.bottom + 2) + 'px'; m.style.left = Math.max(8, Math.min(innerWidth - 260, r.left)) + 'px';
@@ -2721,6 +2819,7 @@ function rhMenuToggle(btn) {
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#ddMenu')?.dataset.k === 'voice') { ddClose(); bar.querySelector('[data-dd=voice]')?.focus(); } });
   bar.addEventListener('click', e => {
     const ddb = e.target.closest('[data-dd]'); if (ddb) { if (ddb.dataset.dd === 'voice' && $('#ddMenu')?.dataset.k === 'voice') ddClose(); else ddOpen(ddb); return; }
+    const rhg = e.target.closest('[data-rhgo]'); if (rhg) { goTo(rhg.dataset.rhgo); return; }
     const dd = e.target.closest('[data-rhdd]'); if (dd) { rhMenuToggle(dd); return; }
     const b = e.target.closest('[data-go]'); if (b) goTo(b.dataset.go);
   });
@@ -3094,12 +3193,21 @@ async function loadStatus() {
     $('#setCustomBox').hidden = s.engine !== 'external';
     $('#navCustom').hidden = s.engine !== 'external';   // «Свои workflow» sits in the side panel for those who work in their own ComfyUI (it was reached only through Settings)
     window.MGD = s.engine === 'managed';
+    window.RH_ONLY = s.engine === 'cloud';
     const full = window.MGD && !!s.full_mode;   // beginner who opened «Для опытных»: same ComfyUI, all settings
     document.body.classList.toggle('beginner', window.MGD && !full);
     document.body.classList.toggle('fullmgd', full);
+    document.body.classList.toggle('rh-only', window.RH_ONLY);
+    window._paintModeBar?.();
     setEngine(s.online);
     showStartProblem(s);
     renderModeInstall(s);
+    if (window.RH_ONLY) {
+      renderModels(s);
+      const curView = ($('.view.active')?.id || '').replace('view-', '');
+      if (curView && window._rhAllowedViews && !window._rhAllowedViews.has(curView)) goTo('rhlib');
+      return;
+    }
     if (!s.online) { if (s.engine === 'managed') renderOfflineEngine(); return; }
     setComfyOld(s);
     askSavedQueue();
@@ -3462,6 +3570,90 @@ async function readAgentEvents(response, onEvent) {
   }
 }
 
+// Shared by every workflow using the prompt agent and by the preview chips.
+function promptImageAlias() {
+  return /(?<![\p{L}\p{N}_@<])(?:<(?:picture|image|photo)\s*(\d+)>|@(?:picture|image|photo)[\s_#-]*(\d+)|(?:image|picture|photo|картинк[\p{L}]*|изображени[\p{L}]*|имидж[\p{L}]*|фото(?:графи[\p{L}]*)?|реф(?:еренс[\p{L}]*)?)[\s_#№-]+(\d+))(?![\p{L}\p{N}_>])/giu;
+}
+function promptRefText(text, fn) {
+  // A reference-like phrase inside spoken dialogue is dialogue, not a tag.
+  return text.split(/(<d\b[^>]*>[\s\S]*?<\/d>)/gi).map((part, i) => i % 2 ? part : fn(part)).join('');
+}
+function formatVideoAgentPrompt(text) {
+  if (!/\[(?:Shot|Шот|Кадр)\s*\d+\]|integrated_multimodal_description\s*:/iu.test(text)) return text;
+  return promptRefText(text, part => part
+    .replace(/[ \t]+(?=(?:Reference roles|Location|Characters|integrated_multimodal_description|overall_soundscape|non_diegetic_music)\s*:)/gi, '\n')
+    .replace(/[ \t]+(\[(?:Shot|Шот|Кадр)\s*\d+\])/giu, (match, shot, offset, whole) =>
+      /(?:\bfrom|\bsee|\bin|\bwith|\()\s*$/i.test(whole.slice(Math.max(0, offset - 20), offset)) ? match : '\n' + shot));
+}
+
+function promptRefNumbers(text) {
+  const found = new Set();
+  promptRefText(text, part => {
+    for (const m of part.matchAll(promptImageAlias())) found.add(Number(m[1] || m[2] || m[3]));
+    return part;
+  });
+  return found;
+}
+function promptRefNormalize(text) {
+  return promptRefText(text, part => part.replace(promptImageAlias(), (_, a, b, c) => '<Picture ' + Number(a || b || c) + '>'));
+}
+function promptRefNames(text) {
+  const found = new Set();
+  promptRefText(text, part => {
+    for (const m of part.matchAll(/(?<![\p{L}\p{N}_.@])@([\p{L}\p{N}_-]+)/gu)) found.add(m[1].toLowerCase());
+    return part;
+  });
+  return found;
+}
+
+function promptRefBind(text, count, cards) {
+  if (!(count || cards.length)) return text;
+  const names = new Map(cards.map(card => [String(card.name).toLowerCase(), String(card.name)]));
+  const alias = /(?<![\p{L}\p{N}_.@])@(main\s+character|главный\s+герой|[\p{L}\p{N}_-]+)(?![\p{L}\p{N}_])/giu;
+  const main = /^(?:main[\s_-]*character|protagonist|главный[\s_-]*герой)$/iu;
+  const noNumber = /^(?:image|picture|photo)$/iu;
+  const normalized = promptRefNormalize(text);
+  const unknown = new Map();
+  promptRefText(normalized, part => {
+    for (const m of part.matchAll(alias)) if (!names.has(m[1].toLowerCase())) unknown.set(m[1].toLowerCase(), m[1]);
+    return part;
+  });
+  const chosenNames = [...promptRefNames(normalized)].some(name => names.has(name));
+  const usable = count + cards.length;
+  const deduced = usable === 1 && !chosenNames && !promptRefNumbers(normalized).size
+    ? ([...unknown].find(([, name]) => main.test(name))?.[0] || (unknown.size === 1 ? unknown.keys().next().value : ''))
+    : '';
+  return promptRefText(normalized, part => part.replace(alias, (raw, name, at, whole) => {
+    const key = name.toLowerCase();
+    if (names.has(key)) return '@' + names.get(key);
+    const next = /^\s*[(,:]?\s*<Picture\s+(\d+)>/i.exec(whole.slice(at + raw.length));
+    if (next && Number(next[1]) >= 1 && Number(next[1]) <= count) return noNumber.test(name) ? '' : name;
+    if (key === deduced) return count === 1
+      ? (noNumber.test(name) ? '' : name + ' ') + '<Picture 1>'
+      : '@' + cards[0].name;
+    // A secondary role is plain text once the only image has been assigned to the leading role.
+    return deduced ? name : raw;
+  }));
+}
+
+function promptRefIssue(out, source, count, cards, requireReference) {
+  const tags = promptRefNumbers(out), requested = promptRefNumbers(source);
+  const names = promptRefNames(out), requestedNames = promptRefNames(source);
+  const allowed = new Set(cards.map(c => String(c.name).toLowerCase()));
+  for (const n of tags) if (n < 1 || n > count) return 'Убери несуществующие номера фото. Загружено вручную: ' + count + '.';
+  for (const n of requested) if (!tags.has(n)) return 'Верни <Picture ' + n + '> рядом с действием или персонажем, к которому пользователь его привязал.';
+  if (count || allowed.size) {
+    for (const name of names) if (!allowed.has(name)) return 'Не выдумывай @имена. Для ручного фото используй <Picture N>, для выбранной карточки — её точное @имя.';
+  }
+  for (const name of requestedNames) if (allowed.has(name) && !names.has(name)) return 'Сохрани ссылку на выбранную карточку @' + name + '.';
+  if (requireReference && !tags.size && ![...names].some(name => allowed.has(name))) {
+    return count === 1 && !allowed.size
+      ? 'Добавь <Picture 1> рядом с персонажем, действием или деталью, к которым относится единственная загруженная картинка.'
+      : 'Укажи рядом с действием подходящее загруженное <Picture N> или точное @имя выбранной карточки. Не подставляй номер наугад.';
+  }
+  return '';
+}
+
 function assistKit(a, go, status) {
   const kit = { on: false, busy: false, last: '' };
   if (!a) return kit;
@@ -3476,15 +3668,31 @@ function assistKit(a, go, status) {
     if (!AG.status) { try { AG.status = await (await fetch('/api/agent/status')).json(); } catch { /* checked below */ } }
     if (!AG.status?.installed) { status.textContent = 'Агент выключен: сначала скачайте модель в разделе «LLM» (или снимите галочку «Агент пишет промпт»)'; return false; }
     kit.busy = true; go.disabled = true; setGenerating(go, 'Агент пишет…'); status.textContent = 'Агент пишет промпт…';
-    let text = '', cardPrompt = '';
+    let text = '', out = '';
     const ctl = new AbortController(); kit.stop = () => ctl.abort();   // «Стоп»: breaks the request, the server sees the closed connection
     const prog = f => { try { a.progress?.(f); } catch { /* the bar is optional */ } };
     prog(0.03);
     try {
       const ctx = Object.assign({ duration: a.dur ? a.dur() : null }, a.ctx ? await a.ctx() : {});
       const imgs = a.images ? await a.images(ctx) : [];
-      const cards = ctx.image_refmodes || [];
-      const content = idea + (a.extra ? await a.extra() : '');
+      const cards = [...new Map([...(ctx.refmodes || []), ...(ctx.image_refmodes || [])]
+        .filter(card => card.name).map(card => [card.name.toLowerCase(), card])).values()];
+      const count = ctx.manual_reference_count ?? Math.min(tg() === 'inpaint' ? 1 : Infinity,
+        Math.max(0, imgs.length - (ctx.image_refmode_photos || 0)));
+      const extra = a.extra ? await a.extra() : '';
+      const boundIdea = promptRefBind(idea, count, cards);
+      const source = boundIdea + '\n' + (a.referenceWish?.() || '');
+      const required = promptRefNumbers(source);
+      for (const n of required) if (n < 1 || n > count) throw new Error('Фото ' + n + ' не загружено. Проверьте номер или прикрепите нужное изображение.');
+      const skip = /(?:не используй(?:те)? (?:никакие |загруженные )?(?:референсы|изображения|фото)|игнорируй(?:те)? (?:все )?(?:референсы|изображения|фото)|ignore (?:all |the )?(?:attached )?(?:images|references)|do not use (?:any |the )?(?:attached )?(?:images|references))/iu.test(idea);
+      const requireReference = !skip && Boolean(count || cards.length) && tg() !== 'inpaint' && !extra.includes('ПРОМПТЫ СЦЕН НЕ ПИШИ:');
+      const refRule = count || cards.length ? '\n\n[ПРИВЯЗКА К ЗАГРУЖЕННЫМ РЕФЕРЕНСАМ. Вручную загружено: ' + count
+        + '. Картинка, изображение, имидж, фото, референс, image, photo и picture — названия загруженных изображений, когда пользователь на них ссылается. '
+        + 'Номер пользователя сохраняй: пиши <Picture N> прямо рядом с героем, предметом, местом или действием, а не только во вступлении. '
+        + 'Если ссылка без номера и есть ровно одно подходящее фото, используй его; при нескольких выбери по описанию и роли, не меняй явно заданные номера. '
+        + 'Фото в карточках не нумеруй как ручные вложения. Доступные карточки: ' + (cards.map(card => '@' + card.name).join(', ') || 'нет')
+        + '. Не выдумывай @имена. Не приписывай фото герою, если пользователь сослался на него как на место, стиль или кадр.]' : '';
+      const content = promptRefNormalize(boundIdea) + extra + refRule;
       const ask = async text => {
         const r = await fetch('/api/agent/chat', { method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ target: tg(), ctx, think: 'fast', messages: [{ role: 'user', content: text, images: imgs, frames: 0 }] }) });
@@ -3495,17 +3703,25 @@ function assistKit(a, go, status) {
         });
         return result;
       };
+      const extract = reply => [...reply.matchAll(/```(?:prompt|text)?[ \t]*\r?\n([^]*?)```/gi)].at(-1)?.[1]?.trim() || reply.trim();
+      const normalize = answer => promptRefBind(answer, count, cards);
+      const check = answer => promptRefIssue(answer, source, count, cards, requireReference) || a.validateReply?.(answer, ctx) || '';
       text = await ask(content);
-      if (cards.length) {
-        cardPrompt = referenceAgentPrompt(text, cards);
-        if (!cardPrompt) {
-          status.textContent = 'Агент повторяет запрос с карточкой…';
-          const names = cards.map(card => '@' + card.name).join(', ');
-          text = await ask(content + '\n\n[Карточки уже выбраны: ' + names
-            + '. Сразу верни только готовый английский блок ```prompt с точным @именем и действием из исходного запроса. Фото и подтверждение не требуются.]');
-          cardPrompt = referenceAgentPrompt(text, cards);
+      out = normalize(extract(text));
+      let issue = check(out);
+      if (issue) {
+        status.textContent = 'Агент уточняет ссылки на референсы…';
+        text = await ask(content + '\n\n[Исправь привязку референсов: ' + issue + ' Верни полный готовый промпт в требуемом для этого режима формате.]');
+        out = normalize(extract(text));
+        issue = check(out);
+        if (issue) {
+          // A complete pasted H3 prompt needs a reference binding, not a rewrite of the scene.
+          if (!a.apply && !a.referenceWish?.() && boundIdea !== idea
+              && /(?:^|\n)\s*integrated_multimodal_description\s*:/i.test(boundIdea)
+              && !check(boundIdea)) {
+            out = boundIdea;
+          } else throw new Error(issue + ' Исходный текст сохранён.');
         }
-        if (!cardPrompt) throw new Error('Агент не вернул готовый промпт с @именем карточки. Ваш текст сохранён.');
       }
     } catch (e) {
       kit.busy = false; go.disabled = false; setGenerating(go, ''); renderGenerationControls(); kit.stop = null; kit.stopped = e.name === 'AbortError';
@@ -3513,8 +3729,8 @@ function assistKit(a, go, status) {
     }
     kit.busy = false; go.disabled = false; setGenerating(go, ''); renderGenerationControls(); kit.stop = null; kit.stopped = false; prog(1);
     const m = [...text.matchAll(/```(?:prompt|text)?\s*\n([^]*?)```/g)];
-    const out = cardPrompt || (m.length ? m[m.length - 1][1] : text).trim();
     if (!out || (!m.length && /\?\s*$/.test(out))) { status.textContent = 'Агент задал вопрос, а не написал промпт: ' + out.slice(0, 300) + ' — ответьте в поле и нажмите ещё раз'; return false; }
+    if (['video', 'refs', 'lipsync', 'actor', 'swap', 'action', 'long', 'actionsc'].includes(tg())) out = formatVideoAgentPrompt(out);
     if (a.apply) { await a.apply(out); return true; }
     ta.value = out; kit.last = out; ta.dispatchEvent(new Event('input')); status.textContent = 'Промпт готов, запускаем…';
     a.onReply?.(m.length ? text.slice(m[m.length - 1].index + m[m.length - 1][0].length).trim() : '');
@@ -4587,6 +4803,14 @@ async function zipRead(file) {   // .zip -> { name: Blob }
   for (const k of Object.keys(out)) out[k] = await out[k];
   return out;
 }
+function mimeByName(name) {
+  const ext = String(name || '').toLowerCase().split('.').pop();
+  return {
+    png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', bmp: 'image/bmp', avif: 'image/avif',
+    mp4: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime', mkv: 'video/x-matroska',
+    wav: 'audio/wav', mp3: 'audio/mpeg', flac: 'audio/flac', ogg: 'audio/ogg', m4a: 'audio/mp4', aac: 'audio/aac'
+  }[ext] || '';
+}
 async function padAudio(f, secs) {   // the same track with silence added at the end up to secs seconds
   const ac = new (window.AudioContext || window.webkitAudioContext)();
   try {
@@ -4660,8 +4884,9 @@ function showSetupPane(which) {
   $('#setupSteps').hidden = which === 'status';
 }
 
-let setupSeeded = false, setupRequest = 0;
+let setupSeeded = false, setupRequest = 0, modelsNavReq = 0;
 async function openSetup() {
+  modelsNavReq++;
   const request = ++setupRequest;
   showSetupPane('choose'); setStep(1);
   if (!setupSeeded) {   // the wizard opens with what is already set up (mode, sections), not with the defaults
@@ -4753,7 +4978,7 @@ function pickOpt(opt) {
   setupOpt = opt;
   if (opt === 'cloud') { $('.opt[data-opt="cloud"]').hidden = false; $('#optCloudShow').hidden = true; }
   $('#wzForm').hidden = opt === 'cloud'; $('#wzCloud').hidden = opt !== 'cloud';
-  if (opt === 'cloud') mountCloud($('#wzCloud'), true);
+  if (opt === 'cloud' && !$('#wzCloud .cloud-card')) mountCloud($('#wzCloud'), true);
   $$('#wzChoose .opt').forEach(o => o.classList.toggle('on', o.dataset.opt === opt));
   $$('#wzForm .fld').forEach(f => f.hidden = !f.dataset.for.split(' ').includes(opt));
   $('#wzStart').textContent = opt === 'external' ? 'Подключиться' : 'Установить';
@@ -4791,7 +5016,7 @@ async function postJSON(url, body) {
   return j;
 }
 const recentProjectName = name => name.replace(/\.(h3[a-z]+|zip)$/i, '');
-const VIDEO_WORKSPACES = new Set(['long', 'clip', 'actionsc', 'video', 'lipsync', 'refs', 'actor', 'swap', 'action', 'rhrefs', 'rhaction', 'rhactionsc', 'rhlong', 'rhclip']);
+const VIDEO_WORKSPACES = new Set(['long', 'clip', 'actionsc', 'video', 'accelerated', 'lipsync', 'refs', 'actor', 'swap', 'action', 'rhrefs', 'rhaction', 'rhactionsc', 'rhlong', 'rhclip']);
 
 async function rememberRecentProject(mode, file, handle, projectId) {
   const key = 'recent-project-files/' + mode;
@@ -5456,13 +5681,25 @@ $('#pRetry').onclick = async () => {
 };
 $('#pDone').onclick = afterSetup;
 async function afterSetup() {
-  setNavLocked(false); await loadStatus(); goTo('video');
+  setNavLocked(false); await loadStatus();
+  if (window.RH_ONLY || setupOpt === 'cloud') goTo('rhlib');
+  else goTo('video');
 }
 
 /* status after setup */
 let MD_ENGINE = '', MD_EXTDIR = '', MD_NEED = [];
 let MD_EXT = false;
 function renderModels(s) {
+  if (s.engine === 'cloud') {
+    MD_ENGINE = 'cloud';
+    $('#modelsBadge').hidden = true;
+    $('#mdCmUpd').hidden = true;
+    $('#mdEngine').innerHTML = `<span>Режим</span><b style="color:var(--ok)">Только RunningHub (облако, без локального ComfyUI)</b><span>API-ключ</span><b>${s.has_rh_key ? 'сохранён' : 'не задан'}</b><span>Сервер</span><b>${s.rh_host === 'cn' ? 'runninghub.cn' : 'runninghub.ai'}</b>`
+      + (s.paths?.assistant ? `<span>Помощник (агент)</span><b>${esc(s.paths.assistant)}</b>` : '')
+      + `<span>Настройки и Библиотека</span><b>${esc(s.paths?.data || '')}</b>`;
+    ENGINE_SERVER = ''; setEngine(false);
+    return;
+  }
   if (!s.models) return;
   MD_ENGINE = s.engine;
   const have = s.models.filter(m => m.have).length;
@@ -5592,9 +5829,10 @@ async function loadCloud() {
 async function mountCloud(host, wizard) {
   host.innerHTML = ''; host.append($('#cloudTpl').content.cloneNode(true));
   const c = $('.cloud-card', host), msg = $('.cl-msg', c);
+  $$('.cl-wf-fld, .cl-inst-fld', c).forEach(el => { el.hidden = !!wizard; });
   const paint = () => {
     $('.cl-state', c).className = 'verdict cl-state ' + (CLOUD.enabled ? 'ok' : CLOUD.has_key ? 'weak' : 'unsupported');
-    $('.cl-state', c).textContent = CLOUD.enabled ? 'включено' : CLOUD.has_key ? 'ключ сохранён, выключено' : 'нет ключа';
+    $('.cl-state', c).textContent = wizard ? (CLOUD.has_key ? 'ключ сохранён' : 'нужен ключ') : CLOUD.enabled ? 'включено' : CLOUD.has_key ? 'ключ сохранён, выключено' : 'нет ключа';
     $('.cl-key', c).placeholder = CLOUD.has_key ? '•••••••• (сохранён — вставьте новый, чтобы заменить)' : 'вставьте ключ';
     $('.cl-wf', c).value = CLOUD.workflow_id || '';
     $$('.cl-host', c).forEach(b => b.classList.toggle('on', b.dataset.h === CLOUD.host));
@@ -5624,8 +5862,8 @@ async function mountCloud(host, wizard) {
   $('.cl-toggle', c).onclick = async () => {
     try {
       if (!CLOUD.has_key && !$('.cl-key', c).value.trim()) throw new Error('Вставьте API-ключ');
-      if (!$('.cl-wf', c).value.trim()) throw new Error('Укажите ID workflow');
-      if (wizard) { await save({ enabled: true }); await postJSON('/api/setup/cloud'); await afterSetup(); toast('Облако RunningHub включено'); }
+      if (!wizard && !$('.cl-wf', c).value.trim()) throw new Error('Укажите ID workflow');
+      if (wizard) { await save({ enabled: false }); await postJSON('/api/setup/cloud'); await afterSetup(); toast('Режим «Только RunningHub» включён'); }
       else { await save({ enabled: !CLOUD.enabled }); toast(CLOUD.enabled ? 'Генерация пойдёт в облако RunningHub' : 'Генерация снова на этом компьютере'); }
     } catch (e) { msg.style.color = 'var(--pink)'; msg.textContent = e.message; }
   };
@@ -5779,13 +6017,15 @@ $('.nav[data-view="models"]').addEventListener('click', async () => {
   try { localStorage.setItem('h3-seen-settings', '1'); } catch {}
   firstRun(SET_LOCK);
   if (!API) return;
+  const reqId = ++modelsNavReq;
   const s = await (await fetch('/api/status')).json();
+  if (reqId !== modelsNavReq) return;
   if (!s.configured) openSetup();
-  else { showSetupPane('status'); setupInfo = setupInfo || await (await fetch('/api/setup/info')).json(); renderModels(s); mountCloud($('#mdCloud'), false).then(() => { $('#mdCloudBox').open = !!CLOUD.enabled; }); loadNodes(); }
+  else { showSetupPane('status'); setupInfo = setupInfo || await (await fetch('/api/setup/info')).json(); if (reqId !== modelsNavReq) return; renderModels(s); mountCloud($('#mdCloud'), false).then(() => { $('#mdCloudBox').open = !!CLOUD.enabled; }); loadNodes(); }
 });
 
 /* ---------- LIBRARY ---------- */
-const MODE_NAME = { td: '3D-модель', rh: 'Облако RunningHub', frame: 'Кадр из видео', montage: 'Монтаж', icons: '2D Game Animation', tgsticker: 'Стикер Telegram', custom: 'Свой workflow', video: 'Видео', lipsync: 'Lipsync', refs: 'Референсы', actor: 'Актёрская игра', swap: 'Замена персонажа', action: 'Экшн', long: 'Видеостудия', import: 'Из папки', krea: 'Изображение по тексту', qwen: 'Правка изображения', upscale: 'Увеличение', relayvsr: 'Увеличение' };
+const MODE_NAME = { accelerated: 'Ускоренная генерация', td: '3D-модель', rh: 'Облако RunningHub', frame: 'Кадр из видео', montage: 'Монтаж', icons: '2D Game Animation', tgsticker: 'Стикер Telegram', custom: 'Свой workflow', video: 'Видео', lipsync: 'Lipsync', refs: 'Референсы', actor: 'Актёрская игра', swap: 'Замена персонажа', action: 'Экшн', long: 'Видеостудия', import: 'Из папки', krea: 'Изображение по тексту', qwen: 'Правка изображения', upscale: 'Увеличение', relayvsr: 'Увеличение' };
 const LIB = [];
 let libraryLoaded = !API;
 const IMG_PANELS = [];  // refresh functions of the picture result windows
@@ -6193,6 +6433,8 @@ document.addEventListener('error', e => {
   }
 }, true);
 const libMatch = it => {
+  if (libFilter === 'trash') return !!it.trashed && (!libProject || it.studio_project?.id === libProject);
+  if (it.trashed) return false;
   if (libProject && it.studio_project?.id !== libProject) return false;
   const animation = it.mode === 'icons' || it.mode === 'tgsticker';
   switch (libFilter) {
@@ -6413,7 +6655,11 @@ $('#libVideoFiles').onchange = async event => {
   }
 };
 function renderLib() {
-  $('#libBadge').textContent = LIB.length;
+  const activeCount = LIB.filter(x => !x.trashed).length;
+  const trashCount = LIB.length - activeCount;
+  $('#libBadge').textContent = activeCount;
+  $('#libTrashChip').textContent = trashCount ? `🗑 Корзина (${trashCount})` : '🗑 Корзина';
+  $('#libEmptyTrash').hidden = libFilter !== 'trash' || !trashCount;
   const backToStudio = $('#libBackToStudio');
   backToStudio.hidden = !currentLibProject;
   backToStudio.title = currentLibProject?.name || '';
@@ -6444,10 +6690,9 @@ function renderLib() {
         ${it.fav ? `<span class="li-fav">${ICON.star}</span>` : ''}
         <span class="li-check">${selected.has(it.id) ? '✓' : ''}</span>
         <div class="li-act">
-          <button data-act="use" title="Использовать в workflow">${ICON.use}</button>
-          <button data-act="save" title="Сохранить на компьютер">${ICON.save}</button>
-          <button data-act="fav" title="Избранное">${ICON.star}</button>
-          <button data-act="del" title="Удалить">${ICON.del}</button>
+          ${it.trashed
+            ? `<button data-act="restore" title="Восстановить в Библиотеку">↩</button><button data-act="del" title="Удалить навсегда">${ICON.del}</button>`
+            : `<button data-act="use" title="Использовать в workflow">${ICON.use}</button><button data-act="save" title="Сохранить на компьютер">${ICON.save}</button><button data-act="fav" title="Избранное">${ICON.star}</button><button data-act="del" title="Удалить">${ICON.del}</button>`}
         </div>
         <span class="li-mode">${MODE_NAME[it.mode]}</span>
         ${it.len ? `<span class="li-len">${it.len.toFixed(1).replace('.0', '')} с</span>` : ''}
@@ -6456,11 +6701,12 @@ function renderLib() {
     </div>`).join('')
     : `<div class="empty" style="grid-column:1/-1">${LIB.length ? 'В этом разделе пока пусто' : 'Здесь появятся ваши видео после первой генерации'}</div>`;
   $('#selCount').hidden = $('#bulkSave').hidden = $('#bulkDel').hidden = $('#selAll').hidden = !selecting;
+  $('#bulkRestore').hidden = !selecting || libFilter !== 'trash';
   $('#selCount').textContent = `выбрано: ${selected.size}`;
   $('#selAll').textContent = items.length && items.every(it => selected.has(it.id)) ? 'Снять выбор' : `Выбрать все (${items.length})`;
   $('#selAll').disabled = !items.length;
   $('#selAll')._items = items;
-  $('#bulkSave').disabled = $('#bulkDel').disabled = !selected.size;
+  $('#bulkSave').disabled = $('#bulkDel').disabled = $('#bulkRestore').disabled = !selected.size;
   $('#selToggle').textContent = selecting ? 'Готово' : 'Выбрать';
   $('#selToggle').classList.toggle('on', selecting);
   $('#selToggle').hidden = separate;
@@ -6756,10 +7002,32 @@ async function saveItems(items) {
   // in the real app: native "Save as…" / folder picker, then copy the mp4 from the output folder
   toast(items.length === 1 ? `Сохранение ${fileName(items[0])} — здесь откроется окно выбора папки` : `Сохранение ${items.length} видео — здесь откроется окно выбора папки`);
 }
+async function setTrashed(ids, trashed) {
+  if (!ids.length) return;
+  if (API) {
+    try {
+      const r = await fetch('/api/library/trash', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids, trashed }) });
+      if (!r.ok) throw new Error();
+    } catch { toast('Не удалось обновить корзину'); return; }
+  }
+  ids.forEach(id => { const it = byId(id); if (it) it.trashed = !!trashed; selected.delete(id); });
+  if (trashed && ids.includes(openId)) closeViewer();
+  renderLib();
+  toast(trashed ? (ids.length === 1 ? 'Убрано в корзину' : `Убрано в корзину: ${ids.length}`) : (ids.length === 1 ? 'Восстановлено в Библиотеку' : `Восстановлено: ${ids.length}`));
+}
 function askDelete(ids) {
-  $('#cfTitle').textContent = ids.length === 1 ? 'Удалить файл?' : `Удалить файлы (${ids.length})?`;
-  $('#cfText').textContent = 'Файлы переместятся в корзину Windows. Сохранённые промпты останутся в Библиотеке промптов.';
+  if (!ids.length) return;
+  const allTrashed = ids.every(id => byId(id)?.trashed);
+  $('#cfTitle').textContent = allTrashed
+    ? (ids.length === 1 ? 'Удалить навсегда?' : `Удалить навсегда (${ids.length})?`)
+    : (ids.length === 1 ? 'Убрать в корзину или удалить?' : `Убрать в корзину или удалить (${ids.length})?`);
+  $('#cfText').textContent = allTrashed
+    ? 'Файлы переместятся в корзину Windows. Сохранённые промпты останутся в Библиотеке промптов.'
+    : '«В корзину» — скроет из Библиотеки, можно будет восстановить во вкладке «Корзина». «Удалить навсегда» — переместит файлы в Корзину Windows.';
+  $('#cfTrash').hidden = allTrashed;
+  $('#cfOk').textContent = 'Удалить навсегда';
   $('#confirm').hidden = false;
+  $('#cfTrash').onclick = async () => { $('#confirm').hidden = true; await setTrashed(ids, true); };
   $('#cfOk').onclick = async () => {
     $('#confirm').hidden = true;
     try { await promptLibrary.detachResults(ids); }
@@ -6803,13 +7071,14 @@ function openViewer(id, list) {
   const pic = it.kind === 'image';
   vwMedia(it); vwNavPaint();
   $('#vwCopy').hidden = !it.prompt;
+  $('#vwCopyImg').hidden = !pic || !it.url || !!it.missing;
   $('#vwKeepPrompt').hidden = !promptLibrary.eligible(it);
   img.style.cursor = pic && it.url ? 'zoom-in' : '';
   img.onload = () => { if (pic && !it.res && img.naturalWidth) $('#vwKv').insertAdjacentHTML('afterbegin', `<span>Разрешение</span><b>${dimTxt(img.naturalWidth, img.naturalHeight)}</b>`); };
   vid.onloadedmetadata = () => { if (!pic && !it.res && vid.videoWidth) $('#vwKv').insertAdjacentHTML('afterbegin', `<span>Разрешение</span><b>${dimTxt(vid.videoWidth, vid.videoHeight)}</b>`); };
   if (pic) { vid.removeAttribute('src'); img.src = it.url; } else if (it.url) { vid.src = it.url; vid.play().catch(() => {}); } else img.src = it.thumb;
   $('#vwTitle').textContent = vwName(it);
-  $('#vwKv').innerHTML = [...(it.res ? [['Разрешение', /^\d+×\d+$/.test(it.res) ? dimTxt(...it.res.split('×')) : it.res]] : []), ...(it.aspect ? [['Формат', it.aspect]] : []), ...(it.q ? [['Качество', it.q]] : []), ...(it.len ? [['Длина', `${it.len.toFixed(1)} с · ${frames(it.len)} кадров`]] : []), ['Создано', fmtDate(it.date)], ...(it.seed != null ? [['Seed', String(it.seed)]] : []), ...rhFacts(it), ['Файл', fileName(it)]]
+  $('#vwKv').innerHTML = [...(it.res ? [['Разрешение', /^\d+×\d+$/.test(it.res) ? dimTxt(...it.res.split('×')) : it.res]] : []), ...(it.aspect ? [['Формат', it.aspect]] : []), ...(it.q ? [['Качество', it.q]] : []), ...(it.len ? [['Длина', `${it.len.toFixed(1)} с · ${frames(it.len)} кадров`]] : []), ...(it.secs != null && !(it.rh && it.rh.secs != null) ? [['Время генерации', fmtTime(it.secs)]] : []), ['Создано', fmtDate(it.date)], ...(it.seed != null ? [['Seed', String(it.seed)]] : []), ...rhFacts(it), ['Файл', fileName(it)]]
     .map(([k, v]) => `<span>${k}</span><b>${v}</b>`).join('');
   $('#vwPrompt').textContent = it.prompt || 'без промпта';
   $('#vwFav').textContent = it.fav ? '★ В избранном' : 'В избранное';
@@ -6891,6 +7160,7 @@ $('#lib').addEventListener('click', e => {
   if (selecting) { selected.has(id) ? selected.delete(id) : selected.add(id); renderLib(); return; }
   const act = e.target.closest('[data-act]')?.dataset.act;
   if (act === 'del') askDelete([id]);
+  else if (act === 'restore') setTrashed([id], false);
   else if (it.missing) toast('Файла этого видео нет на диске (его удалили). Нажмите корзину, чтобы убрать запись.');
   else if (act === 'use') useMenu(it);
   else if (act === 'save') saveItems([it]);
@@ -6922,6 +7192,8 @@ $('#selAll').onclick = () => {
 };
 $('#bulkSave').onclick = () => saveItems([...selected].map(byId));
 $('#bulkDel').onclick = () => askDelete([...selected]);
+$('#bulkRestore').onclick = () => setTrashed([...selected], false);
+$('#libEmptyTrash').onclick = () => { const ids = LIB.filter(x => x.trashed).map(x => x.id); if (ids.length) askDelete(ids); };
 $$('.modal').forEach(m => m.addEventListener('click', e => { if (e.target === m || e.target.closest('[data-close]')) m.id === 'viewer' ? closeViewer() : (m.hidden = true); }));
 addEventListener('keydown', e => { if (e.key === 'Escape') { $('#confirm').hidden = true; closeViewer(); } });
 $('#vwPrev').onclick = () => vwGo(-1);
@@ -6931,6 +7203,7 @@ addEventListener('keydown', e => {
   if (e.key === 'ArrowLeft') { e.preventDefault(); vwGo(-1); } else if (e.key === 'ArrowRight') { e.preventDefault(); vwGo(1); }
 });
 $('#vwSave').onclick = () => saveItems([byId(openId)]);
+$('#vwCopyImg').onclick = () => copyImageToClipboard(byId(openId)?.url);
 $('#vwKeepPrompt').onclick = async () => {
   if (await promptLibrary.save([byId(openId)])) toast('Промпт сохранён в Библиотеку промптов');
 };
@@ -10458,10 +10731,9 @@ new ResizeObserver(() => prRows()).observe($('#view-presets'));
 })();
 /* rent a powerful computer: a short explanation for beginners + the way to connect */
 async function connectRent() {
-  goTo('models');
-  await new Promise(r => setTimeout(r, 250));
-  // wait for the wizard to finish opening (it loads data and sets «this computer» by itself), only then pick «rented server»: otherwise it overrides the choice
-  try { if (!$('#mdStatus').hidden) { await postJSON('/api/setup/reset'); await openSetup(); } } catch (e) { toast(e.message); return; }
+  if (!$('#view-models').classList.contains('active')) goTo('models');
+  modelsNavReq++;
+  try { await postJSON('/api/setup/reset'); await openSetup(); } catch (e) { toast(e.message); return; }
   $('.opt[data-opt="external"]')?.click(); extKind('rent'); $('#comfyUrl').focus();
 }
 function openRent() {
@@ -14122,7 +14394,7 @@ function memSlots() {
   });
   return out;
 }
-function memSave() {
+async function memSave() {
   if (!MEM.ready) return;
   try {
     const data = {};
@@ -14142,9 +14414,20 @@ function memSave() {
   });
   const a = MEM.audio, asig = a ? `${a.name}|${a.size}|${a.lastModified}` : '';
   if (MEM.sig['lipsync/audio'] !== asig) { MEM.sig['lipsync/audio'] = asig; if (a) memFile('put', 'lipsync/audio', a); else memFile('delete', 'lipsync/audio'); }
+  try {
+    const imgSnap = {};
+    if (typeof IMG !== 'undefined') {
+      if (IMG.krea?.snapshot) imgSnap.krea = IMG.krea.snapshot();
+      if (IMG.qwen?.snapshot) imgSnap.qwen = IMG.qwen.snapshot();
+      if (IMG.inpaint?.snapshot) imgSnap.inpaint = await IMG.inpaint.snapshot();
+      const sig = JSON.stringify(imgSnap, (_, v) => v instanceof Blob ? `${v.name || 'blob'}|${v.size}|${v.lastModified || 0}` : v);
+      if (MEM.sig['img-wip'] !== sig) { MEM.sig['img-wip'] = sig; await memFile('put', 'img-wip', imgSnap); }
+    }
+  } catch {}
 }
 async function memRestore() {
   let data = null; try { data = JSON.parse(localStorage.getItem(MEM.KEY) || 'null'); } catch {}
+  const restoredModes = new Set();
   const apply = () => {
     if (!data) return;
     Object.entries(memStates()).forEach(([k, [st, prompt, upd]]) => {
@@ -14152,7 +14435,7 @@ async function memRestore() {
       Object.entries(d.s || {}).forEach(([p, v]) => { if (!MEM.skip.has(p) && typeof st[p] !== 'function') st[p] = v; });
       if ('q' in st && !QUALITY_ALL.some(x => x.id === st.q)) st.q = '720p';   // a broken remembered size must not get through
       if ('aspect' in st && !ASPECTS.some(x => x.id === st.aspect)) st.aspect = '16:9';
-      if (prompt && typeof d.prompt === 'string') { prompt.value = d.prompt; prompt.dispatchEvent(new Event('input')); }
+      if (prompt && typeof d.prompt === 'string') { prompt.value = d.prompt; prompt.dispatchEvent(new Event('input')); if (d.prompt.trim()) restoredModes.add(k); }
       if (k === 'video') st.accel = 'normal';   // a draft chosen long ago must not stay on after a restart unnoticed
       st._paintLoras?.(); upd();
     });
@@ -14163,16 +14446,31 @@ async function memRestore() {
     const input = $('input', el); if (!input) continue;
     const dt = new DataTransfer(); dt.items.add(f); input.files = dt.files; input.dispatchEvent(new Event('change'));
     MEM.sig[key] = `${f.name}|${f.size}|${f.lastModified}`;
+    restoredModes.add(key.split('/')[0]);
   }
   const au = await memFile('get', 'lipsync/audio');
   if (au instanceof File) {
     await loadAudio(au); MEM.audio = au; MEM.sig['lipsync/audio'] = `${au.name}|${au.size}|${au.lastModified}`;
     const ls = data?.lipsync?.s;
     if (ls && ls.end > ls.start && ls.end <= L.dur0 + 0.01) { L.start = ls.start; L.end = ls.end; syncSel(); lUpd(); }
+    restoredModes.add('lipsync');
   }
+  for (const mode of restoredModes) $('#view-' + mode)?._showStudioEditor?.();
+  try {
+    const imgSnap = await memFile('get', 'img-wip');
+    if (imgSnap && typeof IMG !== 'undefined') {
+      for (const k of ['krea', 'qwen', 'inpaint']) {
+        const d = imgSnap[k]; if (!d) continue;
+        const hasWork = Boolean((d.prompt || '').trim() || d.img || d.mask || Object.values(d.drafts || {}).some(x => (x?.prompt || '').trim() || (x?.files || []).some(Boolean)));
+        if (hasWork && IMG[k]?.restore) { IMG[k].restore(d); $('#view-' + k)?._showStudioEditor?.(); }
+      }
+      MEM.sig['img-wip'] = JSON.stringify(imgSnap, (_, v) => v instanceof Blob ? `${v.name || 'blob'}|${v.size}|${v.lastModified || 0}` : v);
+    }
+  } catch {}
   setTimeout(() => { apply(); MEM.ready = true; }, 800);  // adding a picture re-fits the format: put the saved choice back after that
 }
 setInterval(memSave, 2000);
+document.addEventListener('change', e => { if (e.target.matches('input[type=file]')) setTimeout(memSave, 80); });
 addEventListener('beforeunload', memSave);
 memRestore();
 
@@ -14346,7 +14644,7 @@ function pjLoad(mode, file, handle) {
       const root = $('#view-' + mode), workspace = VIDEO_WORKSPACES.has(mode);
       const name = recentProjectName(file.name);
       const project = workspace ? (meta.studioProject ? { ...meta.studioProject, name } : { id: crypto.randomUUID().replace(/-/g, ''), name, folder: name }) : null;
-      const mk = (nm, type) => new File([z[nm]], nm.replace(/^.*\//, '').replace(/^[a-z0-9]+_[a-z0-9]+_/i, ''), { type: type || z[nm].type || '' });
+      const mk = (nm, type) => new File([z[nm]], nm.replace(/^.*\//, '').replace(/^[a-z0-9]+_[a-z0-9]+_/i, ''), { type: type || z[nm].type || mimeByName(nm) });
       const apply = () => {
         const [state, prompt, upd] = memStates()[mode];
         Object.entries(meta.s || {}).forEach(([p, v]) => { if (!MEM.skip.has(p) && typeof state[p] !== 'function') state[p] = v; });
@@ -14822,6 +15120,40 @@ function mossForm(scope, kind, fd, mp) {
 }
 const mossSize = (aspect, mp) => { const [a, b] = String(aspect).split(':').map(Number), px = mp * 1e6, r16 = v => Math.max(256, Math.round(v / 16) * 16); return [r16(Math.sqrt(px * a / b)), r16(Math.sqrt(px * b / a))]; };
 
+async function copyImageToClipboard(url) {
+  if (!url) return;
+  try {
+    const img = await new Promise((res, rej) => {
+      const i = new Image(); i.crossOrigin = 'anonymous';
+      i.onload = () => res(i); i.onerror = () => rej(new Error('Не удалось загрузить изображение'));
+      i.src = url;
+    });
+    const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
+    c.getContext('2d').drawImage(img, 0, 0);
+    const blob = await new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error('PNG error')), 'image/png'));
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+    toast('Изображение скопировано в буфер обмена');
+  } catch (err) { toast('Не удалось скопировать: ' + (err?.message || 'ошибка буфера обмена')); }
+}
+function openImageCtxMenu(x, y, it) {
+  $('.img-ctx')?.remove();
+  if (!it) return;
+  const m = document.createElement('div'); m.className = 'img-ctx';
+  m.innerHTML = `<button type="button" data-act="copy">📋 Копировать в буфер</button><button type="button" class="bad" data-act="del">🗑 Удалить</button>`;
+  document.body.append(m);
+  const r = m.getBoundingClientRect();
+  m.style.left = Math.max(8, Math.min(innerWidth - r.width - 8, x)) + 'px';
+  m.style.top = Math.max(8, Math.min(innerHeight - r.height - 8, y)) + 'px';
+  const close = () => { m.remove(); document.removeEventListener('mousedown', outside); };
+  const outside = e => { if (!e.target.closest('.img-ctx')) close(); };
+  setTimeout(() => document.addEventListener('mousedown', outside), 0);
+  m.onclick = e => {
+    const b = e.target.closest('[data-act]'); if (!b) return;
+    close();
+    if (b.dataset.act === 'copy') copyImageToClipboard(it.url);
+    else if (b.dataset.act === 'del') askDelete([it.id]);
+  };
+}
 // one result window for both sections: sends the job, follows the progress, shows the picture
 function imgPanel(el, o) {
   el.innerHTML = `
@@ -14833,6 +15165,7 @@ function imgPanel(el, o) {
       <div class="hint ip-dim" style="text-align:center;min-height:16px"></div>
       <div class="ip-acts" hidden>
         <button class="btn" data-a="save" type="button">Сохранить</button>
+        <button class="btn" data-a="copy" type="button" title="Копировать изображение в буфер обмена (Ctrl+V в Photoshop и др.)">Копировать</button>
         <button class="btn" data-a="use" type="button">Использовать в…</button>
         <button class="btn pri" data-a="up" type="button" title="Увеличить изображение и добавить чёткости (SeedVR2)">Увеличить изображение</button>
         <button class="btn" data-a="lib" type="button">В Библиотеке</button>
@@ -14850,21 +15183,35 @@ function imgPanel(el, o) {
   const dim = $q('.ip-dim');
   res.onload = () => { if (res.naturalWidth) { frame.style.aspectRatio = `${res.naturalWidth} / ${res.naturalHeight}`; dim.textContent = 'Размер: ' + dimTxt(res.naturalWidth, res.naturalHeight); } };
   const refresh = () => {  // thumbnails of this section's earlier pictures
-    if (last && (last.studio_project?.id || null) !== (imageProject?.id || null)) {
+    if (last && ((last.studio_project?.id || null) !== (imageProject?.id || null) || !byId(last.id))) {
       last = null; res.hidden = true; res.removeAttribute('src'); delete res.dataset.dragid;
       acts.hidden = true; zb.hidden = true; empty.hidden = false; status.textContent = ''; dim.textContent = '';
     }
-    const mine = LIB.filter(x => x.mode === o.mode && x.kind === 'image' && !x.missing && x.url
+    const mine = LIB.filter(x => x.mode === o.mode && x.kind === 'image' && !x.missing && !x.trashed && x.url
       && (x.studio_project?.id || null) === (imageProject?.id || null)).sort((a, b) => b.date - a.date).slice(0, 12);
     hh.hidden = !mine.length;
-    hist.innerHTML = mine.map(it => `<button draggable="true" class="cw-th${last && last.id === it.id ? ' on' : ''}" data-id="${it.id}" type="button" title="${esc(fmtDate(it.date) + ((it.prompt || '') ? ' · ' + it.prompt.slice(0, 70) : ''))}"><img src="${it.url}" alt="" loading="lazy"></button>`).join('');
+    hist.innerHTML = mine.map(it => `<button draggable="true" class="cw-th${last && last.id === it.id ? ' on' : ''}" data-id="${it.id}" type="button" title="${esc(fmtDate(it.date) + ((it.prompt || '') ? ' · ' + it.prompt.slice(0, 70) : ''))}"><img src="${it.url}" alt="" loading="lazy"><span class="cw-del" role="button" tabindex="-1" title="Удалить результат" aria-label="Удалить">🗑</span></button>`).join('');
   };
   IMG_PANELS.push(refresh);
   const showItem = it => {
     last = it; live.hidden = true; empty.hidden = true; res.dataset.dragid = it.id; res.src = it.url; res.hidden = false; acts.hidden = false; zb.hidden = false;
     status.innerHTML = `${esc(fmtDate(it.date))} · Seed: <b style="font-family:var(--mono)">${esc(String(it.seed ?? '—'))}</b>`; refresh();
   };
-  hist.onclick = e => { const b = e.target.closest('.cw-th'); const it = b && LIB.find(x => x.id === b.dataset.id); if (it && !run) showItem(it); };
+  hist.onclick = e => {
+    const b = e.target.closest('.cw-th'); if (!b) return;
+    if (e.target.closest('.cw-del')) { e.stopPropagation(); askDelete([b.dataset.id]); return; }
+    const it = LIB.find(x => x.id === b.dataset.id); if (it && !run) showItem(it);
+  };
+  hist.oncontextmenu = e => {
+    const b = e.target.closest('.cw-th'); const it = b && LIB.find(x => x.id === b.dataset.id);
+    if (!it) return;
+    e.preventDefault(); openImageCtxMenu(e.clientX, e.clientY, it);
+  };
+  res.oncontextmenu = e => {
+    const it = last && (byId(last.id) || last);
+    if (!it) return;
+    e.preventDefault(); openImageCtxMenu(e.clientX, e.clientY, it);
+  };
   res.onclick = zb.onclick = () => { if (res.src) zoomOpen(res.src); };
   const show = () => {
     if (!run) return;
@@ -14925,7 +15272,7 @@ function imgPanel(el, o) {
   acts.onclick = e => {
     const a = e.target.closest('[data-a]')?.dataset.a; if (!a || !last) return;
     const it = byId(last.id) || last;
-    if (a === 'save') saveItems([it]); else if (a === 'use') useMenu(it); else if (a === 'up') openUpscale(it);
+    if (a === 'save') saveItems([it]); else if (a === 'copy') copyImageToClipboard(it.url); else if (a === 'use') useMenu(it); else if (a === 'up') openUpscale(it);
     else openWorkspaceLibrary(imageProject, el.closest('.view').id.replace('view-', ''));
   };
   frame.style.aspectRatio = '16 / 9'; refresh();
@@ -15163,6 +15510,8 @@ const imagePromptForRequest = text => text.replace(/(?<![\p{L}\p{N}_@<])(image|p
     if (error) throw new Error(error);
     return { image_refmodes: groups.map(({ card }) => ({ name: RMODE.tok(card.name), photo_count: card.images.filter(image => image.on).length })) };
   }
+  root._promptReferenceCards = () => cardGroups().map(({card}) => card)
+    .filter(card => card?.images.some(image => image.on));
   async function agentCardImages(ctx) {
     if (!ctx.image_refmodes?.length) return [];
     const images = cardGroups().flatMap(({ card }) => card?.images.filter(image => image.on) || []).slice(0, 5);
@@ -15540,12 +15889,14 @@ const imagePromptForRequest = text => text.replace(/(?<![\p{L}\p{N}_@<])(image|p
   const qwCardIds = () => Array.isArray(S.refCardIds) ? S.refCardIds : [];
   const qwCardGroups = () => qwCardIds().map(id => ({ id, card: RMODE.get(id) }));
   const qwAgentReferences = () => {
-    if (!qwCanUseReference()) return {};
+    if (!qwCanUseReference()) return { manual_reference_count: IMG.qwen.get().kind === 'outpaint' ? undefined : qwManualFiles().length };
     const cards = qwCardGroups().filter(({ card }) => card?.images.some(image => image.on));
-    return { image_refmodes: cards.map(({ card }) => ({ name: RMODE.tok(card.name) })) };
+    return { manual_reference_count: qwManualFiles().length, image_refmodes: cards.map(({ card }) => ({ name: RMODE.tok(card.name) })) };
   };
   const qwManualFiles = (batch = false) => slots.slice(batch ? 1 : 0, qwReferenceLimit()).map(slot => slot._file).filter(Boolean);
   const qwPhotoCount = groups => groups.reduce((total, { card }) => total + (card?.images.filter(image => image.on).length || 0), 0);
+  root._promptReferenceCards = () => qwCanUseReference() ? qwCardGroups().map(({card}) => card)
+    .filter(card => card?.images.some(image => image.on)) : [];
   function qwReferenceError(groups, manualCount) {
     if (groups.some(({ card }) => !card)) return 'Карточка Reference Mode недоступна. Уберите её или откройте карточку заново.';
     if (groups.some(({ card }) => !card.images.some(image => image.on))) return 'Отметьте нужные фото в карточке Reference Mode или уберите карточку.';
@@ -15667,7 +16018,15 @@ const imagePromptForRequest = text => text.replace(/(?<![\p{L}\p{N}_@<])(image|p
     if (!e.target.closest('#qwClrAll')) queueMicrotask(saveQw);
   }));
   const P = imgPanel($('.qw-prev', root), {
-    assist: { key: 'img-edit', target: () => S.kind === 'outpaint' ? 'outpaint' : S.kind === 'story' ? 'story' : S.kind === 'sheet' && S.engine === 'moss' ? (S.panels === 6 ? 'sheet6' : 'sheet') : S.engine === 'h3img' ? 'h3e' : 'qwen', field: () => $('.qw-prompt', root), ctx: () => ({ model: S.engine, frames: S.kind === 'story' && S.frames, ...qwAgentReferences() }), images: () => S.engine === 'moss' ? Promise.all([drop, drop2, drop3, drop4].map(slot => slot._file).filter(Boolean).map(file => fileToDataURL(file))) : [], enabled: () => S.kind === 'edit' || S.kind === 'outpaint' || S.kind === 'sheet' || (S.kind === 'story' && S.engine === 'moss') },
+    assist: { key: 'img-edit', target: () => S.kind === 'outpaint' ? 'outpaint' : S.kind === 'story' ? 'story' : S.kind === 'sheet' && S.engine === 'moss' ? (S.panels === 6 ? 'sheet6' : 'sheet') : S.engine === 'h3img' ? 'h3e' : 'qwen', field: () => $('.qw-prompt', root), ctx: () => ({ model: S.engine, frames: S.kind === 'story' && S.frames, ...qwAgentReferences() }), images: async () => {
+      if (S.kind === 'outpaint') {
+        const f = selectedOutpaintSlot()?._file;
+        return f ? [await fileToDataURL(f)] : [];
+      }
+      const input = await qwReferenceInput();
+      const files = input ? input.files : qwManualFiles();
+      return Promise.all(files.slice(0, 5).map(file => fileToDataURL(file)));
+    }, enabled: () => S.kind === 'edit' || S.kind === 'outpaint' || S.kind === 'sheet' || (S.kind === 'story' && S.engine === 'moss') },
     mode: 'qwen', url: '/api/generate/qwen',
     promptText: () => S.kind === 'sheet' ? 'Лист персонажа' + ($('.qw-prompt', root).value.trim() ? ': ' + $('.qw-prompt', root).value.trim().slice(0, 80) : '') : S.kind === 'bg' ? 'Убрать фон' : $('.qw-prompt', root).value.trim(),
     validate: () => S.kind === 'outpaint' ? outpaintLayout().error || ''
@@ -18032,7 +18391,7 @@ async function readImageProject(file) {
     if (!value?.imageProjectFile) return value;
     const blob = entries[value.imageProjectFile];
     if (!blob) throw new Error('В архиве отсутствует материал проекта.');
-    return new File([blob], value.name, { type: value.type, lastModified: value.modified });
+    return new File([blob], value.name, { type: value.type || mimeByName(value.name), lastModified: value.modified });
   });
   if (data?.app !== 'h3image' || data.v !== 1 || !/^[a-zA-Z0-9]{1,32}$/.test(data.project?.id || '') || !data.drafts) {
     throw new Error('Выберите файл проекта изображений (.h3image).');
@@ -18430,12 +18789,14 @@ window.agPull = async view => {
     const inpaintAgent = view === 'inpaint' ? IMG.inpaint.agent : null;
     const kit = assistKit({ target: t, field: () => ta, dur: () => vid ? vid.sec : durOf(view), progress: bar.set,
       onReply: inpaintAgent?.onReply,
+      referenceWish: () => wish || '',
       ctx: async () => ({ model: motionOf ? 'motion' : IMG[view]?.get?.()?.engine, frames: view === 'qwen' && IMG.qwen.get().kind === 'story' && IMG.qwen.get().frames, refmodes: rmc.length ? rmc.map(c => ({ name: RMODE.tok(c.name), type: c.type, what: c.what, features: c.features, voice: !!c.voice })) : undefined, ...await IMG[view]?.agentReferences?.() }),
       images: async ctx => {
         if (inpaintAgent) return inpaintAgent.images();
         if (view === 'krea') return IMG.krea.agentCardImages(ctx);
         const pics = await Promise.all(picsOf(view).map(f => fileToDataURL(f)));
         if (!motionOf) return pics;
+        ctx.manual_reference_count = pics.length;
         const m = await motionOf(), got = await agVideoFrames(m.file, 12, m.limit);
         vid = { frames: got.frames, sec: Math.min(got.dur, 10, m.limit > 0 ? m.limit : 10) };
         return [...pics, ...got.frames.map(f => f.url)];
@@ -18577,11 +18938,14 @@ function rmPickCards(sel, onChange, { imagesOnly = false } = {}) {
 
 function rmSimple(host, o) {
   const sel = new Set(), hid = new Set(), cache = {}, KEY = 'h3-rm-sel-' + o.key, HKEY = 'h3-rm-hid-' + o.key;
+  const restored = new Map();
+  const cardsOf = () => [...new Map([...RMODE.cards.map(c => [c.id, c]), ...restored]).values()];
+  const getCard = id => restored.get(id) || RMODE.get(id);
   try { JSON.parse(localStorage.getItem(KEY) || '[]').forEach(x => sel.add(x)); } catch { /* none saved */ }
   try { JSON.parse(localStorage.getItem(HKEY) || '[]').forEach(x => hid.add(x)); } catch { /* none hidden */ }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify([...sel])); localStorage.setItem(HKEY, JSON.stringify([...hid])); } catch { /* not saved */ } };
   const ent = id => {
-    const c = RMODE.get(id); if (!c) return null;
+    const c = getCard(id); if (!c) return null;
     const key = RMODE.key(c); let e = cache[id]; if (e && e.key === key) return e;
     e = cache[id] = { key, imgs: [], ok: false, failed: false, vid: null };
     e.ready = (async () => {
@@ -18591,14 +18955,14 @@ function rmSimple(host, o) {
     })();
     return e;
   };
-  const used = () => RMODE.cards.filter(c => sel.has(c.id)).map(card => ({ card, ent: ent(card.id) })).filter(x => x.ent);
+  const used = () => cardsOf().filter(c => sel.has(c.id)).map(card => ({ card, ent: ent(card.id) })).filter(x => x.ent);
   const plan = () => { let v = 0; return used().map(u => ({ ...u, vid: o.ref && u.ent.vid && v < 3 ? ++v : 0 })); };
   const vids = () => plan().filter(x => x.vid).map(x => x.ent.vid);
   const files = () => { const u = plan().filter(x => !x.vid).flatMap(x => x.ent.imgs); return o.max ? u.slice(0, Math.max(0, o.max - o.own())) : u; };
   const apply = text => {
     if (!text || !text.includes('@')) return text;
     let pos = o.own(), defs = [], subj = []; const us = plan();
-    RMODE.cards.forEach(c => {
+    cardsOf().forEach(c => {
       const u = us.find(x => x.card.id === c.id), tags = u && o.tags && !u.vid ? u.ent.imgs.map((_, j) => `<Picture ${pos + j + 1}>`) : [];
       if (u && o.tags && !u.vid) pos += u.ent.imgs.length;
       if (!RMODE.mentioned(c, text)) return;
@@ -18611,7 +18975,7 @@ function rmSimple(host, o) {
   };
   const check = () => {
     const text = o.field().value;
-    for (const c of RMODE.cards) if (RMODE.mentioned(c, text) && !sel.has(c.id)) return `В тексте есть @${RMODE.tok(c.name)}, но карточка не отмечена в блоке Reference Mode: отметьте её или уберите @`;
+    for (const c of cardsOf()) if (RMODE.mentioned(c, text) && !sel.has(c.id)) return `В тексте есть @${RMODE.tok(c.name)}, но карточка не отмечена в блоке Reference Mode: отметьте её или уберите @`;
     let n = 0;
     for (const u of used()) {
       if (u.ent.failed) return `Не удалось загрузить изображения карточки «${u.card.name}»: откройте раздел Reference Mode и сохраните её заново`;
@@ -18622,16 +18986,17 @@ function rmSimple(host, o) {
     return '';
   };
   function paint() {
-    if (RMODE.loaded) sel.forEach(id => { if (!RMODE.get(id)) sel.delete(id); });
+    if (RMODE.loaded) sel.forEach(id => { if (!getCard(id)) sel.delete(id); });
     host.innerHTML = `<div class="rmb-h"><b>Reference Mode</b><span class="hint">${o.hint}</span><button class="btn mini rmb-add" type="button">+ Добавить Reference Mode</button></div>`
-      + (RMODE.cards.filter(c => sel.has(c.id)).length ? `<div class="rmb-list">${RMODE.cards.filter(c => sel.has(c.id)).map(c => { const t = c.images.find(i => i.on) || c.images[0];
+      + (cardsOf().filter(c => sel.has(c.id)).length ? `<div class="rmb-list">${cardsOf().filter(c => sel.has(c.id)).map(c => { const t = c.images.find(i => i.on) || c.images[0];
         return `<span class="rmb-chip${sel.has(c.id) ? ' on' : ''}" data-id="${c.id}"><button type="button" class="rmb-pick" title="Отметить карточку"><span class="rmb-th">${t ? `<img src="${t.url}" alt="">` : ''}</span><span><b>${esc(c.name)}</b><small>${c.images.filter(i => i.on).length} изобр.${c.voice ? ' · голос' : ''}</small></span></button><button type="button" class="rmb-at" title="Вставить @${esc(RMODE.tok(c.name))} в промпт">@</button><button type="button" class="rmb-x" title="Убрать карточку из этого раздела (её можно добавить снова кнопкой «+ Добавить Reference Mode»)">✕</button></span>`; }).join('')}</div>`
         : '<div class="hint">Пока никого не добавлено. Нажмите «+ Добавить Reference Mode» и выберите героя (карточки создаются в разделе Reference Mode).</div>');
+    o.onChange?.();
   }
   host.onclick = e => {
     if (e.target.closest('.rmb-add')) return rmPickCards(sel, (id, on) => { if (on) ent(id); save(); paint(); });
     const chip = e.target.closest('.rmb-chip'); if (!chip) return;
-    const c = RMODE.get(chip.dataset.id); if (!c) return;
+    const c = getCard(chip.dataset.id); if (!c) return;
     if (e.target.closest('.rmb-x')) { sel.delete(c.id); save(); paint(); return; }
     if (e.target.closest('.rmb-at')) {
       const ta = o.field(), p = ta.selectionStart, txt = '@' + RMODE.tok(c.name) + ' ';
@@ -18643,7 +19008,10 @@ function rmSimple(host, o) {
   };
   RMODE.onChange(() => { sel.forEach(id => ent(id)); paint(); });
   sel.forEach(id => ent(id)); paint();
-  return { apply, files, vids, check, cards: () => RMODE.cards.filter(c => sel.has(c.id)) };
+  return { apply, files, vids, check, cards: () => cardsOf().filter(c => sel.has(c.id)),
+    snapshot: async () => { const list = used(); await Promise.all(list.map(x => x.ent.ready)); if (list.some(x => x.ent.failed)) throw new Error('Не удалось сохранить фотографии карточки.'); return list.map(x => ({card: {...x.card, images: []}, files: x.ent.imgs})); },
+    restore: rows => { sel.clear(); for (const [id, c] of restored) { c.images.forEach(i => URL.revokeObjectURL(i.url)); delete cache[id]; } restored.clear(); for (const row of rows || []) { const c = {...row.card, images: (row.files || []).map(file => ({file: file.name, url: URL.createObjectURL(file), on: true}))}; restored.set(c.id, c); delete cache[c.id]; sel.add(c.id); ent(c.id); } save(); paint(); }
+  };
 }
 {
   const hv = document.createElement('div'); hv.className = 'rmb'; $('#frameResize').after(hv);
@@ -20675,7 +21043,27 @@ window.needs = (() => {
 /* mini previews of the references right inside the prompt (request from a subscriber): a layer over the field draws a chip over every <Picture N>, @image1, <Video N>, <Audio N> and @card.
    The field itself is not replaced: its text, the Agent, «Отменить», voice input and saving work as before. */
 (() => {
-  const SEL = '#vPrompt,#lPrompt,.qw-prompt,.rm-prompt,.sc textarea,.cw-pp textarea,.ip-prompt,.ic-prompt,#rhPrompt';
+  const SEL = '#vPrompt,#lPrompt,#acPrompt,.kr-prompt,.qw-prompt,.rm-prompt,.sc textarea,.cw-pp textarea,.ip-prompt,.ic-prompt,#rhPrompt';
+  document.addEventListener('paste', event => {
+    const ta = event.target;
+    if (!(ta instanceof HTMLTextAreaElement) || !ta.matches(SEL) || event.defaultPrevented || ta.readOnly || ta.disabled) return;
+    const view = ta.closest('.view');
+    const refsHere = refs(ta);
+    const cards = selectedCards(ta).map(c => ({name: RMODE.tok(c.name)}));
+    const manual = view?.id === 'view-accelerated'
+      ? Math.max(0, refsHere.image.length - selectedCards(ta).reduce((n, c) => n + c.images.filter(i => i.on).length, 0))
+      : refsHere.image.length;
+    const raw = event.clipboardData?.getData('text/plain');
+    if (!raw || !(manual || cards.length)) return;
+    const fixed = promptRefBind(raw, manual, cards);
+    if (fixed === raw) return;
+    event.preventDefault();
+    // Preserve normal Ctrl+Z behavior in Chromium/WebView2 when possible.
+    if (!document.execCommand('insertText', false, fixed)) {
+      ta.setRangeText(fixed, ta.selectionStart, ta.selectionEnd, 'end');
+      ta.dispatchEvent(new Event('input', {bubbles:true}));
+    }
+  });
   const all = (s, r) => [...(r || document).querySelectorAll(s)];
   const urls = new WeakMap(), urlOf = f => { let u = urls.get(f); if (!u) { u = URL.createObjectURL(f); urls.set(f, u); } return u; };
   const img = el => ({ src: el.querySelector('img')?.src || '' });
@@ -20691,6 +21079,7 @@ window.needs = (() => {
     if (ta.id === 'rhPrompt') {
       all('.rh-it', v).forEach(el => { const i = el.querySelector('img'); if (i) r.image.push({ src: i.src }); else if (el.querySelector('video')) r.video.push({ src: '' }); else r.audio.push({ src: '' }); });
     } else if (v.id === 'view-video') r.image = drops(['#dFirst', '#dLast']);
+    else if (v.id === 'view-accelerated') r.image = (v._promptReferenceImages?.() || []).map(file => ({src: urlOf(file)}));
     else if (v.id === 'view-qwen') {
       const { engine, kind } = IMG.qwen.get();
       const limit = kind === 'outpaint' || kind === 'bg' ? 1 : engine === 'h3img' ? 5 : engine === 'moss' ? 4 : 3;
@@ -20714,17 +21103,25 @@ window.needs = (() => {
     return r;
   }
   const escRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  function selectedCards(ta) {
+    const view = ta.closest('.view');
+    if (view?._promptReferenceCards) return view._promptReferenceCards();
+    if (ta.id === 'lPrompt') return lRm?.cards() || [];
+    return view?._rmCards?.() || [];
+  }
   function find(text, ta) {
     const imageEditor = ta.classList.contains('qw-prompt');
-    if (!imageEditor && !/[<@]/.test(text)) return [];
-    const cards = typeof RMODE !== 'undefined' ? RMODE.cards.filter(c => c.name) : [], r = refs(ta), out = [];
+    const view = ta.closest('.view');
+    const local = selectedCards(ta);
+    const cards = (view?._promptReferenceCards || view?._rmCards || ta.id === 'lPrompt'
+      ? local : Array.isArray(RMODE.cards) ? RMODE.cards : []).filter(c => c.name), r = refs(ta), out = [];
     const byTok = new Map(cards.map(c => [RMODE.tok(c.name).toLowerCase(), c]));
     const names = [...byTok.keys()].sort((a, b) => b.length - a.length).map(escRe);
     const imageAliases = imageEditor
       ? String.raw`|<(image)\s*(\d+)>|(?<![\p{L}\p{N}_@<])(?:image|picture)(?:\s+|_)(\d+)(?![\p{L}\p{N}_>])|\b(?:the\s+)?(?:reference|source|input|original)\s+image\b(?!\s+\d)`
       : '';
     const re = new RegExp(
-      String.raw`<(Picture|Video|Audio)\s*(\d+)>|@(image|picture|video|audio)\s?(\d+)(?![\p{L}\p{N}_])`
+      String.raw`<(Picture|Video|Audio)\s*(\d+)>|@(image|picture|video|audio)(?:[\s_]*(\d+))?(?![\p{L}\p{N}_])`
       + (names.length ? '|@(' + names.join('|') + String.raw`)(?![\p{L}\p{N}_])` : '|((?!))')
       + imageAliases, 'giu');
     for (let m; (m = re.exec(text));) {
@@ -20736,10 +21133,17 @@ window.needs = (() => {
         const word = (m[1] || m[3] || 'image').toLowerCase(), kind = word === 'picture' ? 'image' : word;
         const n = Number(m[2] || m[4] || m[7] || m[8] || 1), f = r[kind][n - 1];
         if (imageEditor && !m[1] && !m[3] && !m[6] && !f) continue;
-        const label = { image: 'Фото ', video: 'Видео ', audio: 'Аудио ' }[kind] + n;
-        Object.assign(t, { n, src: f ? f.src : '', audioName: f?.audioName, icon: { image: '🖼', video: '🎬', audio: '♫' }[kind], label, none: !f && !r.any[kind] });
+        const label = imageEditor ? ({ image: 'image ', video: 'video ', audio: 'audio ' }[kind] + n) : ({ image: 'Фото ', video: 'Видео ', audio: 'Аудио ' }[kind] + n);
+        Object.assign(t, { n, kind, src: f ? f.src : '', audioName: f?.audioName, icon: { image: '🖼', video: '🎬', audio: '♫' }[kind], label, none: !f && !r.any[kind] });
       }
       out.push(t);
+    }
+    for (const m of text.matchAll(promptImageAlias())) {
+      const a = m.index, b = a + m[0].length;
+      if (out.some(t => t.a < b && a < t.b)) continue;
+      const n = Number(m[1] || m[2] || m[3]), f = r.image[n - 1];
+      if (!f) continue;
+      out.push({a, b, n, kind: 'image', src: f.src, icon: '🖼', label: (imageEditor ? 'image ' : 'Фото ') + n});
     }
     const voice = dialogueAudio(ta);
     if (voice) {
@@ -20749,7 +21153,7 @@ window.needs = (() => {
     }
     return out.sort((a, b) => a.a - b.a);
   }
-  const imageEditorLabel = (ta, label) => ta.classList.contains('qw-prompt') ? '@' + label : label;
+  const imageEditorLabel = (ta, label) => label;
   const PROPS = ['fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'letterSpacing', 'wordSpacing', 'lineHeight', 'textTransform', 'textIndent', 'textAlign', 'tabSize', 'wordBreak', 'overflowWrap', 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft', 'direction'];
   const live = new Set();
   function draw(ta) {
@@ -20771,7 +21175,7 @@ window.needs = (() => {
         const s = document.createElement('span'); s.className = 'rp-tag'; s.textContent = ta.value.slice(t.a, t.b);
         const c = document.createElement('span'); c.className = 'rp-chip' + (t.none ? ' rp-none' : '') + (t.dialogue ? ' rp-dialogue' : '');
         const pic = document.createElement(t.src ? 'img' : 'i'); if (t.src) { pic.src = t.src; pic.alt = ''; } else pic.textContent = t.icon;
-        const b = document.createElement('b'); b.textContent = t.none ? 'нет файла' : imageEditorLabel(ta, t.label);
+        const b = document.createElement('b'); b.textContent = t.none ? (ta.classList.contains('qw-prompt') ? 'no file' : 'нет файла') : imageEditorLabel(ta, t.label);
         c.append(pic); if (!t.dialogue) c.append(b); s.append(c); L.append(s); p = t.b;
       });
       L.append(ta.value.slice(p) + '​');
@@ -20780,7 +21184,11 @@ window.needs = (() => {
     all('.rp-chip', L).forEach((c, i) => {   // the caret inside a mark: show the text to edit it; a mark broken over two lines stays as text
       const t = c._t = tags[i], inside = on && ta.selectionStart > t.a && ta.selectionStart < t.b;
       c.classList.toggle('rp-off', inside || c.parentNode.getClientRects().length > 1);
-      const b = c.querySelector('b'); if (t.n && b?.clientWidth && b.scrollWidth > b.clientWidth) b.textContent = t.none ? 'нет' : imageEditorLabel(ta, '№' + t.n);   // a narrow mark: the number only
+      const b = c.querySelector('b');
+      if (t.n && b?.clientWidth && b.scrollWidth > b.clientWidth) {
+        b.textContent = t.none ? (ta.classList.contains('qw-prompt') ? 'none' : 'нет')
+          : ta.classList.contains('qw-prompt') ? ('img ' + t.n) : ('№' + t.n);   // a narrow mark: keep it short
+      }
     });
     L.scrollTop = ta.scrollTop; L.scrollLeft = ta.scrollLeft;
   }
@@ -20995,5 +21403,6 @@ window.needs = (() => {
  },true);
 })();
 </script>
+<script src="/ui/accelerated.js"></script>
 </body>
 </html>
