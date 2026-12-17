@@ -2112,26 +2112,42 @@ def qwen_outpaint_graph(m, prompt, canvas, orig, x, y, size, seed, outpaint_lora
     """Extend a picture: `canvas` is the original placed at x,y on the new larger `size`; the model paints the whole
     canvas (with the special outpaint LoRA when the user has it), then the untouched original is pasted back over
     its place, so only the new edges come from the model."""
-    # the model must see the canvas at the size it draws: a smaller reference makes the redrawn middle sit a few pixels
-    # off the original, and the blended seam then shows as double, glassy stripes
-    g, stages = _qwen_base(m, canvas, max(0.25, size[0] * size[1] / 1e6), prompt, seed, size)
+    # `canvas` is already built at exact `size` (multiples of 32): feed it 1:1 without ImageScaleToTotalPixels
+    # (which uses 1024*1024 per MP and would enlarge the reference by ~2.4%, shifting vertical lines at the seam).
+    g, stages = _qwen_base(m, canvas, max(0.25, size[0] * size[1] / 1048576), prompt, seed, size)
+    g["7"]["inputs"]["images.image_1"] = ["5", 0]
+    g.pop("6", None)
+    stages.pop("6", None)
     if outpaint_lora:
         g["23"] = {"class_type": "LoraLoaderModelOnly", "inputs": {
             "model": ["4", 0], "lora_name": outpaint_lora, "strength_model": 1.0}}
         g["9"]["inputs"]["model"] = ["23", 0]
         stages["23"] = "load"
     if osize and osize[0] > 0 and osize[1] > 0:
-        # soft seam: a hard paste of the original leaves a visible edge (colour jump, cut lines). The original is kept
-        # only inside a rectangle that is shrunk by a few pixels and blurred, so it melts into what the model drew there.
-        # The mask is made on the whole canvas; the sides that touch the border of the canvas keep the original fully.
+        # Soft seam only along sides that actually border new outpainted areas; sides touching the canvas edge stay 1.0.
         W, H = int(size[0]), int(size[1])
-        g["30"] = {"class_type": "SolidMask", "inputs": {"value": 0.0, "width": W, "height": H}}
-        g["31"] = {"class_type": "SolidMask", "inputs": {"value": 1.0, "width": int(osize[0]), "height": int(osize[1])}}
-        g["32"] = {"class_type": "MaskComposite", "inputs": {"destination": ["30", 0], "source": ["31", 0], "x": x, "y": y, "operation": "add"}}
-        g["33"] = {"class_type": "GrowMask", "inputs": {"mask": ["32", 0], "expand": -6, "tapered_corners": False}}
+        ow, oh = int(osize[0]), int(osize[1])
+        x, y = int(x), int(y)
+        pad = 16
+        pl = pad if x == 0 else 0
+        pr = pad if x + ow >= W else 0
+        pt = pad if y == 0 else 0
+        pb = pad if y + oh >= H else 0
+        mw, mh = W + pl + pr, H + pt + pb
+        mx = 0 if x == 0 else x + pl
+        my = 0 if y == 0 else y + pt
+        g["30"] = {"class_type": "SolidMask", "inputs": {"value": 0.0, "width": mw, "height": mh}}
+        g["31"] = {"class_type": "SolidMask", "inputs": {"value": 1.0, "width": ow + pl + pr, "height": oh + pt + pb}}
+        g["32"] = {"class_type": "MaskComposite", "inputs": {"destination": ["30", 0], "source": ["31", 0], "x": mx, "y": my, "operation": "add"}}
+        g["33"] = {"class_type": "GrowMask", "inputs": {"mask": ["32", 0], "expand": -2, "tapered_corners": False}}
         g["34"] = {"class_type": "MaskToImage", "inputs": {"mask": ["33", 0]}}
-        g["35"] = {"class_type": "ImageBlur", "inputs": {"image": ["34", 0], "blur_radius": 5, "sigma": 2.5}}
-        g["36"] = {"class_type": "ImageToMask", "inputs": {"image": ["35", 0], "channel": "red"}}
+        g["35"] = {"class_type": "ImageBlur", "inputs": {"image": ["34", 0], "blur_radius": 3, "sigma": 1.2}}
+        blur_out = ["35", 0]
+        if pl or pr or pt or pb:
+            g["37"] = {"class_type": "ImageCrop", "inputs": {"image": blur_out, "width": W, "height": H, "x": pl, "y": pt}}
+            blur_out = ["37", 0]
+            stages["37"] = "encode"
+        g["36"] = {"class_type": "ImageToMask", "inputs": {"image": blur_out, "channel": "red"}}
         g["22"] = {"class_type": "ImageCompositeMasked", "inputs": {
             "destination": ["10", 0], "source": ["5", 0], "mask": ["36", 0], "x": 0, "y": 0, "resize_source": False}}
         g["11"]["inputs"]["images"] = ["22", 0]

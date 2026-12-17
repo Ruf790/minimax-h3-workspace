@@ -126,7 +126,7 @@ def free_port(start=8765):
     raise RuntimeError("no free port")
 
 
-def confirm_queue_close(owner):
+def confirm_queue_close(owner, text="В очереди ещё есть задачи.\nЗакрыть программу?"):
     """Ask in the native window, including when its web page has stopped responding."""
     from System.Drawing import Point, Size
     from System.Windows.Forms import Button, DialogResult, Form, FormBorderStyle, FormStartPosition, Label
@@ -139,7 +139,7 @@ def confirm_queue_close(owner):
         dialog.StartPosition = FormStartPosition.CenterParent if owner is not None else FormStartPosition.CenterScreen
         dialog.MinimizeBox = dialog.MaximizeBox = dialog.ShowInTaskbar = False
         message = Label()
-        message.Text = "В очереди ещё есть задачи.\nЗакрыть программу?"
+        message.Text = text
         message.Location = Point(16, 16)
         message.Size = Size(368, 44)
         stay = Button()
@@ -393,9 +393,10 @@ def main():
         state = {"browser": False}
         if sys.platform == "win32":
             def guard_close():
-                if api._confirmed_restart or state["browser"] or not srv.queue_active():
+                if api._confirmed_restart or state["browser"]:
                     return True
-                return confirm_queue_close(api._window.native)
+                text = "В очереди ещё есть задачи.\nЗакрыть программу?" if srv.queue_active() else "Вы действительно хотите выйти?"
+                return confirm_queue_close(api._window.native, text)
 
             api._window.events.closing += guard_close
         try:

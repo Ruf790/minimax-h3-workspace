@@ -46,6 +46,7 @@ a = Analysis(
     hiddenimports=["webview.platforms.edgechromium", "webview.platforms.winforms", "clr", "certifi"],
     excludes=["tkinter", "matplotlib", "PIL", "pandas", "scipy", "IPython"],
 )
+a.datas += [("ui/accelerated.js", str(APP / "ui" / "accelerated.js"), "DATA")]
 pyz = PYZ(a.pure)
 exe = EXE(
     pyz, a.scripts, [],
