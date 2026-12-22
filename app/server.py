@@ -38,6 +38,7 @@ import catalog
 import cloud
 import rhimg
 import customwf
+import wfconvert
 import accelerated
 import engine
 import nodepacks
@@ -3149,12 +3150,13 @@ class App:
             except Exception:
                 raise web.HTTPServiceUnavailable(text="ComfyUI не отвечает")
             return cls, (data[cls] if status == 200 and isinstance(data, dict) and cls in data else None)
-        pairs = await asyncio.gather(*(one(c) for c in {n["class_type"] for n in graph.values()}))
+        names = wfconvert.classes(graph) if wfconvert.is_ui(graph) else {n["class_type"] for n in graph.values()}
+        pairs = await asyncio.gather(*(one(c) for c in names))
         return {c: i for c, i in pairs if i is not None}
 
     async def h_wf_get(self, req):
         wf_file = self.wf_load(req.match_info["id"])
-        report = customwf.analyze(wf_file["graph"], await self.wf_infos(wf_file["graph"]))
+        report = customwf.report(wf_file["graph"], await self.wf_infos(wf_file["graph"]))
         return web.json_response({"id": req.match_info["id"], "name": wf_file["name"], **report})
 
     async def h_generate_custom(self, req):
@@ -3166,19 +3168,32 @@ class App:
                 form[field.name] = await field.text()
         wf_file = self.wf_load(form.get("wf", ""))
         graph = wf_file["graph"]
-        report = customwf.analyze(graph, await self.wf_infos(graph))
+        infos = await self.wf_infos(graph)
+        report = customwf.report(graph, infos)
         if report["missing_nodes"]:
             raise web.HTTPBadRequest(text="В вашем ComfyUI нет нод: " + ", ".join(sorted({m["cls"] for m in report["missing_nodes"]})))
         try:
             values = json.loads(form.get("values") or "{}")
         except ValueError:
             values = {}
-        graph = customwf.apply_values(graph, values, uploads)
+        try:
+            on = json.loads(form.get("on") or "{}")
+        except ValueError:
+            on = {}
+        extra = {}
+        if wfconvert.is_ui(graph):
+            graph = customwf.build_ui(graph, infos, report, values, uploads, on)
+            if not graph:
+                raise web.HTTPBadRequest(text="В этом workflow нечего запускать: все ноды выключены.")
+            extra = {"cw_on": {**on, **{k: True for k in uploads}}}
+        else:
+            graph = customwf.apply_values(graph, values, uploads)
+        values = {**values, **uploads}  # «Вернуть настройки» gives the pictures of that run back too
         await self.stop_llm()
         prompt = next((str(values.get(w["key"], w["value"])) for w in report["widgets"] if w["role"] == "prompt"), "")
         seed = next((values.get(w["key"], w["value"]) for w in report["widgets"] if w["role"] == "seed"), None)
         return await self.queue(graph, customwf.stage_map(graph), {
-            "mode": "custom", "sub": wf_file["name"], "wf": form.get("wf"), "cw_values": values,
+            "mode": "custom", "sub": wf_file["name"], "wf": form.get("wf"), "cw_values": values, **extra,
             "prompt": prompt, "aspect": "", "q": "", "len": 0.0, "res": "",
             "seed": seed if isinstance(seed, (int, float)) else None}, last_output=True,
             titles={nid: (n.get("_meta") or {}).get("title", "") for nid, n in graph.items() if n["class_type"].startswith("Save")})

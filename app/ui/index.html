@@ -290,6 +290,12 @@ dialog.studio-title-dialog{position:fixed;inset:0;margin:auto;box-sizing:border-
 .zv-stage img{margin:auto;display:block;max-width:none;user-select:none}
 .zv-stage.drag{cursor:grabbing}
 .cw-left{display:grid;gap:10px;min-width:0}
+.cw-panel{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:10px;align-items:stretch}
+.cw-pt{display:flex;flex-direction:column;gap:6px;justify-content:space-between}.cw-pt>label:first-child{display:block;line-height:1.3}.cw-pt select,.cw-pt input:not([type=checkbox]){width:100%;min-width:0}
+.cw-pt b,.cw-psw b{font-size:13px}.cw-pt label small,.cw-psw small{display:block;color:var(--muted);font-weight:500;font-size:11.5px;margin-top:2px}
+.cw-file.off{opacity:.62;border-style:dashed}.cw-file.off:hover{opacity:1}.cw-file b small{display:block;font-weight:500;color:var(--muted);font-size:11px}
+.cw-file .cw-fn{word-break:normal;overflow-wrap:anywhere}.cw-pt select{max-width:none;width:100%!important}.cw-wide{grid-column:1/-1;display:grid;gap:10px}
+.cw-mb{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}.cw-adv{align-items:center;gap:10px;flex-wrap:wrap}.cw-adv[hidden]{display:none}
 .cw-right{position:sticky;top:68px;display:grid;gap:12px}
 @media (max-width:1150px){.cw-cols{grid-template-columns:1fr}.cw-right{position:static}.cw-rs{display:none}}
 .cw-res{display:grid;gap:12px}
@@ -2208,8 +2214,8 @@ dialog.prompt-detail{width:min(720px,calc(100vw - 32px))}
         <span><b>Как этим пользоваться — прочитайте один раз:</b>
           <ol style="margin:8px 0 0 18px;padding:0;display:grid;gap:4px">
             <li>Сначала настройте свой workflow <b>в самом ComfyUI</b>: поставьте нужные ноды (через Manager), положите модели и один раз запустите его там, чтобы убедиться, что он работает без ошибок.</li>
-            <li>Затем в ComfyUI выберите <b>Workflow → Export (API)</b>. Именно API: обычный сохранённый workflow не подойдёт.</li>
-            <li>Нажмите здесь «Добавить файл…» и выберите этот .json. Приложение само покажет все его настройки: промпт, шаги, размер, seed, модели, переключатели.</li>
+            <li>Нажмите здесь «Добавить файл…» и выберите <b>обычный файл workflow (.json)</b>: скачанный у автора или сохранённый в ComfyUI через <b>Workflow → Export</b>. Файлы «Export (API)» тоже подходят, но в них нет подписей автора и выключенных входов.</li>
+            <li>Если автор собрал настройки в один блок, форма будет как этот блок. Выключенные входы (фото, видео, звук) включаются сами, когда вы загружаете в них файл.</li>
           </ol>
           <div style="margin-top:8px">Приложение <b>не ставит ноды и не чинит</b> workflow: если он не работает в ComfyUI, здесь он тоже не заработает. Этот раздел есть только при варианте «У меня уже есть ComfyUI». Готовые разделы (Image-to-Video, Lipsync и другие) сделаны простыми, без тонких настроек.</div></span></div>
       <div id="cwBody" style="margin-top:16px"></div>
@@ -2518,7 +2524,7 @@ dialog.prompt-detail{width:min(720px,calc(100vw - 32px))}
             <ol style="margin:6px 0 6px 18px;padding:0;display:grid;gap:4px">
               <li>Установите и запустите <b>свой</b> ComfyUI (отдельно от этой программы) и настройте в нём нужный workflow, чтобы он работал там без ошибок.</li>
               <li>Нажмите кнопку ниже и выберите вариант <b>«У меня уже есть ComfyUI и модели»</b>.</li>
-              <li>Появится раздел <b>«Свои workflow»</b>. Загрузите в него файл, сохранённый в ComfyUI через <b>Workflow → Export (API)</b>.</li>
+              <li>Появится раздел <b>«Свои workflow»</b>. Загрузите в него файл workflow (.json): скачанный у автора или сохранённый в ComfyUI через <b>Workflow → Export</b>.</li>
             </ol>
             Если вы не уверены, что это вам нужно, ничего не нажимайте: в простом режиме всё работает без настроек.
           </div>
@@ -14718,7 +14724,7 @@ Object.keys(PJ.ext).forEach(m => {
 
 $('#optCloudShow').onclick = () => { $('.opt[data-opt="cloud"]').hidden = false; $('#optCloudShow').hidden = true; };
 /* ---------- свои workflow ---------- */
-const CW = { id: null, rep: null, vals: {}, files: {}, run: null, shown: null };
+const CW = { id: null, rep: null, vals: {}, files: {}, on: {}, run: null, shown: null };
 async function cwList(select) {
   let items = [];
   try { items = await (await fetch('/api/wf/list')).json(); } catch {}
@@ -14731,14 +14737,14 @@ async function cwList(select) {
   if (items.length) cwOpen(sel.value); else { CW.id = null; $('#cwBody').innerHTML = ''; $('#cwHowto').hidden = false; }
 }
 async function cwOpen(id) {
-  CW.id = id; CW.shown = null; try { localStorage.setItem('h3-cw-last', id); } catch {} CW.vals = {}; CW.files = {}; $('#cwHowto').hidden = true;
+  CW.id = id; CW.shown = null; try { localStorage.setItem('h3-cw-last', id); } catch {} CW.vals = {}; CW.files = {}; CW.on = {}; CW.sure = ''; $('#cwHowto').hidden = true;
   $('#cwBody').innerHTML = '<div class="hint">Разбираем workflow…</div>';
   try {
     const r = await fetch('/api/wf/' + id);
     if (!r.ok) throw new Error(await r.text());
     CW.rep = await r.json();
   } catch (e) { $('#cwBody').innerHTML = `<div class="note warn"><span>${esc(e.message || 'ComfyUI не отвечает. Запустите его и откройте раздел снова')}</span></div>`; return; }
-  CW.rep.widgets.forEach(w => { CW.vals[w.key] = w.missing ? w.suggest : w.value; });
+  CW.rep.widgets.forEach(w => { CW.vals[w.key] = w.missing ? w.suggest : w.soft && w.suggest ? w.suggest : w.value; if (w.role === 'media') CW.on[w.key] = !!w.on; });
   try {  // what was set last time in this workflow
     const saved = JSON.parse(localStorage.getItem('h3-cw-' + id) || '{}');
     CW.rep.widgets.forEach(w => { if (w.key in saved && w.role !== 'media' && !(w.missing && !saved[w.key])) CW.vals[w.key] = saved[w.key]; });
@@ -14749,7 +14755,7 @@ const CW_MODEL = w => w.kind === 'combo' && w.role === 'other' && /(_name$|^ckpt
 const cwGroupBy = list => { const m = new Map(); list.forEach(w => { if (!m.has(w.node)) m.set(w.node, []); m.get(w.node).push(w); }); return [...m.values()]; };
 function cwField(w) {
   const k = esc(w.key), v = CW.vals[w.key];
-  if (w.kind === 'combo') return `<select data-k="${k}">${w.missing && !v ? '<option value="">— выберите файл —</option>' : ''}${(w.options || []).map(o => `<option${o === v ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
+  if (w.kind === 'combo') return `<select data-k="${k}">${w.missing && !v ? '<option value="">— выберите файл —</option>' : ''}${w.soft && v && !(w.options || []).includes(v) ? `<option selected value="${esc(v)}">${esc(v)} (нет на диске)</option>` : ''}${(w.options || []).map(o => `<option${o === v ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
   if (w.kind === 'bool') return `<label class="cw-chk"><input type="checkbox" data-k="${k}"${v ? ' checked' : ''}> включено</label>`;
   if (w.kind === 'int' || w.kind === 'float') return `<input type="number" data-k="${k}" value="${esc(String(v))}"${w.min != null ? ` min="${w.min}"` : ''}${w.max != null ? ` max="${w.max}"` : ''} step="${w.kind === 'int' ? 1 : (w.step || 'any')}">`;
   if (w.multiline || String(v).length > 60) return `<textarea data-k="${k}" rows="4">${esc(String(v))}</textarea>`;
@@ -14762,10 +14768,54 @@ function cwRender() {
   try { cwRenderInner(); }
   catch (e) { $('#cwBody').innerHTML = `<div class="note warn"><span>Не удалось показать форму этого workflow: ${esc(e.message || e)}. Пришлите «Отчёт для разработчика» (Настройки) вместе с файлом workflow.</span></div>`; }
 }
+// a workflow whose author brought the settings out to one block: the form is that block
+const cwLabel = w => { const m = /^(.*?)\s*(\([^()]*\)|= .*|: .*)$/.exec(w.label); return m && m[1].length > 1 && m[2].length > 3 ? [m[1], m[2].replace(/^\(([^]*)\)$/, '$1').replace(/^[=:]\s*/, '')] : [w.label, '']; };
+const cwName = w => { const [a, b] = cwLabel(w); return `<b>${esc(a)}</b>${b ? `<small>${esc(b)}</small>` : ''}`; };
+const cwLead = W => { const media = W.filter(m => m.role === 'media' && m.optional); return W.filter(w => w.panel && w.role === 'field' && w.kind === 'combo' && media.some(m => w.options.some(o => cwHas(o, cwWords(m.label))))); };
+function cwPanel(F) {
+  return `<div class="cw-panel">${F.map(w => w.kind === 'bool'
+    ? `<label class="cw-sw cw-psw"><input type="checkbox" data-k="${esc(w.key)}"${CW.vals[w.key] ? ' checked' : ''}><span>${cwName(w)}</span></label>`
+    : `<div class="cw-t cw-pt"><label for="cwp-${esc(w.key)}">${cwName(w)}</label>${cwField(w).replace(/^<(select|input|textarea)/, `<$1 id="cwp-${esc(w.key)}"`)}${w.role === 'seed' ? `<label class="cw-chk"><input type="checkbox" data-rnd="${esc(w.key)}"${CW.keepSeed ? '' : ' checked'}> каждый раз новый</label>` : ''}</div>`).join('')}</div>`;
+}
+// what an input and a choice have in common: «First frame» and «I2V (first frame)»
+const cwWords = t => String(t).toLowerCase().replace(/\([^)]*\)|<[^>]*>/g, ' ').match(/[a-zа-яё]{3,}/g) || [];
+const cwHas = (option, words) => { const o = String(option).toLowerCase().match(/[a-zа-яё0-9]{2,}/g) || []; return words.length > 0 && words.every(x => o.some(y => y.startsWith(x))); };
+const cwOnNow = w => !!(CW.files[w.key] || CW.on[w.key]);
+function cwAdvice() {  // the choice (a mode) and the switched-on inputs do not go together
+  const W = CW.rep.widgets, media = W.filter(w => w.role === 'media' && w.optional);
+  if (!media.length) return null;
+  for (const c of W.filter(w => w.panel && w.kind === 'combo' && w.role === 'field')) {
+    const v = CW.vals[c.key], known = media.filter(m => c.options.some(o => cwHas(o, cwWords(m.label))));
+    if (!known.length) continue;
+    const on = known.filter(cwOnNow), spare = on.filter(m => !cwHas(v, cwWords(m.label)));
+    if (spare.length) {
+      const fit = c.options.filter(o => on.every(m => cwHas(o, cwWords(m.label)))).sort((a, b) => a.length - b.length);
+      const best = fit.find(o => known.every(m => on.includes(m) || !cwHas(o, cwWords(m.label)) || on.some(x => cwWords(x.label).join() === cwWords(m.label).join()))) || fit[0];
+      if (best) return { kind: 'pick', key: c.key, to: best, text: `«${cwLabel(spare[0])[0]}» включён, но «${cwLabel(c)[0]}» сейчас «${v}»: файл не будет использован.` };
+    }
+    const need = known.find(m => cwHas(v, cwWords(m.label)) && !known.some(x => cwOnNow(x) && cwWords(x.label).join() === cwWords(m.label).join()));
+    if (need) return { kind: 'need', text: `Для «${v}» нужен файл в «${cwLabel(need)[0]}».` };
+  }
+  return null;
+}
+function cwAdvise() {
+  const box = $('#cwAdvice'); if (!box) return;
+  const a = cwAdvice(); box.hidden = !a;
+  box.innerHTML = a ? `<span>${esc(a.text)}</span>${a.kind === 'pick' ? `<button class="btn mini" type="button" data-adv="${esc(a.key)}" data-to="${esc(a.to)}">Выбрать «${esc(a.to)}»</button>` : ''}` : '';
+}
+const cwMedia = w => {
+  const icon = { image: '🖼', audio: '🎵', video: '🎬' }[w.mkind], on = cwOnNow(w), old = !CW.files[w.key] && on && CW.vals[w.key] !== w.value;
+  return `<label class="cw-file${on ? ' on' : ''}${w.optional && !on ? ' off' : ''}"><input type="file" data-f="${esc(w.key)}" accept="${w.mkind}/*" hidden>
+      <div class="cw-fp"><i>${icon}</i></div>
+      <b>${CW.rep.ui ? cwName(w) : { image: 'Изображение', audio: 'Аудио', video: 'Видео' }[w.mkind]}</b><small class="cw-fn">${CW.rep.ui
+        ? CW.files[w.key] ? esc(CW.files[w.key].name) : old ? 'файл прошлой генерации' : w.optional ? 'выключен · загрузите файл, чтобы включить' : w.has_default ? 'можно не менять' : 'нужно выбрать'
+        : esc(w.title) + ' · ' + (w.has_default ? 'можно не менять' : 'нужно выбрать')}</small><span class="cw-mb">${w.mkind === 'audio' ? '' : `<button class="btn mini cw-lib" data-lib="${esc(w.key)}" type="button">Из Библиотеки</button>`}${w.optional && on ? `<button class="btn mini" data-moff="${esc(w.key)}" type="button">Выключить</button>` : ''}</span></label>`;
+};
 function cwRenderInner() {
   const r = CW.rep, W = r.widgets;
   const missing = W.filter(w => w.missing), prompts = W.filter(w => w.role === 'prompt' || w.role === 'negative'), media = W.filter(w => w.role === 'media');
-  const seeds = W.filter(w => w.role === 'seed'), sizes = W.filter(w => w.role === 'size');
+  const files = W.filter(w => w.role === 'files');
+  const seeds = W.filter(w => w.role === 'seed' && !w.panel), sizes = W.filter(w => w.role === 'size');
   const aspects = W.filter(w => w.role === 'aspect'), toggles = W.filter(w => w.role === 'toggle'), params = W.filter(w => w.role === 'param');
   const tiles = W.filter(w => ['length', 'steps', 'cfg'].includes(w.role));
   const models = W.filter(w => CW_MODEL(w) && !w.missing);
@@ -14782,9 +14832,11 @@ function cwRenderInner() {
 
   let main = '';
   if (prompts.length) main += `<div class="cw-prompts">${prompts.map(w => `<div class="cw-pp ${w.role === 'negative' ? 'neg' : 'pos'}"><div class="cw-pb">${w.role === 'negative' ? '✕ Негативный промпт' : '✓ Основной промпт'} <small>${esc(w.title)}</small></div>${cwField(w)}</div>`).join('')}</div>`;
-  if (media.length) main += `<div class="cw-media">${media.map(w => `<label class="cw-file"><input type="file" data-f="${esc(w.key)}" accept="${w.mkind}/*" hidden>
-      <div class="cw-fp"><i>${{ image: '🖼', audio: '🎵', video: '🎬' }[w.mkind]}</i></div>
-      <b>${{ image: 'Изображение', audio: 'Аудио', video: 'Видео' }[w.mkind]}</b><small class="cw-fn">${esc(w.title)} · ${w.has_default ? 'можно не менять' : 'нужно выбрать'}</small>${w.mkind === 'audio' ? '' : `<button class="btn mini cw-lib" data-lib="${esc(w.key)}" type="button">Из Библиотеки</button>`}</label>`).join('')}</div>`;
+  const lead = r.ui ? cwLead(W) : [];  // the choice that decides which of the files are used stands above them
+  if (lead.length) main += cwPanel(lead);
+  if (media.length) main += `<div class="cw-media">${media.map(cwMedia).join('')}</div>`;
+  if (r.ui) main += '<div class="note cw-adv" id="cwAdvice" hidden></div>';
+  if (W.some(w => w.panel)) main += cwPanel(W.filter(w => w.panel && (w.role === 'field' || w.role === 'seed') && !lead.includes(w)));
   let tl = '';
   tl += aspects.map(w => `<div class="cw-t cw-asp"><span>Формат · ${esc(w.title)}</span>${cwField(w)}</div>`).join('');
   const bySizeNode = cwGroupBy(sizes);
@@ -14794,9 +14846,15 @@ function cwRenderInner() {
   tl += params.map(w => `<div class="cw-t"><span>${esc(w.title)}</span>${cwField(w)}</div>`).join('');
   if (tl) main += `<div class="cw-tiles">${tl}</div>`;
   if (toggles.length) main += `<div class="cw-toggles">${toggles.map(w => `<label class="cw-sw"><input type="checkbox" data-k="${esc(w.key)}"${CW.vals[w.key] ? ' checked' : ''}><b>${esc(w.title)}</b></label>`).join('')}</div>`;
-  html += `<div class="card"><div class="card-h"><h3>Основное <small style="color:var(--muted);font-weight:500">· промпт, размер, шаги, seed</small></h3></div><div style="display:grid;gap:10px">${main || '<div class="hint">Основных полей не нашлось. Всё остальное внизу.</div>'}</div></div>`;
+  html += `<div class="card"><div class="card-h"><h3>Основное <small style="color:var(--muted);font-weight:500">· ${r.panels?.length ? esc(r.panels.join(', ')) : 'промпт, размер, шаги, seed'}</small></h3></div><div style="display:grid;gap:10px">${main || '<div class="hint">Основных полей не нашлось. Всё остальное внизу.</div>'}</div></div>`;
 
   const det = (title, n, body) => `<details class="card cw-det"><summary>${title} <small>${n}</small></summary><div class="cw-boxes">${body}</div></details>`;
+  if (files.length) {
+    const lost = files.filter(w => w.soft && !w.options.includes(CW.vals[w.key]));
+    html += det('Файлы моделей', `${files.length} · обычно менять не нужно${lost.length ? ` · нет на диске: ${lost.length}` : ''}`,
+      '<div class="cw-wide">' + (lost.length ? `<div class="note"><span>Файлы с пометкой «нет на диске» нужны не всегда: только если их использует выбранный режим. Если ComfyUI попросит такой файл, он напишет его имя.</span></div>` : '')
+      + `<div class="cw-panel">${files.map(w => `<div class="cw-t cw-pt"><label for="cwp-${esc(w.key)}">${cwName(w)}</label>${cwField(w).replace(/^<(select|input|textarea)/, `<$1 id="cwp-${esc(w.key)}"`)}</div>`).join('')}</div></div>`);
+  }
   if (models.length) html += det('Модели и файлы', `${models.length} · обычно менять не нужно`, cwGroupBy(models).map(ws => cwBox(ws[0].title, ws)).join(''));
   if (other.length) html += det('Дополнительные настройки', `${other.length} · обычно менять не нужно`, cwGroupBy(other).map(ws => cwBox(ws[0].title, ws)).join(''));
 
@@ -14810,6 +14868,8 @@ function cwRenderInner() {
     <button class="stop" id="cwStop" hidden><i></i>Остановить</button>
     <div class="cw-hh" id="cwHH" hidden>История</div><div class="cw-hist" id="cwHist"></div></div>`;
   $('#cwBody').innerHTML = `<div class="cw-cols"><div class="cw-left">${html}</div><div class="cw-rs" id="cwRs" title="Потяните, чтобы изменить ширину окна. Двойной клик: вернуть"></div><div class="cw-right">${result}</div></div>`;
+  cwAdvise();
+  media.forEach(w => { if (CW.files[w.key]) cwSetFile(w.key, CW.files[w.key]); });
   cwTick();
   if (!CW.run) cwShowLast();
   cwHist();
@@ -14819,7 +14879,9 @@ $('#cwBody').addEventListener('input', e => {
   const w = CW.rep.widgets.find(x => x.key === k); if (!w) return;
   CW.vals[k] = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
   try { localStorage.setItem('h3-cw-' + CW.id, JSON.stringify(CW.vals)); } catch {}
+  CW.sure = ''; if (CW.rep.ui) cwAdvise();
 });
+$('#cwBody').addEventListener('change', e => { if (e.target.dataset?.rnd) CW.keepSeed = !e.target.checked; });
 // width / height are rounded to a multiple of 32 (what the video and picture models accept)
 $('#cwBody').addEventListener('change', e => {
   const inp = e.target, k = inp.dataset?.k; if (!k || !inp.closest('.cw-pair')) return;
@@ -14867,6 +14929,15 @@ function cwSetFile(key, f) {
   $('.cw-fn', tile).textContent = f ? f.name : 'Выберите файл';
   $('.cw-fp', tile).innerHTML = f && f.type.startsWith('image/') ? `<img src="${URL.createObjectURL(f)}" alt="">` : '<i>✓</i>';
   tile.classList.toggle('on', !!f);
+  const w = CW.rep.widgets.find(x => x.key === key);
+  if (CW.rep.ui && w?.optional) {
+    CW.on[key] = !!f; CW.sure = ''; tile.classList.toggle('off', !f);
+    if (!f) $('.cw-fn', tile).textContent = 'выключен · загрузите файл, чтобы включить';
+    $('[data-moff]', tile)?.remove();
+    if (f) $('.cw-mb', tile).insertAdjacentHTML('beforeend', `<button class="btn mini" data-moff="${esc(key)}" type="button">Выключить</button>`);
+    else { CW.vals[key] = w.value; inp.value = ''; $('.cw-fp', tile).innerHTML = `<i>${{ image: '🖼', audio: '🎵', video: '🎬' }[w.mkind]}</i>`; }
+    cwAdvise();
+  }
 }
 function cwPick(key) {
   const w = CW.rep.widgets.find(x => x.key === key); if (!w) return;
@@ -16969,6 +17040,12 @@ function cwFinish(kind, ev) {
   }
 }
 $('#cwBody').addEventListener('click', async e => {
+  const off = e.target.closest('[data-moff]'); if (off) { e.preventDefault(); cwSetFile(off.dataset.moff, null); return; }
+  const adv = e.target.closest('[data-adv]'); if (adv) {
+    CW.vals[adv.dataset.adv] = adv.dataset.to; const sel = $(`[data-k="${CSS.escape(adv.dataset.adv)}"]`, $('#cwBody')); if (sel) sel.value = adv.dataset.to;
+    try { localStorage.setItem('h3-cw-' + CW.id, JSON.stringify(CW.vals)); } catch {}
+    cwAdvise(); $('#cwStatus').textContent = ''; return;
+  }
   const lb = e.target.closest('[data-lib]'); if (lb) { e.preventDefault(); cwPick(lb.dataset.lib); return; }
   if (e.target.closest('#cwZoomBtn') || e.target.closest('#cwImage')) { zoomOpen($('#cwImage').src); return; }
   const th = e.target.closest('.cw-th'); if (th) { const it = LIB.find(x => x.id === th.dataset.id); if (it) cwShow(it); return; }
@@ -16979,6 +17056,7 @@ $('#cwBody').addEventListener('click', async e => {
     else if (act.dataset.a === 'lib') goTo('library');
     else if (act.dataset.a === 'restore' && it.cw_values) {
       Object.entries(it.cw_values).forEach(([k, v]) => { if (k in CW.vals) CW.vals[k] = v; });
+      if (it.cw_on) { CW.files = {}; Object.keys(CW.on).forEach(k => CW.on[k] = !!it.cw_on[k]); }
       try { localStorage.setItem('h3-cw-' + CW.id, JSON.stringify(CW.vals)); } catch {}
       cwRender(); toast('Настройки возвращены');
     }
@@ -16991,13 +17069,15 @@ $('#cwBody').addEventListener('click', async e => {
   if (!e.target.closest('#cwGo')) return;
   const status = $('#cwStatus'), W = CW.rep.widgets;
   const bad = W.find(w => w.missing && !CW.vals[w.key]); if (bad) { status.textContent = `Выберите файл: ${bad.title}`; return; }
-  const noFile = W.find(w => w.role === 'media' && !w.has_default && !CW.files[w.key]); if (noFile) { status.textContent = `Загрузите файл: ${noFile.title}`; return; }
+  const noFile = W.find(w => w.role === 'media' && !w.optional && !w.has_default && !CW.files[w.key] && CW.vals[w.key] === w.value); if (noFile) { status.textContent = `Загрузите файл: ${noFile.title}`; return; }
+  const advice = CW.rep.ui && cwAdvice();
+  if (advice && CW.sure !== advice.text) { CW.sure = advice.text; status.textContent = advice.text + ' Нажмите ещё раз, чтобы запустить как есть.'; return; }
   $$('[data-rnd]', $('#cwBody')).forEach(c => {
     if (!c.checked) return;
     const v = Math.floor(Math.random() * 2 ** 50); CW.vals[c.dataset.rnd] = v;
     const inp = $(`[data-k="${c.dataset.rnd}"]`, $('#cwBody')); if (inp) inp.value = v;
   });
-  const fd = new FormData(); fd.append('wf', CW.id); fd.append('values', JSON.stringify(CW.vals));
+  const fd = new FormData(); fd.append('wf', CW.id); fd.append('values', JSON.stringify(CW.vals)); fd.append('on', JSON.stringify(CW.on));
   Object.entries(CW.files).forEach(([k, f]) => f && fd.append('f:' + k, f));
   const go = $('#cwGo'); go.disabled = true; generationSubmitting(go, true, 'queueable'); status.textContent = 'Отправляем задание в ComfyUI…';
   try {

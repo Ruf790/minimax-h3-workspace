@@ -1,9 +1,11 @@
-"""The user's own ComfyUI workflow (API format): what to show in the simple form and what is missing.
+"""The user's own ComfyUI workflow (the ordinary file or the API format): what to show in the simple form and what is missing.
 
 Works only from the workflow itself and ComfyUI's /object_info, so it knows nothing about H3.
 """
 import copy
 import re
+
+import wfconvert
 
 MEDIA = {  # (node class, input) -> kind of file the input takes
     ("LoadImage", "image"): "image", ("LoadImageMask", "image"): "image", ("LoadImageOutput", "image"): "image",
@@ -21,8 +23,10 @@ def is_link(v):
 
 
 def validate_api(graph):
-    if isinstance(graph, dict) and isinstance(graph.get("nodes"), list):
-        raise ValueError("Это обычный файл workflow. Нужен формат API: в ComfyUI меню «Workflow» → «Export (API)».")
+    if wfconvert.is_ui(graph):
+        if not any(isinstance(n, dict) and n.get("type") for n in graph["nodes"]):
+            raise ValueError("В этом workflow нет ни одной ноды.")
+        return
     if not isinstance(graph, dict) or not graph:
         raise ValueError("Файл не похож на workflow ComfyUI.")
     for node in graph.values():
@@ -187,6 +191,179 @@ def stage_map(graph):
     for i, (_, nid) in enumerate(sorted(samplers)):
         stages[nid] = "sample" if i == 0 else "sample2"
     return stages
+
+
+# ---------- the ordinary workflow file ----------
+
+FILE_NAME = re.compile(r"\.(safetensors|sft|gguf|ckpt|pth?|bin|onnx)$", re.I)
+KINDS = {"INT": "int", "FLOAT": "float", "BOOLEAN": "bool", "STRING": "string", "COMBO": "combo", "COMFY_DYNAMICCOMBO_V3": "combo"}
+TECHNICAL = {"filename_prefix", "control_after_generate"}
+
+
+def ui_kind(typ, opts, value):
+    """The field a widget needs in the form, None for widgets a simple form cannot show."""
+    if typ not in KINDS:
+        return infer(value) if typ == "*" and value is not None and not isinstance(value, (list, dict)) else None
+    kind = KINDS[typ]
+    if kind == "combo":
+        options = opts.get("options") or []
+        return {"kind": "combo", "options": [str(o["key"] if isinstance(o, dict) else o) for o in options]}
+    if kind in ("int", "float"):
+        return {"kind": kind, "min": opts.get("min"), "max": opts.get("max"), "step": opts.get("step")}
+    if kind == "string":
+        return {"kind": kind, "multiline": bool(opts.get("multiline")) or isinstance(value, str) and ("\n" in value or len(value) > 80)}
+    return {"kind": kind}
+
+
+def ui_field(key, node, title, cls, name, typ, opts, value, label=""):
+    sp = ui_kind(typ, opts, value)
+    if sp is None:
+        return None
+    if sp["kind"] == "combo":
+        value = value if isinstance(value, str) else str(value)
+    w = {"key": key, "node": node, "title": title, "cls": cls, "name": name, "value": value, "label": label or name, **sp}
+    w["file"] = sp["kind"] in ("combo", "string") and bool(FILE_NAME.search(str(value)) or any(FILE_NAME.search(o) for o in sp.get("options", [])[:3]))
+    if sp["kind"] == "combo" and value not in sp["options"]:
+        same = [o for o in sp["options"] if basename(o) == basename(value)]
+        w["missing"], w["suggest"] = True, same[0] if len(same) == 1 else ""
+    return w
+
+
+def analyze_ui(workflow, infos):
+    """The form of an ordinary workflow file. A block with its settings brought out (a subgraph) becomes the form as its author
+    laid it out; what is inside stays inside. Files the workflow can take come with the switch of their node."""
+    conv = wfconvert.Converter(workflow, infos)
+    root = conv.root
+    graph = conv.convert()
+    negatives = {str(v[0]) for n in graph.values() for k, v in n["inputs"].items() if k.startswith("negative") and is_link(v)}
+    widgets, notes = [], []
+    panels = []
+    for node in root.nodes.values():
+        nid, cls = str(node["id"]), node.get("type")
+        if not cls or cls in wfconvert.NOTES | wfconvert.REROUTES | {"SetNode", "GetNode"}:
+            continue
+        mode = conv.mode(root, node)
+        linked = {i["name"] for i in node.get("inputs") or [] if i.get("link") is not None}
+        info = infos.get(cls) or {}
+        title = str(node.get("title") or conv.subs.get(cls, {}).get("name") or info.get("display_name") or cls)
+        if cls in conv.subs:
+            if mode:
+                continue
+            rows = [r for r in conv.host_widgets(root, node) if not (r["slot"] and r["name"] in linked)]
+            if rows:
+                panels.append(title)
+            after_file = False
+            for r in rows:
+                spec = r["spec"]
+                w = ui_field(r["key"], nid, title, cls, r["name"], spec["type"], spec["options"], r["value"], str(r["label"]))
+                if w is None:
+                    continue
+                inner = [root_id(t) for t in r["targets"]]
+                w["role"] = panel_role(w, spec, any(i in negatives for i in inner))
+                if after_file and w["kind"] in ("int", "float") and re.search(r"strength|weight", w["name"] + w["label"], re.I):
+                    w["role"] = "files"  # the strength of a LoRA stands next to its file
+                after_file = w["role"] == "files"
+                w["panel"] = True
+                w["soft"] = w.pop("missing", False)  # a file only some of the modes need: told about, not demanded
+                widgets.append(w)
+            continue
+        media = next((n for c, n in MEDIA if c == cls), None)
+        if media:
+            if media in linked:
+                continue
+            row = next((x for x in conv.widgets(root, node) if x[0] == media), None)
+            if row is None or not any(o.get("links") for o in node.get("outputs") or []):
+                continue
+            options = [str(o) for o in row[2].get("options") or []]
+            widgets.append({"key": f"{nid}.{media}", "node": nid, "title": title, "label": title, "cls": cls, "name": media, "value": row[3],
+                            "role": "media", "mkind": MEDIA[(cls, media)], "kind": "file", "on": not mode, "optional": bool(mode),
+                            "has_default": str(row[3]) in options})
+            continue
+        if mode:
+            continue
+        for name, typ, opts, value in conv.widgets(root, node):
+            if name in linked or name in TECHNICAL and cls not in OUTPUTS_VIDEO | {"SaveImage"} or typ in wfconvert.NOT_SENT:
+                continue
+            label = name
+            if cls == "PrimitiveNode":
+                typ, opts, target = primitive_target(conv, root, node)
+                label = title if title != "PrimitiveNode" else target
+            w = ui_field(f"{nid}.{name}", nid, title, cls, name, typ, opts, value, label)
+            if w is None:
+                continue
+            sp = {k: w[k] for k in ("kind", "options", "multiline", "value") if k in w}
+            w["role"] = role_of("Primitive" if cls == "PrimitiveNode" else cls, name, label if cls == "PrimitiveNode" else title, sp, nid in negatives)
+            if name in TECHNICAL:
+                w["role"] = "other"
+            widgets.append(w)
+    if not any(n["class_type"] in OUTPUTS_VIDEO | {"SaveImage"} or n["class_type"].startswith("Save") for n in graph.values()):
+        notes.append("В этом workflow нет узла сохранения (видео или изображения): результат не попадёт в Библиотеку.")
+    missing = [{"id": g.eid(n["id"]), "cls": n["type"], "title": str(n.get("title") or n["type"])} for g, n in conv.missing()]
+    return {"widgets": widgets, "missing_nodes": missing, "notes": notes, "ui": True, "panels": panels}
+
+
+def report(graph, infos):
+    return analyze_ui(graph, infos) if wfconvert.is_ui(graph) else analyze(graph, infos)
+
+
+def root_id(target):
+    g, node, _ = target
+    return g.eid(node["id"])
+
+
+def panel_role(w, spec, negative):
+    label = w["label"] + " " + w["name"]
+    if w["kind"] == "string" and not w["file"]:
+        if w["multiline"] or "prompt" in label.lower() or spec["name"] in PROMPT_NAMES:
+            return "negative" if negative or re.search(r"negative|негатив", label, re.I) else "prompt"
+        return "field"
+    if w["file"]:
+        return "files"
+    if w["kind"] in ("int", "float") and re.search(r"\bseed\b|_seed", label, re.I):
+        return "seed"
+    return "field"
+
+
+def primitive_target(conv, g, node):
+    """A primitive node has no type of its own: it is a copy of the field it feeds."""
+    for out in node.get("outputs") or []:
+        for lid in out.get("links") or []:
+            ln = g.links.get(lid)
+            target = g.nodes.get(ln[2]) if ln else None
+            slots = (target or {}).get("inputs") or []
+            if target and ln[3] < len(slots):
+                spec = conv.inner_widget(g, target, slots[ln[3]]["name"])
+                if spec:
+                    return spec["type"], spec["options"], slots[ln[3]]["name"]
+    return "*", {}, "value"
+
+
+def build_ui(workflow, infos, report, values, uploads, on):
+    """What goes to ComfyUI: the form's values in their places, inputs switched on or off, everything converted."""
+    typed, modes = {}, {}
+    for w in report["widgets"]:
+        key = w["key"]
+        if w["role"] == "media":
+            typed[key] = uploads.get(key) or values.get(key) or w["value"]
+            use = bool(uploads.get(key)) or bool(on.get(key, w["on"]))
+            if use != w["on"]:
+                modes[w["node"]] = 0 if use else wfconvert.BYPASSED
+        elif key in values:
+            try:
+                typed[key] = by_kind(values[key], w)
+            except (TypeError, ValueError):
+                pass
+    return wfconvert.roll_prompts(wfconvert.convert(workflow, infos, typed, modes), infos)
+
+
+def by_kind(value, w):
+    if w["kind"] == "bool":
+        return value in (True, "true", "True", "1", 1)
+    if w["kind"] == "int":
+        return int(float(value)) if not isinstance(value, int) else value
+    if w["kind"] == "float":
+        return float(value)
+    return value if isinstance(value, str) else str(value)
 
 
 def coerce(value, original):
