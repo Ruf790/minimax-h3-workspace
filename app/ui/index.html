@@ -21172,6 +21172,14 @@ window.needs = (() => {
       const p = v._pic && v._pic(); if (p) r.image = [{ src: urlOf(p) }];
       if (v.querySelector('.ic-rf')?.files?.length) r.video = [{ src: '' }]; else r.any.video = 1;
     } else if (v.id === 'view-lipsync') { r.image = all('#refs .ref.filled').map(img); r.any.audio = 1; }
+    else if (v.id === 'view-custom') {   // the author's labels tell which input is <Picture 1>; without such labels nothing is known
+      const media = (CW.rep?.widgets || []).filter(w => w.role === 'media');
+      for (const [tag, kind] of [['Picture', 'image'], ['Video', 'video'], ['Audio', 'audio']]) {
+        const known = media.map(w => [w, +(new RegExp('<' + tag + '\\s*(\\d+)>', 'i').exec(w.label) || [])[1]]).filter(x => x[1]);
+        if (!known.length) { r.any[kind] = 1; continue; }
+        known.forEach(([w, n]) => { const f = CW.files[w.key]; if (f || CW.on[w.key]) r[kind][n - 1] = { src: f && kind === 'image' ? urlOf(f) : '', audioName: kind === 'audio' && f ? f.name : undefined }; });
+      }
+    }
     else {
       r.image = all('.rm-imgs .ref.filled', v).map(img);
       r.video = all('.rm-vids .slot.filled', v).map(bg);
