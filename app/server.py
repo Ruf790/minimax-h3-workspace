@@ -2301,7 +2301,7 @@ class App:
         rh = self.rh_client()
         if not rh:
             return web.json_response({"error": "Сначала вставьте API-ключ RunningHub и нажмите «Сохранить»"}, status=400)
-        fields = ("img0", "img1", "img2", "img3", "img4", "aud0", "aud1", "aud2", "rvid0", "rvid1", "rvid2", "cont0", "uvid0", "uvid1", "aref0", "aref1") + tuple(f"simg{i}_{j}" for i in range(80) for j in range(5)) + tuple(f"svoice{i}" for i in range(80)) + tuple(f"samp{i}_{j}" for i in range(80) for j in range(2)) + ("rmaud0", "rmaud1", "rmaud2", "prevvid", "clipsong")
+        fields = ("img0", "img1", "img2", "img3", "img4", "aud0", "aud1", "aud2", "rvid0", "rvid1", "rvid2", "cont0", "uvid0", "uvid1", "aref0", "aref1") + tuple(f"simg{i}_{j}" for i in range(80) for j in range(9)) + tuple(f"svoice{i}" for i in range(80)) + tuple(f"samp{i}_{j}" for i in range(80) for j in range(2)) + ("rmaud0", "rmaud1", "rmaud2", "prevvid", "clipsong")
         try:
             form, files, _p, aspect, quality, seed = await self.read_form(req, fields, need_prompt=False, rh=rh)
         except cloud.CloudError as e:
@@ -2342,7 +2342,7 @@ class App:
             parts.append(p if k == 0 else f"[Shot {k + 1}] At {int(t // 60):02d}:{t % 60:06.3f}, a new plan: {p}")
             t += sec
         images = [files[f"img{i}"] for i in range(5) if f"img{i}" in files]
-        images += [files[f"simg{i}_{j}"] for _p, _s, i in ([one] if one else scenes) for j in range(5) if f"simg{i}_{j}" in files]
+        images += [files[f"simg{i}_{j}"] for _p, _s, i in ([one] if one else scenes) for j in range(9) if f"simg{i}_{j}" in files]
         studio_cont = bool(cid in ("studio", "clip") and one and files.get("prevvid"))   # the Video studio continues by the previous CLIP (like the local studio), not by a picture
         cont = None if studio_cont else (files.get("cont0") if one else None)   # the last frame of the previous finished scene: this scene starts from it
         images = images[:9 - (1 if cont else 0)]
@@ -3213,7 +3213,7 @@ class App:
             return await self.queue(graph, stages, {
                 "mode": "upscale", "sub": "DLSS 5 (" + str(dp.get("upscaling_mode", "")) + ")", "prompt": item.get("prompt", "") or "DLSS",
                 "aspect": item.get("aspect", ""), "q": item.get("q", ""), "len": item.get("len", 0.0), "res": "", "seed": seed,
-                "src": item.get("id", ""), "src_file": src_file})
+                "src": item.get("id", ""), "src_file": src_file, **({"studio_project": item["studio_project"]} if item.get("studio_project") else {})})
         if relay:
             graph, stages = wf.relay_graph(self.model_names, video, seed, detail=num("detail", 0.7))
         else:
@@ -3222,7 +3222,7 @@ class App:
         return await self.queue(graph, stages, {
             "mode": "upscale", "sub": "Быстрое увеличение ×2 (RelayVSR)" if relay else f"Увеличение ×{body.get('scale', '1.5')}", "prompt": item.get("prompt", "") or "Увеличение",
             "aspect": item.get("aspect", ""), "q": item.get("q", ""), "len": item.get("len", 0.0), "res": res, "seed": seed,
-            "src": item.get("id", ""), "src_file": src_file})
+                "src": item.get("id", ""), "src_file": src_file, **({"studio_project": item["studio_project"]} if item.get("studio_project") else {})})
 
     async def h_generate_krea(self, req):
         form, image, seed = await self.read_image_form(req)
@@ -4316,7 +4316,7 @@ class App:
                 self.keep_long_refs(capture["run"], capture["refs"])
 
     async def generate_long(self, req, studio_settings=None):
-        form, files, prompt, aspect, quality, seed = await self.read_form(req, ("img0", "img1", "img2", "img3", "img4", "img5", "img6", "img7", "img8", "aud0", "aud1", "aud2", "srcvid", "rvid0", "rvid1", "rvid2", "uvid0", "uvid1", "aref0", "aref1") + tuple(f"simg{i}_{j}" for i in range(80) for j in range(5)) + tuple(f"svoice{i}" for i in range(80)) + tuple(f"samp{i}_{j}" for i in range(80) for j in range(2)) + ("rmaud0", "rmaud1", "rmaud2"), need_prompt=False)   # the texts are in the scenes, there is no single prompt
+        form, files, prompt, aspect, quality, seed = await self.read_form(req, ("img0", "img1", "img2", "img3", "img4", "img5", "img6", "img7", "img8", "aud0", "aud1", "aud2", "srcvid", "rvid0", "rvid1", "rvid2", "uvid0", "uvid1", "aref0", "aref1") + tuple(f"simg{i}_{j}" for i in range(80) for j in range(9)) + tuple(f"svoice{i}" for i in range(80)) + tuple(f"samp{i}_{j}" for i in range(80) for j in range(2)) + ("rmaud0", "rmaud1", "rmaud2"), need_prompt=False)   # the texts are in the scenes, there is no single prompt
         if capture := LONG_CAPTURE.get():
             capture["run"] = re.sub(r"[^A-Za-z0-9]", "", form.get("run", ""))[:32]
         try:
@@ -4325,7 +4325,7 @@ class App:
             scenes = []
         kept = [i for i, (p, _s, _f) in enumerate(scenes) if p][:80]
         samps = [[(files[f"samp{i}_{j}"], form.get(f"samplab{i}_{j}", "")) for j in range(2) if f"samp{i}_{j}" in files] for i in kept]   # voice samples of each scene (timbre; a dialogue has two)
-        scenes = [(p, min(wf.LONG_MAX_SCENE, max(3.0, sec)), [files[f"simg{i}_{j}"] for j in range(5) if f"simg{i}_{j}" in files], fr, files.get(f"svoice{i}"))
+        scenes = [(p, min(wf.LONG_MAX_SCENE, max(3.0, sec)), [files[f"simg{i}_{j}"] for j in range(9) if f"simg{i}_{j}" in files], fr, files.get(f"svoice{i}"))
                   for i, (p, sec, fr) in enumerate(scenes) if p][:80]   # every scene may bring its own references (instead of the common ones)
         fresh = [sc_[3] for sc_ in scenes]   # a scene marked as a NEW SHOT does not continue the previous one (no quality loss)
         scenes = [(p, sec, extra, vo) for p, sec, extra, _, vo in scenes]   # vo: the own voice recording of the scene
@@ -4657,8 +4657,8 @@ class App:
                 clips.append({"path": str(path), "start": float(s_), "dur": float(dur), "has_audio": bool(tr.get("soun")),
                               "mute": mute[n_] if n_ < len(mute) else False,
                               "look": looks[n_] if n_ < len(looks) and isinstance(looks[n_], dict) else {}})
-            if len(clips) < 2:
-                raise web.HTTPBadRequest(text="Добавьте хотя бы два видео")
+            if not clips:
+                raise web.HTTPBadRequest(text="Добавьте видео на ленту")
             for c in clips:   # colour sliders come as percent from the page
                 lk = c["look"]
                 for key in ("bright", "contrast", "sat"):
@@ -4771,8 +4771,8 @@ class App:
                               "ext": (Path(files[k][0]).suffix.lstrip(".").lower() or "mp4")[:5]})
             else:
                 items.append(self.library.get(i))
-        if len(items) < 2 or any(not it or it.get("kind") == "image" for it in items):
-            raise web.HTTPBadRequest(text="Добавьте хотя бы два видео")
+        if not items or any(not it or it.get("kind") == "image" for it in items):
+            raise web.HTTPBadRequest(text="Добавьте видео на ленту")
         if len(items) > 100:   # the join node of ComfyUI takes 100 videos at most
             raise web.HTTPBadRequest(text=f"За один раз ComfyUI склеивает не больше 100 клипов, а на ленте {len(items)}. Склейте ролик двумя частями.")
         if self.rh():
@@ -8331,6 +8331,27 @@ class App:
             raise web.HTTPServiceUnavailable(text="Не удалось открыть папку в Проводнике.") from e
         return web.json_response({"ok": True, "path": str(d)})
 
+    async def h_workspace_projects(self, _req):
+        projects = {}
+        folders = self.config.get("studio_project_folders") or {}
+        for project_id, path in (self.config.get("studio_project_paths") or {}).items():
+            projects[project_id] = {"id": project_id, "name": folders.get(project_id) or Path(path).name}
+        for project_id, project in (self.config.get("workspace_projects") or {}).items():
+            projects[project_id] = {**projects.get(project_id, {}), **project, "id": project_id}
+        for item in self.library.items:
+            project = item.get("studio_project") or {}
+            if project.get("id"):
+                projects[project["id"]] = {key: project[key] for key in ("id", "name", "workspace") if key in project}
+        if LONG_DIR.is_dir():
+            for file in LONG_DIR.glob("*/project.json"):
+                try:
+                    project = json.loads(file.read_text(encoding="utf-8")).get("studioProject") or {}
+                    if project.get("id"):
+                        projects[project["id"]] = {key: project[key] for key in ("id", "name") if key in project}
+                except (OSError, ValueError, AttributeError, TypeError):
+                    continue
+        return web.json_response(list(projects.values()))
+
     async def h_project_results_set(self, req):
         body = await req.json()
         project_id = body.get("id", "")
@@ -8349,7 +8370,11 @@ class App:
         except (OSError, ValueError) as e:
             raise web.HTTPBadRequest(text="Не удалось создать или открыть папку результатов проекта.") from e
         paths = {**(self.config.get("studio_project_paths") or {}), project_id: str(path)}
-        self.config.update(studio_project_paths=paths)
+        projects = dict(self.config.get("workspace_projects") or {})
+        name = body.get("name")
+        if isinstance(name, str) and name.strip():
+            projects[project_id] = {"id": project_id, "name": name.strip()[:100]}
+        self.config.update(studio_project_paths=paths, workspace_projects=projects)
         return web.json_response({"path": str(path)})
 
     def locked(self):
@@ -9233,6 +9258,7 @@ def build_app(comfy_override=None):
         web.post("/api/results/open", state.h_results_open),
         web.post("/api/results/output-folder", state.h_output_folder_set),
         web.post("/api/results/project", state.h_project_results_set),
+        web.get("/api/results/projects", state.h_workspace_projects),
         web.post("/api/dmad/folder", state.h_dmad_folder),
         web.post("/api/dmad/install", state.h_dmad_install),
         web.post("/api/clipboard", state.h_clipboard),

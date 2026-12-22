@@ -71,9 +71,13 @@ class WorkflowTests(unittest.TestCase):
     def test_sol_attention_reaches_sampler_with_original_sigmas(self):
         g, _, _ = ac.graph(self.names, 'Test', 1344, 768, 5, 42, steps=2,
                            sol={'tau': 1.3, 'start_percent': 0.0, 'end_percent': 1.0})
+        self.assertEqual(g['18']['class_type'], 'BlockSparseAttention')
+        self.assertEqual(g['18']['inputs']['selection'], 'sol-attn')
+        self.assertEqual(g['18']['inputs']['selection.tau'], 1.3)
         self.assertEqual(g['18']['inputs']['model'], ['3', 0])
         self.assertEqual(g['11']['inputs']['model'], ['18', 0])
         self.assertEqual(g['10']['inputs']['sigmas'], ac.SIGMAS[2])
+
 
     def test_blogger_reference_recipe_and_sampler_switch(self):
         names = {**self.names, 'lms': 'lms', 'afterlight': 'afterlight'}
@@ -182,6 +186,20 @@ class DependencyTests(unittest.IsolatedAsyncioTestCase):
         four = await ac.inspect(state, 4, True)
         self.assertFalse(four['ready'])
         self.assertEqual([f['role'] for f in four['files'] if not f['have']], ['adapter'])
+
+
+    async def test_inspect_uses_builtin_block_sparse_attention(self):
+        class State:
+            def choice(self): return catalog.DEFAULT_CHOICE
+            async def comfy_json(self, method, path):
+                cls = path.rsplit('/', 1)[-1]
+                if cls == 'BlockSparseAttention':
+                    return 200, {'BlockSparseAttention': {'input': {'required': {}}}}
+                return 404, None
+        report = await ac.inspect(State(), 2, False)
+        self.assertIsNotNone(report['sol'])
+        self.assertEqual(report['sol']['class_type'], 'BlockSparseAttention')
+        self.assertEqual(report['sol']['selection'], 'sol-attn')
 
 
 if __name__ == '__main__':

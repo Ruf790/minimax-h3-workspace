@@ -67,6 +67,11 @@ def local():
                 target.parent.mkdir(parents=True, exist_ok=True)
                 os.replace(source, target)
                 changed.append((target, backup))
+                if os.name == "nt":
+                    # Replacement files otherwise retain the temporary build folder's ACL,
+                    # which can block the next update even when Workspace is closed.
+                    subprocess.run(["icacls.exe", str(target), "/inheritance:e", "/Q"],
+                                   check=True, capture_output=True)
             version = runpy.run_path(str(BUILD.parent / "version.py"))["APP_VERSION"]
             manifest = stage / MANIFEST.name
             manifest.write_text(json.dumps({"version": version, "files": files}, indent=2), encoding="utf-8")

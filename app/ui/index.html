@@ -3294,13 +3294,17 @@ const normItem = it => ({ ...it, date: new Date(it.date) });
 /* ---------- navigation ---------- */
 $$('.nav[data-view]').forEach(b => b.onclick = (_event, montageProject) => {
   const montage = b.dataset.view === 'montage';
-  const previous = montage ? $('.view.active') : null;
+  const previous = $('.view.active');
   if (montage && (montageProject !== undefined || previous?.id !== 'view-montage')) {
     const select = $('#libProject');
     const project = montageProject !== undefined ? montageProject
       : previous?.id === 'view-library' && select.value ? { id: select.value, name: select.selectedOptions[0]?.textContent }
       : previous?.classList.contains('studio-starting') ? null : previous?._studioProject;
     if ((montageProject !== undefined || project) && window.montageSetProject?.(project) === false) return false;
+  }
+  if (b.dataset.view === 'library' && previous?.id !== 'view-library') {
+    const project = previous?.classList.contains('studio-starting') ? null : previous?._studioProject;
+    setWorkspaceLibrary(project || null, previous?.id.replace('view-', '') || 'long');
   }
   if (b.dataset.view !== 'custom') { try { localStorage.setItem('h3-last-view', b.dataset.view); } catch {} }   // the program opens on the page where the user was last
   $$('.nav').forEach(n => n.classList.toggle('active', n === b || (b.classList.contains('sub') && n.dataset.view === 'presets')));   // a section opened from the start page keeps it lit
@@ -5163,14 +5167,18 @@ function mountStudioHome(root, createProject, loadProject, confirmOpen, recentMo
   return status;
 }
 function openWorkspaceLibrary(project, mode) {
-  const cloudMode = mode === 'video' ? RHV.on : mode === 'lipsync' ? RHL.on : RHI.on;
   goTo('library');
-  currentLibProject = project;
+  setWorkspaceLibrary(project, mode);
+}
+function setWorkspaceLibrary(project, mode) {
+  const cloudMode = mode === 'video' ? RHV.on : mode === 'lipsync' ? RHL.on : RHI.on;
+  currentLibProject = project || null;
   libReturnView = mode;
   libReturnCloud = cloudMode;
   libFilter = 'all';
   $$('#libFilter .chip').forEach(button => button.classList.toggle('on', button.dataset.f === 'all'));
   setLibraryProject(project?.id || '');
+  loadWorkspaceLibraryProjects();
 }
 function mountVideoSettings(root, anchor, mode) {
   root.classList.add('video-workspace');
@@ -5914,6 +5922,15 @@ const LIB = [];
 let libraryLoaded = !API;
 const IMG_PANELS = [];  // refresh functions of the picture result windows
 let libFilter = 'all', libProject = '', currentLibProject = null, libReturnView = 'long', libReturnCloud = false, selecting = false, selected = new Set(), openId = null;
+let workspaceLibraryProjects = [];
+async function loadWorkspaceLibraryProjects() {
+  try {
+    const response = await fetch('/api/results/projects');
+    if (!response.ok) return;
+    const projects = await response.json();
+    if (Array.isArray(projects)) { workspaceLibraryProjects = projects; renderLib(); }
+  } catch {}
+}
 const ICON = {
   use: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
   save: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>',
@@ -6489,8 +6506,13 @@ function renderLib() {
   backToStudio.title = currentLibProject?.name || '';
   backToStudio.textContent = libReturnView === 'long' ? '← Вернуться в Видеостудию' : '← Вернуться к проекту';
   const projectSelect = $('#libProject'), projects = new Map();
+  for (const project of workspaceLibraryProjects) if (project?.id) projects.set(project.id, project.name);
   for (const { studio_project: project } of LIB) {
     if (project?.id && !projects.has(project.id)) projects.set(project.id, project.name);
+  }
+  for (const view of $$('.view')) {
+    const project = view._studioProject;
+    if (project?.id) projects.set(project.id, project.name);
   }
   if (currentLibProject) projects.set(currentLibProject.id, currentLibProject.name);
   projectSelect.replaceChildren(new Option('Все результаты', ''));
@@ -7001,11 +7023,6 @@ $('#libBackToStudio').onclick = () => {
   if (libReturnCloud && libReturnView === 'lipsync') rhLipOn(true);
   if (libReturnCloud && ['video', 'lipsync'].every(mode => mode !== libReturnView)) window.rhiSet?.(true);
 };
-$('.nav[data-view="library"]').addEventListener('click', () => {
-  currentLibProject = null;
-  if (libProject) setLibraryProject('');
-  else $('#libBackToStudio').hidden = true;
-});
 $('#selToggle').onclick = () => { selecting = !selecting; selected.clear(); renderLib(); };
 $('#selAll').onclick = () => {
   const items = $('#selAll')._items || [], all = items.length && items.every(it => selected.has(it.id));
@@ -7699,6 +7716,9 @@ function makeRefMode(cfg) {
       if (!list.length) return;
       $$('.sc', root).forEach(c => c.remove());
       list.slice(0, 80).forEach(x => { addScene(root._cleanPics(x.prompt), x.libraryVideo ? x.sec : Math.min(15, Math.max(3, Math.round(x.sec) || 10)), !!x.fresh, x.libraryVideo, x.openingPhoto); const cc = $$('.sc', root).pop(); if (cc._tags) { cc._tags = new Set(x.tags || []); cc._autoSing = !!x.auto && !x.plan && cc._tags.has('sing'); /* marks from the song plan (notes) are trusted: Whisper must not flip them back */ cc._paintTags?.(); } });
+      $$('.sc', root).forEach((card, i) => {
+        if (list[i].sceneCards?.length) { $('textarea', card).value = list[i].prompt; card._sceneRm?.restoreState(list[i].sceneCards); }
+      });
       root._sel = 0;
       root._run = Math.random().toString(36).slice(2, 12); recount(); refreshStates();
       if (cfg.clip) setTimeout(() => root._fillAllLyrics && root._fillAllLyrics(), 300);
@@ -7736,7 +7756,7 @@ function makeRefMode(cfg) {
         const run = root._run, slotA = $('.rm-auds .slot', root);
         proj = { run, t: Date.now(), title: ((($('.st-all, .clip-all', root) || {}).value || '').trim().split(/\s+/).slice(0, 5).join(' ')), mode: root._mode, qm: root._q, qBy: { ...(root._qBy || {}), [root._q]: S.q }, snd: root._snd, start: $('.lm-start', root).value, vocals: $('.lm-vocals', root).checked,
           aspect: S.aspect, q: S.q, cw: S.cw || 0, ch: S.ch || 0, src: root._src ? { id: root._src.id || '', name: root._src.name } : null,
-          scenes: $$('.sc', root).map(c => ({ libraryVideo: c._libraryVideo || undefined, openingPhoto: c._openingPhoto || undefined, prompt: $('textarea', c).value, sec: +$('input[type=range]', c).value, fresh: !!$('.sc-fresh', c)?.checked, tags: [...(c._tags || [])], nimg: c._files.length, var: c._var || 0,
+          scenes: $$('.sc', root).map(c => ({ libraryVideo: c._libraryVideo || undefined, openingPhoto: c._openingPhoto || undefined, prompt: $('textarea', c).value, sec: +$('input[type=range]', c).value, fresh: !!$('.sc-fresh', c)?.checked, tags: [...(c._tags || [])], nimg: c._files.length, sceneCards: c._sceneRm?.state() || [], var: c._var || 0,
             done: c._dn.final ? { sig: c._dn.final.sig, url: c._dn.final.url, id: c._dn.final.id, text: c._dn.final.text } : null,
             draftDone: c._dn.draft ? { sig: c._dn.draft.sig, url: c._dn.draft.url, id: c._dn.draft.id, text: c._dn.draft.text } : null,
             oldDone: (c._old || {}).final ? { sig: c._old.final.sig, url: c._old.final.url, id: c._old.final.id, text: c._old.final.text } : null,   // an older version (the scene after a redone one): watched and joined, never a start for continuing
@@ -7752,12 +7772,62 @@ function makeRefMode(cfg) {
         $$('.ref', imgsEl).forEach((r, i) => putFile(`long/${run}/img${i}`, r._file));
         putFile(`long/${run}/aud0`, slotA ? slotA._file : null);
         putFile(`long/${run}/src`, root._src && root._src.file ? root._src.file : null);
-        $$('.sc', root).forEach((c, i) => { for (let j = 0; j < 5; j++) putFile(`long/${run}/simg${i}_${j}`, c._files[j] || null); });
+        $$('.sc', root).forEach((c, i) => { for (let j = 0; j < 9; j++) putFile(`long/${run}/simg${i}_${j}`, c._files[j] || null); });
+        $$('.sc', root).forEach((c, i) => {
+          if (!c._sceneRm) return;
+          const revision = c._rmSaveRevision = (c._rmSaveRevision || 0) + 1;
+          c._sceneRm.snapshot().then(rows => {
+            if (c._rmSaveRevision === revision) return memFile('put', `long/${run}/scene-cards${i}`, rows);
+          }).catch(() => {});
+        });
       } catch {}
       return proj;
     }
     root._save = () => { clearTimeout(saveT); saveT = setTimeout(saveNow, 700); };
     root._snap = () => saveNow();   // the project can still be exported if the browser's draft storage fails
+    root._videoPromptProjects = () => {
+      const projects = loadAll();
+      const current = root._studioProject;
+      if (current?.id) projects[root._run] = { ...projects[root._run], run: root._run, studioProject: current, t: Date.now() };
+      return Object.values(projects).filter(p => p.studioProject?.id).sort((a, b) => b.t - a.t);
+    };
+    root._importVideoPrompts = async (scenes, destination) => {
+      if (root._restoring || root._chainPart != null || QUEUE.some(j => j.mode === 'long' && ['queued', 'running'].includes(j.state)) || [...generationControls.keys()].some(button => root.contains(button)))
+        throw new Error('Видеостудия занята. Дождитесь загрузки проекта или завершения генерации.');
+      const target = destination.run && (destination.run === root._run ? { scenes: $$('.sc', root) } : loadAll()[destination.run]);
+      if (destination.run && !target) throw new Error('Проект не найден. Откройте его в Видеостудии и повторите перенос.');
+      if ((target?.scenes?.length || 0) + scenes.length > 80) throw new Error('В одном проекте можно разместить до 80 сцен. Выберите новый проект или разделите перенос.');
+      // Flush the previous draft before switching; never rebuild existing scene cards when appending.
+      clearTimeout(saveT);
+      const previous = saveNow();
+      if (!previous) throw new Error('Не удалось сохранить текущий проект Видеостудии.');
+      await postJSON('/api/long/project', { run: previous.run, project: previous });
+      if (destination.project) {
+        const project = destination.project;
+        const p = { run: project.id, studioProject: project, workspace: cfg.mode, scenes: [], mode: 'parts', snd: 'none', t: Date.now() };
+        const projects = loadAll(); projects[p.run] = p;
+        localStorage.setItem(PKEY, JSON.stringify(projects));
+        await postJSON('/api/long/project', { run: p.run, project: p });
+        await root._openRun(p.run);
+        const story = $('.st-all', root);
+        if (story) { story.value = ''; story.dispatchEvent(new Event('input')); }
+        RMB.sel.clear(); rmPaint();
+        localStorage.setItem('h3-rm-sel-' + cfg.mode, '[]');
+      } else if (destination.run !== root._run) {
+        if (!await root._openRun(destination.run)) throw new Error('Не удалось открыть выбранный проект.');
+      }
+      root._undo = []; root._doneIds = new Set();
+      root._chainReset?.(); root._chainPart = null; root._chainEnd = null; root._pending = null;
+      root._multi?.clear(); root._chainSet = null; root._sent = {}; root._sentText = {}; root._test = null; root._target = null;
+      const first = $$('.sc', root).length;
+      scenes.forEach(x => addScene(x.prompt, x.sec));
+      root._sel = first; recount(); refreshStates(); root._renderTL?.();
+      clearTimeout(saveT);
+      const saved = saveNow();
+      if (!saved) throw new Error('Сцены добавлены, но сохранить проект не удалось. Сохраните его файлом.');
+      await postJSON('/api/long/project', { run: saved.run, project: saved });
+      goTo(cfg.mode); root._showStudioEditor?.();
+    };
     root._openStage = async (proj, sid) => {
       let r = {}; try { r = await (await fetch('/api/long/stage', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ run: proj.run, id: sid, action: 'restore' }) })).json(); } catch {}
       const all = loadAll(); all[proj.run] = { ...proj, t: Date.now() }; localStorage.setItem(PKEY, JSON.stringify(all));
@@ -7790,6 +7860,11 @@ function makeRefMode(cfg) {
       root._sel = 0;
       const cards = $$('.sc', root);
       for (const [i, x] of p.scenes.entries()) {
+        cards[i]._sceneRm?.restoreState(x.sceneCards || []);
+        if (cards[i]._sceneRm) {
+          const savedCards = await memFile('get', `long/${run}/scene-cards${i}`);
+          if (savedCards) cards[i]._sceneRm.restore(savedCards);
+        }
         const n = x.nimg || (x.img ? 1 : 0);   // an old project kept one picture per scene under another name
         for (let j = 0; j < n; j++) { const f = await getRef(x.nimg ? `simg${i}_${j}` : 'simg' + i); if (f instanceof File) cards[i]._files.push(f); }
         cards[i]._paint();
@@ -7873,24 +7948,27 @@ function makeRefMode(cfg) {
         const story = (($('.st-all', root) || {}).value || '').trim();
         if (!wish && !cur && !story) { status.textContent = 'Напишите, что должно быть в сцене, или опишите ролик в «Сюжете ролика».'; return; }
         const short = x => { const t = $('textarea', x).value.trim().replace(/\s+/g, ' '); return t.length > 260 ? t.slice(0, 260) + '…' : t; };
-        const cards = root._rmCards ? root._rmCards() : [];
-        const own = (c._files && c._files.length) ? ` У ЭТОЙ сцены СВОИ картинки-референсы (${c._files.length} шт., приложены): ссылайся только на <Picture 1>..<Picture ${c._files.length}>.` : '';
+        const isolated = sceneHasOwnReferences(c);
+        if (isolated && c._sceneRm?.check()) { status.textContent = c._sceneRm.check(); return; }
+        const cards = isolated ? c._sceneRm?.cards() || [] : root._rmCards ? root._rmCards() : [];
+        const sceneFiles = sceneReferenceFiles(c);
+        const own = isolated ? ` У ЭТОЙ сцены СВОИ картинки-референсы (${sceneFiles.length} шт., приложены): ссылайся только на них. Общих героев и референсы сверху НЕ используй.` : '';
         const line = c._voice ? ` У этой сцены есть записанный голос персонажа: он говорит «${c._voiceText || '(слова не распознаны)'}». Сохрани эту реплику и опиши, как персонаж её произносит.` : '';
         const kit = assistKit({
           target: 'long', dur: () => sec,
           field: () => ({ value: cur ? `Текущий текст сцены:\n${cur}` : (story || 'Напиши сцену по пожеланию'), dispatchEvent() {} }),
-          ctx: () => ({ long: { sound: 'none', secs: [] }, refmodes: cards.length ? cards.map(q => ({ name: RMODE.tok(q.name), type: q.type, what: q.what, features: q.features, voice: !!q.voice })) : undefined }),
-          images: async () => Promise.all(((c._files && c._files.length) ? c._files : $$('label.ref.filled', root).map(r => r._file).filter(Boolean)).map(f => fileToDataURL(f))),
+          ctx: () => ({ long: { sound: 'none', secs: [] }, refmodes: cards.length ? cards.map(q => ({ name: RMODE.tok(q.name), type: q.type, what: q.what, features: q.features, voice: !isolated && !!q.voice })) : undefined }),
+          images: async () => Promise.all((isolated ? sceneFiles : $$('label.ref.filled', root).map(r => r._file).filter(Boolean)).map(f => fileToDataURL(f))),
           extra: async () => `\n\n[${cur ? 'ПЕРЕПИСАТЬ' : 'НАПИСАТЬ'} ОДНУ СЦЕНУ ролика без музыки. Сцена ${i + 1} из ${n}, длина РОВНО ${sec} с. Пожелание пользователя: ${wish || (cur ? 'сделай лучше, сохрани смысл и стиль' : 'по сюжету')}.`
             + (story ? ` Сюжет всего ролика: ${story.slice(0, 1500)}.` : '') + line + own
             + (i > 0 ? ` Предыдущая сцена: «${short(all[i - 1])}».` : '') + (i < n - 1 && $('textarea', all[i + 1]).value.trim() ? ` Следующая сцена: «${short(all[i + 1])}».` : '')
-            + ` Герои и стиль те же, что в соседних сценах; выполни пожелание буквально. Ответь ОДНИМ блоком \`SCENE 1 | ${sec}\` и промптом сцены.]`,
+            + (isolated ? ' Герои заданы только референсами этой сцены; соседние сцены дают лишь сюжетный контекст. Не добавляй из них других персонажей.' : ' Герои и стиль те же, что в соседних сценах;') + ` выполни пожелание буквально. Ответь ОДНИМ блоком \`SCENE 1 | ${sec}\` и промптом сцены.]`,
           apply: async out => {
             const t = out.replace(/```(?:prompt|text)?/gi, '').replace(/```/g, '').trim(), m = /^\s*SCENE\s+\d+\s*\|\s*\d+(?:\.\d+)?\s*(?:\|\s*new)?\s*$/im.exec(t);
             const txt = (m ? t.slice(m.index + m[0].length) : t).replace(/^\s*SCENE\s+\d+\s*\|.*$/gim, '').trim();
             if (!txt) throw new Error('Агент не вернул текст сцены. Нажмите ещё раз.');
             c._pushText && c._pushText();
-            ta.value = root._cleanPics(txt, (c._files && c._files.length) || undefined); c._last = ta.value; ta.dispatchEvent(new Event('input', { bubbles: true })); if (root._save && !root._restoring) root._save();
+            ta.value = root._cleanPics(txt, isolated ? sceneFiles.length : undefined); c._last = ta.value; ta.dispatchEvent(new Event('input', { bubbles: true })); if (root._save && !root._restoring) root._save();
           } }, b, status);
         const pb = $('.sc-pb', rw), setP = f => { const q = Math.round(Math.max(0, Math.min(1, f)) * 100); $('i', pb).style.width = q + '%'; $('span', pb).textContent = q + '%'; };
         pb.hidden = false; pb.style.display = 'flex'; setP(0.03); agAddStop(pb, () => kit);
@@ -7998,12 +8076,22 @@ function makeRefMode(cfg) {
           const sp = document.createElement('span'); sp.className = 'sc-th'; sp.style.cssText = 'position:relative;display:inline-block';
           const im = document.createElement('img'); im.src = URL.createObjectURL(f); im.title = `<Picture ${j + 1}>`; im.style.cssText = 'width:64px;height:64px;object-fit:cover;border-radius:8px;border:1px solid var(--line-2);display:block';
           const x = document.createElement('button'); x.type = 'button'; x.textContent = '✕'; x.className = 'btn'; x.style.cssText = 'position:absolute;top:-7px;right:-7px;padding:0 6px;font-size:11px;line-height:18px';
-          x.onclick = () => { c._files.splice(j, 1); paintRefs(); refreshStates(); };
+          x.onclick = () => { c._files.splice(j, 1); paintRefs(); refreshStates(); root._save?.(); };
           sp.append(im, x); bx.insertBefore(sp, bx.querySelector('.sc-img'));
         });
-        $('.sc-rhint', c).textContent = c._files.length ? `Своих референсов в этой сцене: ${c._files.length} (в тексте <Picture 1>…<Picture ${c._files.length}> по порядку). Общие референсы сверху здесь не используются.` : 'Своих референсов нет: берутся общие, которые загружены сверху.';
+        const n = sceneReferenceFiles(c).length;
+        $('.sc-rhint', c).textContent = sceneHasOwnReferences(c) ? `Референсы только этой сцены: ${n} изображений. Сначала свои картинки, затем фотографии карточек Reference Mode. Общие изображения и карточки сверху не используются.` : 'Своих референсов нет: берутся общие, которые загружены сверху.';
       };
-      fin.onchange = () => { for (const f of fin.files) if (c._files.length < 5) c._files.push(f); fin.value = ''; paintRefs(); refreshStates(); };
+      fin.onchange = () => { for (const f of fin.files) if (c._files.length < (cfg.maxImages || 5)) c._files.push(f); fin.value = ''; paintRefs(); refreshStates(); root._save?.(); };
+      if (cfg.mode === 'long' || cfg.mode === 'rhlong') {
+        const host = document.createElement('div'); host.className = 'sc-rmb'; host.style.marginTop = '10px';
+        $('.sc-refs', c).append(host);
+        c._sceneRm = rmSimple(host, { ephemeral: true, key: 'scene', tags: true, imagesOnly: true,
+          field: () => $('textarea', c), own: () => c._files.length, max: cfg.maxImages || 5,
+          hint: 'Изображения и описания карточек только для этой сцены. Общие референсы сверху не добавляются; голос задаётся ниже отдельно.',
+          onChange: () => { paintRefs(); if (c.isConnected) { refreshStates(); if (!root._restoring) root._save?.(); } },
+        });
+      }
       paintRefs();
       if (cfg.clip) {
         $('.sc-split', c).hidden = false;
@@ -8646,13 +8734,13 @@ function makeRefMode(cfg) {
       root._undo = [];
       const refsFiles = () => $$('.ref', imgsEl).map(r => r._file || null);
       root._pushUndo = () => {
-        root._undo.push({ run: root._run, sel: root._sel, refs: refsFiles(), scenes: $$('.sc', root).map(c => ({ libraryVideo: c._libraryVideo || undefined, openingPhoto: c._openingPhoto || undefined, prompt: $('textarea', c).value, sec: +$('input[type=range]', c).value, fresh: !!$('.sc-fresh', c)?.checked, files: [...c._files], dn: { ...c._dn }, old: c._old, tests: [...c._tests], var: c._var || 0 })) });
+        root._undo.push({ run: root._run, sel: root._sel, refs: refsFiles(), scenes: $$('.sc', root).map(c => ({ libraryVideo: c._libraryVideo || undefined, openingPhoto: c._openingPhoto || undefined, prompt: $('textarea', c).value, sec: +$('input[type=range]', c).value, fresh: !!$('.sc-fresh', c)?.checked, files: [...c._files], sceneCards: c._sceneRm?.state() || [], dn: { ...c._dn }, old: c._old, tests: [...c._tests], var: c._var || 0 })) });
         if (root._undo.length > 10) root._undo.shift();
       };
       root._doUndo = async () => {
         const u = root._undo.pop(); if (!u) return;
         $$('.sc', root).forEach(c => c.remove()); root._run = u.run;
-        u.scenes.forEach(x => { addScene(x.prompt, x.sec, x.fresh, x.libraryVideo, x.openingPhoto); const c = $$('.sc', root).pop(); c._files = x.files; c._paint(); c._dn = x.dn; c._old = x.old; c._tests = x.tests; c._paintTests(); c._var = x.var; });
+        u.scenes.forEach(x => { addScene(x.prompt, x.sec, x.fresh, x.libraryVideo, x.openingPhoto); const c = $$('.sc', root).pop(); c._files = x.files; c._sceneRm?.restoreState(x.sceneCards || []); c._paint(); c._dn = x.dn; c._old = x.old; c._tests = x.tests; c._paintTests(); c._var = x.var; });
         const names = a => JSON.stringify(a.map(f => f && f.name));
         if (names(refsFiles()) !== names(u.refs)) { $$('.ref .x', imgsEl).forEach(x => x.click()); for (let i = 0; i < u.refs.length; i++) if (u.refs[i]) await putInto($$('.ref input', imgsEl)[i], u.refs[i]); }
         root._sel = u.sel; recount(); refreshStates(); toast('Действие отменено');
@@ -9060,9 +9148,10 @@ function makeRefMode(cfg) {
             $('.lm-start', root).value = p.start || '0'; $('.lm-vocals', root).checked = !!p.vocals;
             $('.clip-all', card).value = (meta.clip || {}).all || ''; desc.value = (meta.clip || {}).desc || ''; if ((meta.clip || {}).len) $('.clip-len', card).value = meta.clip.len; if ((meta.clip || {}).min) $('.clip-min', card).value = meta.clip.min; if ((meta.clip || {}).cnt) $('.clip-cnt', card).value = meta.clip.cnt;
             sty.value = (meta.clip || {}).style || ''; try { localStorage.setItem('h3-' + cfg.mode + '-all', $('.clip-all', card).value); localStorage.setItem('h3-' + cfg.mode + '-desc', desc.value); localStorage.setItem('h3-' + cfg.mode + '-style', sty.value); } catch {}
-            root._setScenes((p.scenes || []).map(x => ({ prompt: x.prompt, sec: x.sec, fresh: !!x.fresh, tags: x.tags || [], libraryVideo: x.libraryVideo, openingPhoto: x.openingPhoto })));
+            root._setScenes((p.scenes || []).map(x => ({ prompt: x.prompt, sec: x.sec, fresh: !!x.fresh, tags: x.tags || [], sceneCards: x.sceneCards || [], libraryVideo: x.libraryVideo, openingPhoto: x.openingPhoto })));
             const cs = $$('.sc', root);
             for (let i = 0; i < cs.length; i++) {
+              unpackSceneReferenceCards(meta, z, cs[i], i);
               for (const nm of ((meta.simg || {})[i] || [])) if (z[nm]) cs[i]._files.push(mk(nm, 'image/png')); cs[i]._paint();
               const cn = (meta.clips || {})[i];
               if (cs[i]._libraryVideo && cn && z[cn]) {
@@ -9280,7 +9369,9 @@ function makeRefMode(cfg) {
           $$('.rm-auds .slot', root).forEach((sl, i) => { if (sl._file) { const nm = `audio/aud${i}_${safeName(sl._file.name)}`; meta.auds.push({ i, name: nm }); entries.push({ name: nm, blob: sl._file }); } });
           const cs = $$('.sc', root);
           for (let i = 0; i < cs.length; i++) {
-            const c = cs[i]; meta.simg[i] = [];
+            const c = cs[i];
+            await packSceneReferenceCards(meta, entries, c, i);
+            meta.simg[i] = [];
             (c._files || []).forEach((f, j) => { const nm = `scene_images/s${i}_${j}_${safeName(f.name)}`; meta.simg[i].push(nm); entries.push({ name: nm, blob: f }); });
             const d = root._clipOf(c);
             if (d && d.url) { try { const r = await fetch(d.url); if (r.ok) { const nm = `clips/scene${i + 1}.mp4`; meta.clips[i] = nm; entries.push({ name: nm, blob: await r.blob() }); } } catch { /* this scene goes without its clip */ } }
@@ -9309,7 +9400,7 @@ function makeRefMode(cfg) {
             for (const r of meta.refs || []) if (z[r.name]) await putInto($$('.ref input', imgsEl)[r.i], mk(z, r.name, 'image/png'));
             const asl = $$('.rm-auds .slot', root);
             for (const a of meta.auds || []) if (z[a.name] && asl[a.i]) await putInto($('input', asl[a.i]), mk(z, a.name, 'audio/wav'));
-            root._setScenes((p.scenes || []).map(x => ({ prompt: x.prompt, sec: x.sec, fresh: !!x.fresh, tags: x.tags || [], libraryVideo: x.libraryVideo, openingPhoto: x.openingPhoto })));
+            root._setScenes((p.scenes || []).map(x => ({ prompt: x.prompt, sec: x.sec, fresh: !!x.fresh, tags: x.tags || [], sceneCards: x.sceneCards || [], libraryVideo: x.libraryVideo, openingPhoto: x.openingPhoto })));
             const cs = $$('.sc', root);
             for (let i = 0; i < cs.length; i++) {
               for (const nm of ((meta.simg || {})[i] || [])) if (z[nm]) cs[i]._files.push(mk(z, nm, 'image/png')); cs[i]._paint();
@@ -9416,7 +9507,9 @@ function makeRefMode(cfg) {
           $$('.sv-media .slot', root).forEach((sl, i) => { if (sl._file) { const nm = `media/m${i}_${safeName(sl._file.name)}`; meta.media.push({ i, name: nm, kind: sl.closest('.sv-vids') ? 'v' : 'a' }); entries.push({ name: nm, blob: sl._file }); } });
           const cs = $$('.sc', root);
           for (let i = 0; i < cs.length; i++) {
-            const c = cs[i]; meta.simg[i] = [];
+            const c = cs[i];
+            await packSceneReferenceCards(meta, entries, c, i);
+            meta.simg[i] = [];
             c._files.forEach((f, j) => { const nm = `scene_images/s${i}_${j}_${safeName(f.name)}`; meta.simg[i].push(nm); entries.push({ name: nm, blob: f }); });
             if (c._voice) { const nm = `voices/v${i}_${safeName(c._voice.name)}`; meta.svoice[i] = { name: nm, dur: c._voiceDur, text: c._voiceText || '' }; entries.push({ name: nm, blob: c._voice }); }
             const d = root._clipOf(c);
@@ -9459,9 +9552,10 @@ function makeRefMode(cfg) {
             { const sl = $('.rm-auds .slot', root); $('.x', sl)?.click(); if (meta.track && z[meta.track.name]) await putInto($('input', sl), mk(meta.track.name, 'audio/wav')); $(`.lm-snd button[data-s=${meta.track && meta.track.on ? 'own' : 'none'}]`, root)?.click(); }
             all.value = (meta.story || {}).all || ''; if ((meta.story || {}).total) $('.st-total', card).value = meta.story.total; if ((meta.story || {}).len) $('.st-len', card).value = meta.story.len; if ((meta.story || {}).min) $('.st-min', card).value = meta.story.min; if ((meta.story || {}).cnt) $('.st-cnt', card).value = meta.story.cnt;
             try { localStorage.setItem(KEY, all.value); } catch {}
-            root._setScenes((p.scenes || []).map(x => ({ prompt: x.prompt, sec: x.sec, fresh: !!x.fresh, tags: x.tags || [], libraryVideo: x.libraryVideo, openingPhoto: x.openingPhoto })));
+            root._setScenes((p.scenes || []).map(x => ({ prompt: x.prompt, sec: x.sec, fresh: !!x.fresh, tags: x.tags || [], sceneCards: x.sceneCards || [], libraryVideo: x.libraryVideo, openingPhoto: x.openingPhoto })));
             const cs = $$('.sc', root);
             for (let i = 0; i < cs.length; i++) {
+              unpackSceneReferenceCards(meta, z, cs[i], i);
               for (const nm of ((meta.simg || {})[i] || [])) if (z[nm]) cs[i]._files.push(mk(nm, 'image/png')); cs[i]._paint();
               const v = (meta.svoice || {})[i]; if (v && z[v.name]) { cs[i]._voice = mk(v.name, 'audio/wav'); cs[i]._voiceDur = v.dur; cs[i]._voiceText = v.text || ''; cs[i]._voiceUpd && cs[i]._voiceUpd(); }
               const cn = (meta.clips || {})[i];
@@ -9498,9 +9592,16 @@ function makeRefMode(cfg) {
       }
       $('.st-undo', card).onclick = () => { if (root._undo.length) root._doUndo(); else toast('Нечего возвращать'); };
       let pb = null, curKit = null; const setP = f => { if (!pb) { pb = document.createElement('div'); pb.style.cssText = 'display:flex;align-items:center;gap:10px;margin:8px 0;width:100%'; pb.innerHTML = '<div style="flex:1;height:6px;border-radius:3px;background:var(--line-2);overflow:hidden"><i style="display:block;height:100%;width:0;background:var(--accent);transition:width .35s"></i></div><span class="hint" style="min-width:38px;text-align:right">0%</span>'; st.after(pb); agAddStop(pb, () => curKit); } pb.hidden = false; const q = Math.round(Math.max(0, Math.min(1, f)) * 100); $('i', pb).style.width = q + '%'; $('span', pb).textContent = q + '%'; };
-      const ctxBase = async () => { const cards = root._rmCards ? root._rmCards() : [], imgs = await Promise.all($$('label.ref.filled', root).map(r => r._file).filter(Boolean).map(f => fileToDataURL(f))); return { cards, imgs, n: $$('label.ref.filled', root).length }; };
-      const run = async (text, extra, onOut, btn, wantChars) => {   // one Agent call with a progress bar by the amount of text written
-        const { cards, imgs } = await ctxBase();
+      const ctxBase = async scene => {
+        const isolated = sceneHasOwnReferences(scene);
+        const cards = isolated ? scene._sceneRm?.cards() || [] : root._rmCards ? root._rmCards() : [];
+        const references = isolated ? sceneReferenceFiles(scene) : $$('label.ref.filled', root).map(r => r._file).filter(Boolean);
+        const imgs = await Promise.all(references.map(f => fileToDataURL(f)));
+        return { cards, imgs, n: references.length, isolated };
+      };
+      const run = async (text, extra, onOut, btn, wantChars, scene = null) => {   // one Agent call with a progress bar by the amount of text written
+        const { cards, imgs, isolated } = await ctxBase(scene);
+        if (isolated) extra += '\n[У этой сцены собственные референсы: используй только приложенные изображения и перечисленные карточки. Общие герои и референсы других сцен не используются.]';
         const mo = new MutationObserver(() => { const m = /\((\d+) симв/.exec(st.textContent || ''); if (m) setP(0.15 + 0.8 * (1 - Math.exp(-(+m[1]) / wantChars))); else if (/Агент пишет|запуск|загруж/i.test(st.textContent || '')) setP(0.12); }); mo.observe(st, { childList: true, characterData: true, subtree: true });
         setP(0.03);
         const kit = assistKit({ target: 'long', field: () => ({ value: text, dispatchEvent() {} }), dur: () => 30,
@@ -9583,12 +9684,13 @@ function makeRefMode(cfg) {
             + (i > 0 ? ` Предыдущая сцена: «${short(cards[i - 1])}».` : '') + (i < cards.length - 1 && $('textarea', cards[i + 1]).value.trim() ? ` Следующая сцена: «${short(cards[i + 1])}».` : '')
             + ' Бери из сюжета только то, что относится к этой сцене по порядку и смыслу; если в сюжете для этой сцены есть реплика (кто кому что говорит), впиши её ДОСЛОВНО в `<d>[Язык] ...</d>` с эмоцией и интонацией, не пропускай; герои и стиль те же, что в соседних. Ответь ОДНИМ блоком `SCENE 1 | ' + sec + '` и промптом сцены.]';
           st.textContent = `Сцена ${i + 1} (${done + 1} из ${empties.length})…`;
+          if (sceneHasOwnReferences(c) && c._sceneRm?.check()) { st.textContent = c._sceneRm.check(); failed = true; break; }
           const ok = await run(story, extra, async out => {
             const t = out.replace(/```(?:prompt|text)?/gi, '').replace(/```/g, '').trim(), m = /^\s*SCENE\s+\d+\s*\|\s*\d+(?:\.\d+)?\s*(?:\|\s*new)?\s*$/im.exec(t);
             const txt = (m ? t.slice(m.index + m[0].length) : t).replace(/^\s*SCENE\s+\d+\s*\|.*$/gim, '').trim();
             if (!txt) throw new Error('Агент не вернул текст сцены.');
-            $('textarea', c).value = root._cleanPics(txt, (c._files && c._files.length) || undefined); c._last = $('textarea', c).value; $('textarea', c).dispatchEvent(new Event('input', { bubbles: true }));
-          }, bFill, 300);
+            $('textarea', c).value = root._cleanPics(txt, sceneHasOwnReferences(c) ? sceneReferenceFiles(c).length : undefined); c._last = $('textarea', c).value; $('textarea', c).dispatchEvent(new Event('input', { bubbles: true }));
+          }, bFill, 300, c);
           if (!ok) { failed = true; break; } done++;
         }
         bSplit.disabled = bFill.disabled = false; if (root._save && !root._restoring) root._save();
@@ -9753,7 +9855,7 @@ function makeRefMode(cfg) {
     const index = part;
     const scenes = (index === null ? cards : cards.slice(index, index + 1))
       .map(card => ({ card, text: tagged(card) })).filter(s => s.text);
-    const texts = scenes.filter(s => !s.card._files.length).map(s => s.text);
+    const texts = scenes.filter(s => !sceneHasOwnReferences(s.card)).map(s => s.text);
     const numbered = [...texts.join('\n').matchAll(/<(Picture|Video|Subject|Audio)\s+(\d+)>/gi)];
     const maxSlot = (...kinds) => Math.max(0, ...numbered.filter(m => kinds.includes(m[1].toLowerCase())).map(m => +m[2]));
     const picture = maxSlot('picture'), video = maxSlot('video', 'subject'), audio = maxSlot('audio');
@@ -9765,7 +9867,7 @@ function makeRefMode(cfg) {
       return keepSlot || (u.vn > 0 && u.vn <= video) || (u.aud > 0 && u.aud <= audio)
         || texts.some(text => RMODE.mentioned(u.card, text));
     });
-    return { scenes, plan: rmPlan(used), index, ownOnly: scenes.length === 1 && !!scenes[0].card._files.length };
+    return { scenes, plan: rmPlan(used), index, ownOnly: scenes.length === 1 && sceneHasOwnReferences(scenes[0].card) };
   }
   function rmApply(text, used = rmPlan()) {   // @name -> name and a reference definition before the scene text
     if (cfg.swap || !text || !text.includes('@')) return text;
@@ -9790,22 +9892,31 @@ function makeRefMode(cfg) {
     if (cfg.swap) return '';
     const scope = sceneRefs ? rmSceneScope() : null;
     const sc = scope ? scope.scenes.map(s => s.card) : cfg.scenes ? $$('.sc', root) : [null];
+    if (cfg.scenes && root._mode !== 'parts' && sc.some(c => c?._sceneRm?.cards().length)) return 'Для сцен со своим Reference Mode выберите «По частям». Кнопка «Сделать все сцены подряд» обработает их по очереди.';
+    for (const card of sc) {
+      if (!card?._sceneRm || !sceneHasOwnReferences(card)) continue;
+      const error = card._sceneRm.check();
+      if (error) return `Сцена ${$$('.sc', root).indexOf(card) + 1}: ${error}`;
+      const count = sceneReferenceFiles(card).length;
+      const missing = [...$('textarea', card).value.matchAll(/<Picture\s+(\d+)>/gi)].find(match => +match[1] < 1 || +match[1] > count);
+      if (missing) return `Сцена ${$$('.sc', root).indexOf(card) + 1}: в тексте есть <Picture ${missing[1]}>, но у этой сцены изображений: ${count}. Исправьте номер или добавьте нужный референс в сцену.`;
+    }
     const textOf = s => s ? $('textarea', s).value : promptEl().value;
     for (const c of RMODE.cards) {
-      const hit = sc.findIndex(s => RMODE.mentioned(c, textOf(s)));
+      const hit = sc.findIndex(s => !(s?._sceneRm && sceneHasOwnReferences(s)) && RMODE.mentioned(c, textOf(s)));
       if (hit < 0) continue;
       if (!RMB.sel.has(c.id)) return `В тексте есть @${RMODE.tok(c.name)}, но карточка не отмечена в блоке Reference Mode: отметьте её или уберите @`;
-      const ownScene = scope ? sc.find(s => s._files.length && RMODE.mentioned(c, textOf(s))) : sc[hit];
+      const ownScene = scope ? sc.find(s => s._files.length && !s._sceneRm && RMODE.mentioned(c, textOf(s))) : sc[hit];
       if (cfg.scenes && ownScene?._files?.length) return `В сцене ${$$('.sc', root).indexOf(ownScene) + 1} загружены свои референсы: в ней карточки Reference Mode не подаются. Уберите свои изображения сцены или @${RMODE.tok(c.name)}`;
     }
-    const used = scope ? scope.plan : rmUsed(); let n = 0, a = $$('.rm-auds .slot', root).filter(x => x._file).length;
+    const used = scope ? scope.plan : rmUsed(); let n = 0, a = scope?.ownOnly ? 0 : $$('.rm-auds .slot', root).filter(x => x._file).length;
     for (const u of used) {
       if (u.ent.failed) return `Не удалось загрузить изображения карточки «${u.card.name}»: откройте раздел Reference Mode и сохраните её заново`;
       if (!u.ent.ok) return `Изображения карточки «${u.card.name}» ещё загружаются: нажмите ещё раз через секунду`;
       if (!(scope ? u.vid : rmRef && u.ent.vid)) n += u.ent.imgs.length; if (u.ent.voice && rmVoice) a++;
     }
     const own = scope?.ownOnly
-      ? scope.scenes[0].card._files.length : $$('.ref.filled', imgsEl).length;
+      ? sceneReferenceFiles(scope.scenes[0].card).length : $$('.ref.filled', imgsEl).length;
     if (own + n > (cfg.maxImages || 5)) return `Референсов не больше ${cfg.maxImages || 5}, а сейчас ${own + n}: своих изображений ${own} и ${n} из героев Reference Mode (герои тоже считаются референсами). Уберите лишние картинки или выключите галочки у изображений в карточках героев`;
     if (a > 3) return 'Аудио-образцов не больше 3: уберите лишний голос или свой образец';
     if (!cfg.scenes && !cfg.kind && a > 1 && cfg.mode === 'actor') return 'В Актёрской игре один образец голоса: уберите свой образец или голос карточки';
@@ -9944,7 +10055,7 @@ function makeRefMode(cfg) {
               if (!clip.url) throw new Error('Видео предыдущей сцены недоступно. Верните его в Библиотеку или смените план.');
               previousLibraryClip = clip;
               if (!cfg.rh) {
-                continuationRefs = all[k]._files.length ? [...all[k]._files]
+                continuationRefs = sceneHasOwnReferences(all[k]) ? sceneReferenceFiles(all[k])
                   : [...$$('.ref', imgsEl).map(r => r._file).filter(Boolean), ...plan.filter(u => !u.vid).flatMap(u => u.ent.imgs)];
                 if (continuationRefs.length >= 5) throw new Error('Чтобы добавить последний кадр предыдущего видео, оставьте в этой сцене не больше четырёх изображений.');
                 continuationFrame = await readLastFrameFile(clip.url);
@@ -9969,7 +10080,9 @@ function makeRefMode(cfg) {
           const cards = $$('.sc', root), index = root._lastTag?.k;
           fd.append('preview', $('.lm-prev', root)?.checked === false ? '0' : '1');
           fd.append('scenes', JSON.stringify(sceneList().map((scene, i) => {
-            let prompt = !scope || scope.index === null || scope.index === i ? rmApply(scene.prompt, plan) : scene.prompt;
+            let prompt = !scope || scope.index === null || scope.index === i
+              ? sceneHasOwnReferences(cards[i]) ? (cards[i]._sceneRm?.apply(scene.prompt) || scene.prompt) : rmApply(scene.prompt, plan)
+              : scene.prompt;
             if (continuationFrame && i === index) {
               const picture = continuationRefs.length;
               prompt = `Start from the last frame of the previous shot shown in <Picture ${picture}>. ` + prompt;
@@ -9980,7 +10093,7 @@ function makeRefMode(cfg) {
               || (!cfg.rh && !!cards[i - 1]?._libraryVideo) || (!!continuationFrame && i === index) };
           })));
           cards.forEach((c, i) => {
-            const refs = continuationFrame && i === index ? continuationRefs : c._files;
+            const refs = continuationFrame && i === index ? continuationRefs : sceneReferenceFiles(c);
             refs.forEach((f, j) => fd.append(`simg${i}_${j}`, f));
             if (c._voice && !trackGen()) fd.append(`svoice${i}`, c._voice, c._voice.name);
             (c._samp || []).forEach((x, j) => {
@@ -10016,8 +10129,8 @@ function makeRefMode(cfg) {
         const imgF = scope?.ownOnly ? [] : $$('.ref', imgsEl).filter(r => r._file).map(r => r._file);
         plan.filter(u => !u.vid).forEach(u => imgF.push(...u.ent.imgs)); plan.filter(x => x.vid).forEach(x => fd.append('rvid' + (x.vid - 1), x.ent.vid));   // Reference Mode pictures follow the own ones: the same order as <Picture N> in rmApply
         imgF.forEach((f, i) => fd.append('img' + i, f));
-        if (vidsEl) files('.rm-vids .slot').forEach((s, i) => fd.append('vid' + i, s._file));
-        if (cfg.scenes && !cfg.kind && !cfg.clip) { files('.sv-vids .slot').forEach((s, i) => fd.append('uvid' + i, s._file)); if (!trackGen()) files('.sv-auds .slot').forEach((s, i) => fd.append('aref' + i, s._file)); }
+        if (vidsEl && !scope?.ownOnly) files('.rm-vids .slot').forEach((s, i) => fd.append('vid' + i, s._file));
+        if (cfg.scenes && !cfg.kind && !cfg.clip && !scope?.ownOnly) { files('.sv-vids .slot').forEach((s, i) => fd.append('uvid' + i, s._file)); if (!trackGen()) files('.sv-auds .slot').forEach((s, i) => fd.append('aref' + i, s._file)); }
         const audF = (cfg.scenes && !cfg.kind && root._snd !== 'own' ? [] : files('.rm-auds .slot')).map(s => s._file); if (!trackGen()) voices.forEach(f => audF.push(f));   // voices of the cards are not mixed into the own track
         if (songLeadIn && audF[0] && root._snd === 'own') {
           const audioContext = new (window.AudioContext || window.webkitAudioContext)();
@@ -13443,6 +13556,7 @@ async function sendPrompt(blk, to, useRh = false) {
       if (mm) { cur = { sec: +mm[2], fresh: !!mm[3], text: [] }; list.push(cur); } else if (cur) cur.text.push(line); else if (line.trim()) { cur = { sec: 10, text: [line] }; list.push(cur); }
     }
     const clean = t => t.split('\n').filter(l => !/^\s*(overall_soundscape|non_diegetic_music|integrated_multimodal_description)\s*:/i.test(l)).join('\n').trim();
+    L2.root._pushUndo?.();
     L2.root._setScenes(list.map(x => ({ prompt: x.raw ? x.text.join('\n').trim() : clean(x.text.join('\n')), sec: x.sec, fresh: x.fresh })).filter(x => x.prompt));
     if (AG.rm && AG.rm.size) L2.root._rmAdd?.(agRmCards().map(c => c.id));   // the heroes the Agent wrote @name for are ticked in the studio
     for (const f of files) {   // manual images use the free slots; card photos stay in their own group
@@ -14025,7 +14139,7 @@ $('#vwMont').onclick = () => {
   closeViewer();
   window.montageAdd(item.id);
 };
-async function openUpscale(it, file) {   // `file`: any file of the user (not from the Library)
+async function openUpscale(it, file, options = {}) {   // `file`: any file of the user (not from the Library)
   if (!it) return;
   const st = await (await fetch('/api/status')).json();
   const have = (st.modes || []).includes('upscale') && !(st.models || []).some(m => m.role.startsWith('seedvr') && !m.have);
@@ -14118,7 +14232,12 @@ async function openUpscale(it, file) {   // `file`: any file of the user (not fr
         r = j;
       } else r = await postJSON('/api/upscale', { id: it.id, scale: b.dataset.k, method: b.dataset.m || '', engine: b.dataset.e || '', detail, sharp, dlss });
       qAdd(r.prompt_id, 'upscale', it.prompt || 'Увеличение');
-      m.hidden = true; closeViewer(); toast(`Задание в очереди: готовое ${it.kind === 'image' ? 'изображение' : 'видео'} появится в Библиотеке`); goTo('queue');
+      if (options.onDone) onPrompt(r.prompt_id, event => {
+        if (event.type === 'done') { offPrompt(r.prompt_id); options.onDone(event.item); }
+        else if (event.type === 'error' || event.type === 'interrupted') { offPrompt(r.prompt_id); options.onError?.(event); }
+      });
+      m.hidden = true; closeViewer(); toast(`Задание в очереди: готовое ${it.kind === 'image' ? 'изображение' : 'видео'} появится в Библиотеке`);
+      if (!options.stay) goTo('queue');
     } catch (err) { toast(err.message); }
     finally { setGenerating(b, ''); }
   };
@@ -17275,11 +17394,29 @@ applyZoom();
       ? 'Сцены из Видеостудии уже стоят по порядку. Нажмите «Склеить»: готовый ролик появится справа и в Библиотеке.'
       : 'На ленту добавлены только сцены этого проекта.';
   };
-  $('.mt-iup', root).onclick = () => {
+  const upscaleSelected = document.createElement('button');
+  upscaleSelected.type = 'button'; upscaleSelected.className = 'btn mini mt-up-selected';
+  upscaleSelected.textContent = '⬆ Увеличить выбранный клип…';
+  upscaleSelected.title = 'По желанию: увеличить отдельный исходный клип и заменить его на ленте. Общий ролик не увеличивается.';
+  $('.mt-tools', root).append(upscaleSelected);
+  upscaleSelected.onclick = $('.mt-iup', root).onclick = () => {
     const id = MT.ids[MT.sel]; if (!id) { toast('Сначала нажмите на клип на ленте'); return; }
     const u = get(id); if (!u) return;
-    MT.upSnap = new Set(LIB.map(x => x.id));
-    if (id.startsWith('up:')) openUpscale({ kind: 'video', res: u.res, len: u.len, id }, u.file); else openUpscale(u);
+    const index = MT.sel, key = orderKey(), project = MT.project?.id || null;
+    const options = { stay: true, onDone: item => {
+      if (!item?.id) return;
+      if (!byId(item.id)) addToLib(item);
+      if ((MT.project?.id || null) !== project || MT.ids[index] !== id || orderKey() !== key) {
+        toast('Клип увеличен и сохранён в Библиотеке. Монтаж изменился: автоматическая замена отменена.'); return;
+      }
+      if (MT.busy) { toast('Клип увеличен и сохранён в Библиотеке. Дождитесь экспорта, затем добавьте его на ленту.'); return; }
+      MT.projectInputs ||= new Set(); MT.projectInputs.add(item.id);
+      if (!MT.pool.includes(item.id)) MT.pool.push(item.id);
+      MT.ids[index] = item.id;
+      render();
+      $('.mt-status', root).textContent = `Клип ${index + 1} заменён увеличенной версией. Обрезка, цвет и звук сохранены. Исходный файл остался в Библиотеке.`;
+    } };
+    if (id.startsWith('up:')) openUpscale({ kind: 'video', res: u.res, len: u.len, id }, u.file, options); else openUpscale(u, undefined, options);
   };
   $('.mt-pc', root).onclick = () => $('.mt-file', root).click();
   $('.mt-file', root).onchange = async e => {
@@ -17566,9 +17703,8 @@ applyZoom();
   function showDone(item, save = null) {
     const st = $('.mt-status', root), v = $('.mt-res', root);
     v.src = item.url; v.muted = true; MT.res = true; showMode('res');
-    st.innerHTML = 'Видео готово, оно лежит в Библиотеке. <button class="btn pri" id="mtSave" type="button" style="padding:4px 12px;font-size:12px" title="Сохранить готовый ролик целиком на компьютер">Сохранить на компьютер</button> <button class="btn" id="mtUp" type="button" style="padding:4px 12px;font-size:12px" title="Увеличить разрешение (долго)">Увеличить</button>';
+    st.innerHTML = 'Видео готово, оно лежит в Библиотеке. <button class="btn pri" id="mtSave" type="button" style="padding:4px 12px;font-size:12px" title="Сохранить готовый ролик целиком на компьютер">Сохранить на компьютер</button>';
     $('#mtSave', root).onclick = () => saveItems([byId(item.id) || normItem(item)]);
-    $('#mtUp', root).onclick = () => openUpscale(byId(item.id) || normItem(item));
     if (save) {
       if (save.dir) { const d = new Date(), z = n => String(n).padStart(2, '0'); fetch('/api/export_to', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: item.id, dir: save.dir, name: `Монтаж_${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}_${z(d.getHours())}-${z(d.getMinutes())}.mp4` }) }).then(x => x.json()).then(j => toast(j.ok ? 'Сохранено: ' + j.path : (j.error || 'Не удалось сохранить'))).catch(() => toast('Не удалось сохранить')); }
       else saveItems([byId(item.id) || normItem(item)]);
@@ -17617,11 +17753,11 @@ applyZoom();
     else joinNow(ids, durs, starts, job);
   }
   const askMontageSave = () => {
-    if (MT.ids.length < 2) { $('.mt-status', root).textContent = 'Добавьте хотя бы два клипа на ленту'; return; }
+    if (!MT.ids.length) { $('.mt-status', root).textContent = 'Добавьте видео на ленту'; return; }
     let m = $('#mtSaveDlg'); if (!m) { m = document.createElement('div'); m.className = 'modal'; m.id = 'mtSaveDlg'; document.body.append(m); }
     m.hidden = false;
     m.innerHTML = `<div class="box" style="padding:20px;max-width:420px"><div class="card-h"><h3>Сохранить видео</h3></div>
-      <div class="hint" style="margin:0 0 10px">Файл MP4. Размер берётся по первому клипу на ленте: чтобы ролик был крупнее, увеличьте клипы кнопкой «Увеличить этот клип…».</div>
+      <div class="hint" style="margin:0 0 10px">Сохранить монтаж в MP4. Разрешение берётся по первому клипу на ленте. Можно сохранить и один клип, включая обрезку, цвет и звук.</div>
       <label class="rl-chips" style="display:flex;gap:8px;margin:6px 0"><input type="radio" name="mtAud" value="1" checked> Со звуком (клипы, музыка, дорожки звука)</label>
       <label class="rl-chips" style="display:flex;gap:8px;margin:6px 0"><input type="radio" name="mtAud" value="0"> Без звука</label>
       <div class="hint" style="margin:10px 0 4px">Куда сохранить на компьютер</div>
@@ -17632,7 +17768,7 @@ applyZoom();
     $('#mtDirPick', m).onclick = async () => { if (!window.pywebview?.api?.pick_folder) { toast('Впишите путь к папке вручную'); return; } const p = await window.pywebview.api.pick_folder($('#mtDir', m).value); if (p) $('#mtDir', m).value = p; };
     $('[data-n]', m).onclick = () => { m.hidden = true; };
     $('[data-y]', m).onclick = () => {
-      if (MT.ids.length < 2) { m.hidden = true; $('.mt-status', root).textContent = 'Добавьте хотя бы два клипа на ленту'; return; }
+      if (!MT.ids.length) { m.hidden = true; $('.mt-status', root).textContent = 'Добавьте видео на ленту'; return; }
       const save = { noAudio: $('input[name=mtAud]:checked', m).value === '0', quality: $('#mtQual', m).value, dir: $('#mtDir', m).value.trim() };
       localStorage.setItem('h3-mt-savedir', save.dir); m.hidden = true;
       montageQueue.push(montageSnapshot(save));
@@ -17643,7 +17779,7 @@ applyZoom();
   async function joinNow(ids, durs, starts, job, ffo) {
     const st = $('.mt-status', root);
     if (MT.busy && !MT.chaining) return;
-    if (ids.length < 2) { st.textContent = 'Добавьте хотя бы два клипа'; return; }
+    if (!ids.length) { st.textContent = 'Добавьте видео на ленту'; return; }
     const { key, save, music, atr, mute, project, total, uploaded } = job;
     const noAudio = !!save?.noAudio;
     MT.busy = true; MT.joining = true; paintMontageQueue(); st.textContent = 'Отправляем клипы в ComfyUI…'; pipePaint();
@@ -17697,7 +17833,7 @@ applyZoom();
     const st = $('.mt-status', root);
     if (MT.upBusy) { MT.cancel = true; st.textContent = 'Останавливаем…'; if (MT.curPrompt) fetch('/api/interrupt', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt_id: MT.curPrompt }) }); return; }
     if (MT.busy) return;
-    if (MT.ids.length < 2) { st.textContent = 'Добавьте хотя бы два клипа'; return; }
+    if (!job.ids.length) { st.textContent = 'Добавьте видео на ленту'; return; }
     const { ids, durs, starts, looks: looksNow, col, grain, detail, sharp, uploaded } = job;
     const doUp = eng !== 'none', out = [];
     const sourceFile = id => id.startsWith('up:') ? uploaded[id.slice(3)] : null;
@@ -18473,14 +18609,15 @@ window.agPull = async view => {
       const fake = { set textContent(v) { v = String(v); if (/^(Агент не|Агент задал|Агент выключен|Напишите)/.test(v)) toast(v); else label.textContent = v.length > 28 ? 'Агент пишет…' : v; } };
       b.classList.add('busy');
       const bar = agBarOf(b); bar.set(0); bar.show(); bar.onStop(() => kit.stop?.());
+      const secs = $$('.sc input[type=range]', root).map(r => +r.value);
       const kit = assistKit({ target: t, field: () => ({ value: idea, dispatchEvent() {} }), progress: bar.set,
-        ctx: () => ({ long: { sound: view === 'long' ? root._snd : 'none', secs: [] }, refmodes: cards.length ? cards.map(c => ({ name: RMODE.tok(c.name), type: c.type, what: c.what, features: c.features, voice: !!c.voice })) : undefined }),
+        ctx: () => ({ long: { sound: view === 'long' ? root._snd : 'none', secs }, refmodes: cards.length ? cards.map(c => ({ name: RMODE.tok(c.name), type: c.type, what: c.what, features: c.features, voice: !!c.voice })) : undefined }),
         images: async () => Promise.all($$('label.ref.filled', root).map(r => r._file).filter(Boolean).map(f => fileToDataURL(f))),
         apply: async out => { const blk = document.createElement('div'); blk.innerHTML = '<pre></pre>'; $('pre', blk).textContent = noRoles(out); await sendPrompt(blk, PAGE[view] === 'actionsc' && view !== 'rhactionsc' ? view : view); } }, b, fake);
       const ok = await kit.run();
       b.classList.remove('busy'); label.textContent = orig; setTimeout(bar.hide, ok ? 600 : 0);
       if (kit.stopped) toast('Агент остановлен');
-      if (ok) toast('Сцены заполнены: проверьте их и запускайте');
+      if (ok) toast('Сцены заполнены: проверьте их и запускайте. Если не понравилось — «↶ Отменить действие»');
       return;
     }
     if (b.disabled) return;
@@ -18532,6 +18669,9 @@ window.agPull = async view => {
     krea: '.kr-prompt', qwen: '.qw-prompt', inpaint: '.ip-prompt', rhrefs: '.rm-prompt', rhaction: '.rm-prompt', rhactionsc: '.lm-scenes', rhlong: '.lm-scenes', icons: '.ic-prompt', tgsticker: '.ic-prompt' };
   const agPlace = () => Object.keys(NAMES).forEach(v => {
     const root = $(`#view-${v}`), f = root && $(FIELD[v], root), card = f && f.closest('.card'); if (!card) return;
+    // Studio has dedicated story and scene rewrite controls; never add the generic Agent button.
+    if (v === 'long' || v === 'rhlong') { $$('.card-h .ag-open', card).forEach(button => button.remove()); return; }
+    if (SCENES.includes(v) && $('.story-card, .clip-box', root)) return;
     const h = $('.card-h', card) || card; if ($('.ag-open', card)) return;
     const b = document.createElement('button'); b.type = 'button'; b.className = 'btn ag-open'; b.dataset.v = v; b.innerHTML = `${navIcon('agent')}<span>${v === 'icons' ? 'Помочь с промптом' : 'Агент'}</span>`;
     b.title = 'Агент перепишет ваш текст в поле в готовый промпт под этот раздел (без перехода в другой раздел)';
@@ -18643,14 +18783,40 @@ function rmPickCards(sel, onChange, { imagesOnly = false } = {}) {
   };
 }
 
+function sceneHasOwnReferences(card) {
+  return !!(card?._files?.length || card?._sceneRm?.cards().length);
+}
+function sceneReferenceFiles(card) {
+  return [...(card?._files || []), ...(card?._sceneRm?.files() || [])];
+}
+async function packSceneReferenceCards(meta, entries, card, index) {
+  if (!card._sceneRm) return;
+  const rows = await card._sceneRm.snapshot();
+  meta.sceneCards ||= {};
+  meta.sceneCards[index] = rows.map((row, k) => ({ card: row.card, files: row.files.map((file, j) => {
+    const name = `scene_cards/s${index}_${k}_${j}_${file.name.replace(/[\\/:*?"<>|]+/g, '_')}`;
+    entries.push({ name, blob: file });
+    return { name, original: file.name, type: file.type };
+  }) }));
+}
+function unpackSceneReferenceCards(meta, archive, card, index) {
+  const saved = meta.sceneCards?.[index];
+  if (!saved || !card._sceneRm) return;
+  card._sceneRm.restore(saved.map(row => ({ card: row.card, files: row.files.map(file => {
+    if (!archive[file.name]) throw new Error('В проекте отсутствует изображение карточки этой сцены.');
+    return new File([archive[file.name]], file.original, { type: file.type || mimeByName(file.name) });
+  }) })));
+}
 function rmSimple(host, o) {
   const sel = new Set(), hid = new Set(), cache = {}, KEY = 'h3-rm-sel-' + o.key, HKEY = 'h3-rm-hid-' + o.key;
   const restored = new Map();
   const cardsOf = () => [...new Map([...RMODE.cards.map(c => [c.id, c]), ...restored]).values()];
   const getCard = id => restored.get(id) || RMODE.get(id);
-  try { JSON.parse(localStorage.getItem(KEY) || '[]').forEach(x => sel.add(x)); } catch { /* none saved */ }
-  try { JSON.parse(localStorage.getItem(HKEY) || '[]').forEach(x => hid.add(x)); } catch { /* none hidden */ }
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify([...sel])); localStorage.setItem(HKEY, JSON.stringify([...hid])); } catch { /* not saved */ } };
+  if (!o.ephemeral) {
+    try { JSON.parse(localStorage.getItem(KEY) || '[]').forEach(x => sel.add(x)); } catch { /* none saved */ }
+    try { JSON.parse(localStorage.getItem(HKEY) || '[]').forEach(x => hid.add(x)); } catch { /* none hidden */ }
+  }
+  const save = () => { if (o.ephemeral) return; try { localStorage.setItem(KEY, JSON.stringify([...sel])); localStorage.setItem(HKEY, JSON.stringify([...hid])); } catch { /* not saved */ } };
   const ent = id => {
     const c = getCard(id); if (!c) return null;
     const key = RMODE.key(c); let e = cache[id]; if (e && e.key === key) return e;
@@ -18696,7 +18862,7 @@ function rmSimple(host, o) {
     if (RMODE.loaded) sel.forEach(id => { if (!getCard(id)) sel.delete(id); });
     host.innerHTML = `<div class="rmb-h"><b>Reference Mode</b><span class="hint">${o.hint}</span><button class="btn mini rmb-add" type="button">+ Добавить Reference Mode</button></div>`
       + (cardsOf().filter(c => sel.has(c.id)).length ? `<div class="rmb-list">${cardsOf().filter(c => sel.has(c.id)).map(c => { const t = c.images.find(i => i.on) || c.images[0];
-        return `<span class="rmb-chip${sel.has(c.id) ? ' on' : ''}" data-id="${c.id}"><button type="button" class="rmb-pick" title="Отметить карточку"><span class="rmb-th">${t ? `<img src="${t.url}" alt="">` : ''}</span><span><b>${esc(c.name)}</b><small>${c.images.filter(i => i.on).length} изобр.${c.voice ? ' · голос' : ''}</small></span></button><button type="button" class="rmb-at" title="Вставить @${esc(RMODE.tok(c.name))} в промпт">@</button><button type="button" class="rmb-x" title="Убрать карточку из этого раздела (её можно добавить снова кнопкой «+ Добавить Reference Mode»)">✕</button></span>`; }).join('')}</div>`
+        return `<span class="rmb-chip${sel.has(c.id) ? ' on' : ''}" data-id="${c.id}"><button type="button" class="rmb-pick" title="Отметить карточку"><span class="rmb-th">${t ? `<img src="${t.url}" alt="">` : ''}</span><span><b>${esc(c.name)}</b><small>${c.images.filter(i => i.on).length} изобр.${c.voice && !o.imagesOnly ? ' · голос' : ''}</small></span></button><button type="button" class="rmb-at" title="Вставить @${esc(RMODE.tok(c.name))} в промпт">@</button><button type="button" class="rmb-x" title="Убрать карточку из этого раздела (её можно добавить снова кнопкой «+ Добавить Reference Mode»)">✕</button></span>`; }).join('')}</div>`
         : '<div class="hint">Пока никого не добавлено. Нажмите «+ Добавить Reference Mode» и выберите героя (карточки создаются в разделе Reference Mode).</div>');
     o.onChange?.();
   }
@@ -18713,9 +18879,11 @@ function rmSimple(host, o) {
     save();
     paint();
   };
-  RMODE.onChange(() => { sel.forEach(id => ent(id)); paint(); });
+  RMODE.onChange(() => { if (o.ephemeral && !host.isConnected) return; sel.forEach(id => ent(id)); paint(); });
   sel.forEach(id => ent(id)); paint();
   return { apply, files, vids, check, cards: () => cardsOf().filter(c => sel.has(c.id)),
+    state: () => cardsOf().filter(c => sel.has(c.id)).map(c => JSON.parse(JSON.stringify(c))),
+    restoreState: cards => { sel.clear(); restored.clear(); for (const c of cards || []) { restored.set(c.id, c); delete cache[c.id]; sel.add(c.id); ent(c.id); } paint(); },
     snapshot: async () => { const list = used(); await Promise.all(list.map(x => x.ent.ready)); if (list.some(x => x.ent.failed)) throw new Error('Не удалось сохранить фотографии карточки.'); return list.map(x => ({card: {...x.card, images: []}, files: x.ent.imgs})); },
     restore: rows => { sel.clear(); for (const [id, c] of restored) { c.images.forEach(i => URL.revokeObjectURL(i.url)); delete cache[id]; } restored.clear(); for (const row of rows || []) { const c = {...row.card, images: (row.files || []).map(file => ({file: file.name, url: URL.createObjectURL(file), on: true}))}; restored.set(c.id, c); delete cache[c.id]; sel.add(c.id); ent(c.id); } save(); paint(); }
   };
@@ -20422,7 +20590,8 @@ window.needs = (() => {
       <div class="card"><div class="card-h"><h3>Промпт</h3></div>
         <div class="v-outs"><textarea class="v-out" style="min-height:320px;width:100%" placeholder="Здесь появится промпт"></textarea></div>
         <div class="hint v-run" style="margin-top:8px;white-space:pre-wrap"></div>
-        <div class="v-single" style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px"><button type="button" class="btn v-copy">Скопировать</button></div></div>
+        <div class="v-single" style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px"><button type="button" class="btn v-copy">Скопировать</button></div>
+        <div style="margin-top:10px"><button type="button" class="btn pri v-to-studio" disabled>Перенести в видеостудию</button><p class="hint">Каждый промпт станет отдельной сценой. Перед переносом можно выбрать проект.</p></div></div>
       <button type="button" class="btn pri big v-go" disabled style="width:100%">Получить промпт</button>
       <button type="button" class="btn big v-stop" style="width:100%;margin-top:10px" hidden>Остановить генерацию</button>
       <div class="pb big v-mbar" style="margin-top:10px" hidden><i></i></div>
@@ -20442,6 +20611,7 @@ window.needs = (() => {
   };
   const same = (a, b) => a.replace(/\//g, '\\').toLowerCase() === b.replace(/\//g, '\\').toLowerCase();
   const paint = () => {
+    q('.v-to-studio').disabled = !!job || !!q('.v-to-studio').dataset.busy || !$$('.v-out', root).some(o => o.value.trim());
     $$('.seg[data-k]', root).forEach(g => $$('button', g).forEach(b => b.classList.toggle('on', b.dataset.v === S[g.dataset.k])));
     const m = st?.models?.[S.model], d = st?.dl || {}, run = d.state === 'running', gb = n => (n / 1e9).toFixed(2);
     const nodeOk = !!st && (st.node || st.files), ready = !!m?.ready;
@@ -20548,6 +20718,7 @@ window.needs = (() => {
     paint();
   };
   const outputs = parts => {   // one prompt: the single field; several parts: a field with its own buttons for every part
+    kept = parts;
     const many = parts.length > 1;
     q('.v-single').style.display = many ? 'none' : 'flex';
     q('.v-outs').innerHTML = !many ? '<textarea class="v-out" style="min-height:320px;width:100%" placeholder="Здесь появится промпт"></textarea>'
@@ -20581,7 +20752,45 @@ window.needs = (() => {
     } catch (err) { if (my === runNo) stop('Не получилось: ' + err.message + '\nЕсли непонятно, нажмите «Отчёт для разработчика».'); }
   };
   q('.v-mdir').oninput = () => paint();
-  root.addEventListener('input', e => { if (e.target.matches('.v-out, .v-notes')) saveSoon(); });
+  root.addEventListener('input', e => { if (e.target.matches('.v-out, .v-notes')) { saveSoon(); paint(); } });
+  q('.v-to-studio').onclick = async () => {
+    if (q('.v-to-studio').dataset.busy) return;
+    const texts = $$('.v-out', root).map(o => o.value);
+    if (job) return;
+    if (!texts.length || texts.some(t => !t.trim())) return toast('Дождитесь всех промптов или заполните пустые части перед переносом.');
+    if (texts.length > 80) return toast('Видеостудия поддерживает до 80 сцен в одном проекте.');
+    const scenes = texts.map((prompt, i) => {
+      const p = kept[i];
+      return { prompt, sec: Math.min(15, Math.max(4, Math.round(p && p[1] > p[0] ? p[1] - p[0] : 15))) };
+    });
+    const studio = $('#view-long');
+    const button = q('.v-to-studio'); button.dataset.busy = '1'; button.disabled = true;
+    try {
+      const destination = await new Promise(resolve => {
+        const dialog = document.createElement('dialog'); dialog.className = 'studio-title-dialog';
+        dialog.innerHTML = '<form method="dialog"><h2>Перенести в видеостудию</h2><p class="v-transfer-count"></p>'
+          + '<div class="field"><label>Куда перенести<select class="app-sel v-destination" aria-label="Проект Видеостудии"></select></label></div>'
+          + '<p class="hint">В существующем проекте сцены добавятся в конец. Проект из файла сначала откройте в Видеостудии. Генерация автоматически не запускается.</p>'
+          + '<p class="hint v-duration-note"></p><div class="studio-picker-actions"><button class="btn pri" value="transfer">Продолжить</button><button class="btn" value="cancel">Отмена</button></div></form>';
+        $('.v-transfer-count', dialog).textContent = `Будет добавлено сцен: ${scenes.length}. Тексты и порядок сохранятся.`;
+        $('.v-duration-note', dialog).textContent = 'Длительность каждой сцены — по длине части, с округлением до секунды, от 4 до 15 секунд.';
+        const select = $('.v-destination', dialog);
+        select.append(new Option('Создать новый проект…', ''));
+        for (const p of studio._videoPromptProjects()) select.append(new Option(p.studioProject.name + (p.run === studio._run ? ' (открыт сейчас)' : ''), p.run));
+        dialog.addEventListener('close', () => { resolve(dialog.returnValue === 'transfer' ? { run: select.value } : null); dialog.remove(); }, { once: true });
+        document.body.append(dialog); dialog.showModal();
+      });
+      if (!destination) return;
+      if (!destination.run) {
+        const project = await newWorkspaceProject();
+        if (!project) return;
+        destination.project = project;
+      }
+      await studio._importVideoPrompts(scenes, destination);
+      toast(`Перенесено сцен: ${scenes.length}. Добавьте референсы при необходимости и проверьте сцены перед генерацией.`);
+    } catch (err) { toast(err.message || 'Не удалось перенести сцены.'); }
+    finally { delete button.dataset.busy; paint(); }
+  };
   q('.v-prev').onloadedmetadata = () => { dur = isFinite(q('.v-prev').duration) ? q('.v-prev').duration : 0; paint(); };
   let frameTask, frames = [];
   function clearFrames() {
@@ -20805,13 +21014,17 @@ window.needs = (() => {
       const audio = v._referencePromptAudio?.() || all('.rm-auds .slot.filled', v).map(slot => slot._file).filter(Boolean);
       r.audio = audio.map(file => ({ src: '', audioName: file.name }));
     }
-    const sc = ta.closest('.sc'); if (sc && sc._files && sc._files.length) r.image = sc._files.map(f => ({ src: urlOf(f) }));   // a scene with its own references
-    if (v._rmCards && v._rmCards().length) { r.any.image = r.any.video = r.any.audio = 1; }   // heroes of Reference Mode add numbers of their own
+    const sc = ta.closest('.sc');
+    if (sceneHasOwnReferences(sc)) {
+      r.image = sceneReferenceFiles(sc).map(f => ({ src: urlOf(f) })); r.video = []; r.audio = []; r.any = {};
+    } else if (v._rmCards && v._rmCards().length) { r.any.image = r.any.video = r.any.audio = 1; }
     return r;
   }
   const escRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   function selectedCards(ta) {
     const view = ta.closest('.view');
+    const scene = ta.closest('.sc');
+    if (sceneHasOwnReferences(scene)) return scene._sceneRm?.cards() || [];
     if (view?._promptReferenceCards) return view._promptReferenceCards();
     if (ta.id === 'lPrompt') return lRm?.cards() || [];
     return view?._rmCards?.() || [];

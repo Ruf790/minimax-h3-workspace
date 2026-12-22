@@ -79,7 +79,7 @@ async def inspect(state, steps, realism, model=None, styles=False, sampler='cust
         status, result = await state.comfy_json("GET", "/object_info/" + cls)
         return cls, result.get(cls) if status == 200 and isinstance(result, dict) else None
     try:
-        infos = dict(await asyncio.gather(*(one(cls) for cls in classes | {"SolAttnPatch"})))
+        infos = dict(await asyncio.gather(*(one(cls) for cls in classes | {"BlockSparseAttention", "SolAttnPatch"})))
     except Exception:
         raise web.HTTPServiceUnavailable(text="ComfyUI не отвечает. Запустите его и нажмите «Проверить снова».")
     names, files = {}, []
@@ -101,13 +101,27 @@ async def inspect(state, steps, realism, model=None, styles=False, sampler='cust
         files.append({**spec, "role": role, "title": labels[role], "have": bool(found), 'selected': found,
                       'options': compatible(role, options, spec), 'required': True})
     missing = sorted(cls for cls in classes if not infos.get(cls))
-    sol_schema = (((infos.get("SolAttnPatch") or {}).get("input") or {}).get("required") or {})
-    sol = {}
-    for name, entry in sol_schema.items():
-        opts = entry[1] if len(entry) > 1 and isinstance(entry[1], dict) else {}
-        if "default" in opts:
-            sol[name] = opts["default"]
-    if infos.get("SolAttnPatch"):
+    sol = None
+    if infos.get("BlockSparseAttention"):
+        sol = {
+            "class_type": "BlockSparseAttention",
+            "selection": "sol-attn",
+            "selection.tau": 1.3,
+            "start_percent": 0.0,
+            "end_percent": 1.0,
+            "dense_blocks": "",
+            "min_tokens": 4096,
+            "extra_tokens": 256,
+            "sink_conditioning": "exact_kv_and_rows",
+            "verbose": False,
+        }
+    elif infos.get("SolAttnPatch"):
+        sol_schema = (((infos.get("SolAttnPatch") or {}).get("input") or {}).get("required") or {})
+        sol = {"class_type": "SolAttnPatch"}
+        for name, entry in sol_schema.items():
+            opts = entry[1] if len(entry) > 1 and isinstance(entry[1], dict) else {}
+            if "default" in opts:
+                sol[name] = opts["default"]
         sol.update(tau=1.3, start_percent=0.0, end_percent=1.0, min_tokens=4096,
                    int8_qk=False, int8_pv=False, sink_conditioning="exact_kv_and_rows")
     model_options = (((infos.get('UNETLoader') or {}).get('input') or {}).get('required') or {}).get('unet_name', [[]])[0]
@@ -121,7 +135,7 @@ async def inspect(state, steps, realism, model=None, styles=False, sampler='cust
             "ready": not missing and all(f["have"] for f in files), "steps": steps, "realism": realism,
             'nodes': [{'title': 'Встроенные ноды ComfyUI', 'have': not missing, 'missing': missing,
                        'description': 'Загрузка моделей, генерация, обработка звука и сохранение видео. Отдельные пакеты не нужны.'}],
-            "sol": sol if infos.get("SolAttnPatch") else None}
+            "sol": sol}
 
 
 def compatible(role, options, spec):
@@ -317,7 +331,22 @@ def graph(names, prompt, width, height, seconds, seed, steps=4, first=None, last
         g['25'] = {'class_type': 'LoraLoaderModelOnly', 'inputs': {'model': upstream, 'lora_name': names['afterlight'], 'strength_model': .30}}
         g['3']['inputs']['model'] = ['25', 0]
     if sol is not None:
-        g["18"] = {"class_type": "SolAttnPatch", "inputs": {**sol, "model": ["3", 0]}}
+        sol_inputs = dict(sol)
+        cls = sol_inputs.pop("class_type", "BlockSparseAttention")
+        if cls == "BlockSparseAttention" and "selection" not in sol_inputs:
+            tau = sol_inputs.pop("tau", 1.3)
+            sol_inputs = {
+                "selection": "sol-attn",
+                "selection.tau": tau,
+                "start_percent": sol_inputs.get("start_percent", 0.0),
+                "end_percent": sol_inputs.get("end_percent", 1.0),
+                "dense_blocks": sol_inputs.get("dense_blocks", ""),
+                "min_tokens": sol_inputs.get("min_tokens", 4096),
+                "extra_tokens": sol_inputs.get("extra_tokens", 256),
+                "sink_conditioning": sol_inputs.get("sink_conditioning", "exact_kv_and_rows"),
+                "verbose": sol_inputs.get("verbose", False),
+            }
+        g["18"] = {"class_type": cls, "inputs": {**sol_inputs, "model": ["3", 0]}}
         g["11"]["inputs"]["model"] = ["18", 0]
     for slot, nid, filename in (("first_frame", 20, first), ("last_frame", 22, last)):
         if filename:

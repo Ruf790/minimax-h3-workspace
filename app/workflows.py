@@ -698,6 +698,17 @@ def montage_graph(names, sizes, cuts=None, timing=None, music=None, starts=None,
     g["S"] = {"class_type": "SaveVideo", "inputs": {"video": ["C", 0], "filename_prefix": "H3Workspace/montage",
                                                     "format": "auto", "codec": "auto"}}
     stages.update({"C": "decode", "S": "save"})
+    if len(names) == 1:
+        source = ins["videos.video0"]
+        soundtrack = g["C"]["inputs"].get("complete_audio")
+        if soundtrack:
+            g["ONE"] = {"class_type": "GetVideoComponents", "inputs": {"video": source}}
+            g["OUT"] = {"class_type": "CreateVideo", "inputs": {"images": ["ONE", 0], "fps": ["ONE", 2], "audio": soundtrack}}
+            stages.update({"ONE": "encode", "OUT": "decode"})
+            source = ["OUT", 0]
+        g["S"]["inputs"]["video"] = source
+        del g["C"]
+        stages.pop("C", None)
     return g, stages
 
 
