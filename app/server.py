@@ -962,11 +962,15 @@ class App:
             job["t_exec"] = asyncio.get_event_loop().time()
             await self.send_stage(job, "load")
         elif t == "executing" and d.get("node"):
-            stage = job["stages"].get(d["node"])
+            # a loop runs copies of its nodes under new ids; ComfyUI tells which node of the workflow each one stands for
+            if d.get("display_node"):
+                job.setdefault("shown", {})[str(d["node"])] = str(d["display_node"])
+            stage = job["stages"].get(d["node"]) or job["stages"].get(str(d.get("display_node")))
             if stage:
                 await self.send_stage(job, stage, node=d["node"])
         elif t == "progress":
-            stage = job["stages"].get(str(d.get("node")), job.get("stage"))
+            node = str(d.get("node"))
+            stage = job["stages"].get(node) or job["stages"].get(job.get("shown", {}).get(node), job.get("stage"))
             if stage in ("sample", "sample2"):
                 await self.send_stage(job, stage, d.get("value"), d.get("max"), node=str(d.get("node")))
         elif t == "execution_success":
