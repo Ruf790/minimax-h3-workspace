@@ -405,6 +405,8 @@ class Installer:
         for i, m in enumerate(missing):
             dest = Path(models_root) / m["category"] / Path(m["name"].replace("\\", "/"))
             label = f'{m["title"]} — {m["file"]}'
+            if m.get("gated") and not dest.is_file():
+                raise RuntimeError("Для Ideogram 4.6 примите лицензию и скачайте "+m["file"]+" с https://huggingface.co/ideogram-ai/Ideogram-4.6-dev-Comfy вручную.")
             base = done_before
 
             original_emit = self.emit  # emit_overall must call this one: self.emit is replaced below

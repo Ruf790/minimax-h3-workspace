@@ -35,6 +35,7 @@ from aiohttp import web
 import agent as ag
 import websearch
 import catalog
+import ideogram
 import cloud
 import rhimg
 import customwf
@@ -153,6 +154,29 @@ def round_size(form, step=32, low=256, high=2048, max_px=2200000):
 
 
 H3IMG_MAX_PX = 20_000_000   # MiniMax H3 Image works at 4-20 MP: its own size limit is much higher than for the other picture models
+
+def storyboard_aspect(form):
+    aspect=str(form.get("aspect") or "16:9")
+    if aspect not in wf.KREA_SIZES:
+        raise ValueError("Выберите формат раскадровки.")
+    return aspect
+
+def storyboard_size(form,engine,separate):
+    aspect=storyboard_aspect(form)
+    if engine=="moss":
+        return mossimg.size(aspect,mossimg.story_options(form,False)["mp"])
+    if engine=="h3img":
+        mp=wf.H3IMG_MP.get(form.get("size","8" if separate else "16"),8.0 if separate else 16.0)
+        return round_size(form,high=8192,max_px=8_000_000 if separate else H3IMG_MAX_PX) or wf.h3img_size(aspect,min(mp,8.0) if separate else mp)
+    custom=round_size(form)
+    if custom:return custom
+    if not form.get("aspect") and not form.get("size"):
+        return wf.FRAME_SIZE if separate else wf.STORY_SIZE
+    mp=wf.QWEN_MP.get(form.get("size","1" if separate else "2"),1.0 if separate else 2.0)
+    w,h=wf.qwen_edit_size(aspect,mp)
+    k=min(1.0,2048/max(w,h))
+    return wf.r32(w*k),wf.r32(h*k)
+
 SUPPORT_URL = "https://pay.cloudtips.ru/p/0e4d4824"
 # Immers.Cloud: the author's referral link goes here (a discount for the new user, a bonus for the author). Empty: the plain site is opened.
 RENT_REFERRAL = "https://immers.cloud/signup/r/20240927-7463913-939/"
@@ -749,10 +773,12 @@ class App:
 
     async def resolve_models(self):
         """Match the chosen model files against what ComfyUI sees (any subfolder)."""
-        visible = {}
+        visible, checked = {}, set()
         for cat in {v["category"] for variants in catalog.VARIANTS.values() for v in variants.values()}:
             try:
-                _, lst = await self.comfy_json("GET", f"/models/{cat}")
+                status, lst = await self.comfy_json("GET", f"/models/{cat}")
+                if status == 200 and isinstance(lst,list): checked.add(cat)
+                else: lst=[]
             except Exception:
                 lst = []
             visible[cat] = lst or []
@@ -779,9 +805,16 @@ class App:
         # modes added after a set-up was made: with your own ComfyUI they switch on by themselves when the files are there
         self.auto_modes = {m for m in ("krea", "kreareal", "qwen", "flux", "h3img", "moss", "upscale", "long") if self.config.get("engine") == "external"
                            and all(r in found for r in catalog.MODE_ROLES[m])}
+        # Reference Studio shares Ref2V with other workflows. If the active loader
+        # already sees the complete set, no separate setup flag or install is needed.
+        if self.config.get("engine") != "cloud" and all(r in found for r in catalog.MODE_ROLES["refs"]):
+            self.auto_modes.add("refs")
+        if self.config.get("engine") != "cloud" and all(r in found for r in catalog.MODE_ROLES["ideogram"]):
+            self.auto_modes.add("ideogram")
         needed = catalog.roles_for(self.modes())
         missing = [entries[r] for r in needed if r in entries and r not in found]
         self.model_names, self.missing = names, missing
+        self.model_found, self.model_checked = found, checked
         return names, missing
 
     async def comfy_json(self, method, path, **kw):
@@ -1225,6 +1258,7 @@ class App:
                    "folder": catalog.VARIANTS[role][variant]["category"], "marks": catalog.marks_text(role),
                    "file": catalog.VARIANTS[role][variant]["file"], "url": engine.mirrored(catalog.VARIANTS[role][variant]["url"]),
                    "size": catalog.VARIANTS[role][variant]["size"], "have": role not in missing,
+                    "gated": bool(catalog.VARIANTS[role][variant].get("gated")),
                    "needed": role in needed, "picked": role in (self.config.get("model_pick") or {}),
                    "modes": [m for m, roles in catalog.MODE_ROLES.items() if role in roles],
                    "variants": [{"key": k, "label": catalog.VARIANT_LABELS.get(role, {}).get(k, k), "size": v["size"],
@@ -1244,6 +1278,7 @@ class App:
             "output_dir": str(self.output_dir) if self.output_dir else None,
             "paths": {"install": self.config.get("install_dir"), "models": self.config.get("models_dir"),
                       "ext_models": self.config.get("ext_models_dir"),
+                      "model_download": str(self.comfy_root() / "ComfyUI" / "models") if self.config.get("engine")=="managed" and self.comfy_root() else (self.config.get("ext_models_dir") if urllib.parse.urlparse(self.comfy).hostname in ("127.0.0.1","localhost","::1") else None),
                       "assistant": str(self.llm.root), "data": str(DATA_DIR)},
             "models": models,
         })
@@ -1349,6 +1384,106 @@ class App:
             raise web.HTTPServiceUnavailable(text="ComfyUI не отвечает")
         return web.json_response({"files": lst or [], "folder": cat})
 
+    async def model_download_root(self, raw=""):
+        """Destination, not a scan of unrelated drives. A remote server's paths cannot be opened on this PC."""
+        if self.rh() or urllib.parse.urlparse(self.comfy).hostname not in ("127.0.0.1", "localhost", "::1"):
+            return None
+        if self.config.get("engine") == "managed":
+            root = self.comfy_root()
+            return (root / "ComfyUI" / "models").resolve() if root else None
+        if raw:
+            folder=Path(str(raw).strip().strip('"'))
+            return folder.resolve() if folder.is_absolute() and folder.is_dir() and any((folder/sub).is_dir() for sub in self.MODEL_SUBS) else None
+        folder,_ = await self.comfy_dirs()
+        return folder.resolve() if folder and folder.is_absolute() and folder.is_dir() else None
+
+    async def h_model_location(self, req):
+        body=await req.json()
+        kind=body.get("kind","catalog")
+        if kind=="chatterbox":
+            folder=await self.voice_vc_pack_dir(await self.voice_vc_info())
+            paths=[]
+        elif kind=="omnivoice":
+            folder=await self.voice_models_dir() if not self.rh() and urllib.parse.urlparse(self.comfy).hostname in ("127.0.0.1","localhost","::1") else None
+            paths=[]
+        else:
+            folder=await self.model_download_root(body.get("folder",""))
+            roles=[r for r in body.get("roles",[]) if r in catalog.VARIANTS and r in self.choice()]
+            paths=[]
+            if folder:
+                for role in roles:
+                    entry=catalog.model_entry(role,self.choice()[role])
+                    paths.append(str(folder / entry["category"] / Path(entry["name"].replace("\\","/"))))
+        mode=body.get('mode')
+        if kind=='catalog' and mode in catalog.MODE_ROLES:
+            if self.rh(): return web.json_response({'local':False,'files':[]})
+            await self.resolve_models()
+            roots={}
+            if folder:
+                try:
+                    status,kinds=await self.comfy_json('GET','/experiment/models')
+                    if status==200 and isinstance(kinds,list): roots={k['name']:k.get('folders',[]) for k in kinds if isinstance(k,dict) and 'name' in k}
+                except Exception: pass
+            entries=[]
+            for role in catalog.MODE_ROLES[mode]+catalog.MODE_OPTIONAL.get(mode,[]):
+                entry=catalog.model_entry(role,self.choice()[role]);cat=entry['category'];name=self.model_names.get(role,entry['name'])
+                have=role in self.model_found; known=cat in self.model_checked
+                paths_for_role=roots.get(cat, []) or ([str(folder/cat)] if folder else [])
+                actual=next((str(Path(r)/Path(name.replace('\\','/'))) for r in paths_for_role if have and (Path(r)/Path(name.replace('\\','/'))).is_file()),'')
+                dest=str(folder/cat/Path(entry['name'].replace('\\','/'))) if folder else ''
+                entries.append({**entry,'selected':name,'have':have,'checked':known,'optional':role in catalog.MODE_OPTIONAL.get(mode,[]),'path':actual,'target':dest,'page':entry['url'].replace('/resolve/','/blob/',1)})
+            return web.json_response({'local':bool(folder) or urllib.parse.urlparse(self.comfy).hostname in ('127.0.0.1','localhost','::1'),'folder':str(folder or ''),'managed':self.config.get('engine')=='managed','files':entries, 'downloading':bool(getattr(self,'dl_task',None) and not self.dl_task.done())})
+        if body.get("remember") and kind=="catalog":
+            if not folder:return web.json_response({"error":"Выберите существующую папку models ComfyUI."},status=400)
+            if self.config.get("engine")!="managed":self.config.update(ext_models_dir=str(folder))
+        if body.get("open"):
+            if not folder:
+                return web.json_response({"error":"Локальная папка моделей не определена."},status=400)
+            target=folder
+            category=body.get("category")
+            role=body.get('role')
+            if kind=='catalog' and role in catalog.VARIANTS:
+                entry=catalog.model_entry(role,self.choice()[role]);category=entry['category']
+                name=self.model_names.get(role,entry['name'])
+                try:
+                    status,kinds=await self.comfy_json('GET','/experiment/models')
+                    if status==200:
+                        for k in kinds:
+                            if k.get('name')==category:
+                                for r in k.get('folders',[]):
+                                    candidate=Path(r)/Path(name.replace('\\','/'))
+                                    if candidate.is_file(): target=candidate.parent;break
+                except Exception:pass
+                if target==folder:
+                    expected=folder/category/Path(entry['name'].replace('\\','/'))
+                    target=expected.parent if expected.parent.is_dir() else folder/category
+            elif kind=="catalog" and category in self.MODEL_SUBS:
+                target=folder/category
+            # If a model subfolder hasn't been created yet, show the existing parent.
+            if not target.is_dir() and target.parent.is_dir():
+                target=target.parent
+            if not target.is_dir():
+                return web.json_response({"error":"Папка ещё не создана. Она появится при скачивании."},status=400)
+            try:
+                subprocess.Popen(["explorer",str(target)])
+            except OSError:
+                return web.json_response({"error":"Не удалось открыть папку."},status=503)
+            return web.json_response({"ok":True,"folder":str(target)})
+        warning=''
+        if kind=='catalog' and folder and body.get('folder') and self.config.get('engine')!='managed' and roles:
+            try:
+                status,kinds=await self.comfy_json('GET','/experiment/models')
+                if status==200 and isinstance(kinds,list):
+                    roots={k['name']:[Path(r).resolve() for r in k.get('folders',[])] for k in kinds}
+                    cats={catalog.model_entry(r,self.choice()[r])['category'] for r in roles}
+                    if any((folder/c).resolve() not in roots.get(c,[]) for c in cats):
+                        warning='Эта папка не зарегистрирована для всех выбранных типов моделей. После скачивания добавьте её в extra_model_paths.yaml вашего ComfyUI или выберите его текущую папку models.'
+                else:warning='Не удалось проверить, видит ли ComfyUI выбранную папку. Используйте его папку models.'
+            except Exception: warning='Не удалось проверить, видит ли ComfyUI выбранную папку. Используйте его папку models.'
+        return web.json_response({"folder":str(folder) if folder else "", "files":paths,"warning":warning,
+                                  "managed":self.config.get("engine")=="managed",
+                                  "local":not self.rh() and urllib.parse.urlparse(self.comfy).hostname in ("127.0.0.1","localhost","::1")})
+
     async def h_models_download(self, req):
         """Own ComfyUI: download missing model files of the app's catalog into the user's models folder (resumable)."""
         body = await req.json()
@@ -1360,6 +1495,11 @@ class App:
         p = Path(folder) if folder else None
         if not p or not p.is_dir():
             raise web.HTTPBadRequest(text="Папка не найдена. Укажите папку models вашего ComfyUI.")
+        p=p.resolve()
+        if body.get("confirmed_folder") != str(p):
+            raise web.HTTPBadRequest(text="Папка назначения изменилась. Подтвердите её перед скачиванием.")
+        if self.rh() or urllib.parse.urlparse(self.comfy).hostname not in ("127.0.0.1","localhost","::1"):
+            raise web.HTTPBadRequest(text="Модели удалённого ComfyUI скачиваются на самом сервере.")
         if not any((p / sub).is_dir() for sub in ("diffusion_models", "loras", "vae", "text_encoders", "checkpoints")):
             raise web.HTTPBadRequest(text="Это не похоже на папку models ComfyUI: внутри нет diffusion_models, loras, vae. Выберите папку, где они лежат.")
         if getattr(self, "dl_task", None) and not self.dl_task.done():
@@ -1368,10 +1508,14 @@ class App:
         roles = [r for r in (body.get("roles") or [body.get("role")]) if r in catalog.VARIANTS and r in choice]
         if not roles:
             raise web.HTTPBadRequest(text="Неизвестная модель")
-        if not managed:
-            self.config.update(ext_models_dir=str(p))
         entries = [catalog.model_entry(r, choice[r]) for r in roles]
-
+        if any(entry.get("gated") for entry in entries):
+            raise web.HTTPBadRequest(text="Для Ideogram 4.6 нужно принять лицензию на Hugging Face и скачать закрытые файлы вручную: https://huggingface.co/ideogram-ai/Ideogram-4.6-dev-Comfy . Остальные модели можно скачать отдельно.")
+        free=shutil.disk_usage(p).free
+        need=sum(e['size'] for e in entries if not (p/e['category']/Path(e['name'].replace('\\','/'))).is_file())
+        if free < need:
+            raise web.HTTPBadRequest(text=f"Недостаточно места в {p}: нужно до {need/1e9:.1f} ГБ, свободно {free/1e9:.1f} ГБ.")
+        if not managed:self.config.update(ext_models_dir=str(p))
         async def emit(ev):
             await self.broadcast({"type": "mdl", "state": ev.get("state"), "label": ev.get("label"),
                                   "done": ev.get("overall_done", ev.get("done")), "total": ev.get("overall_total", ev.get("total")),
@@ -1421,9 +1565,10 @@ class App:
         role = body.get("role")
         if role not in catalog.VARIANTS:
             raise web.HTTPBadRequest(text="Неизвестная модель")
-        url = catalog.VARIANTS[role][self.choice().get(role) or next(iter(catalog.VARIANTS[role]))]["url"]
-        url = engine.mirrored(url)
-        webbrowser.open(url)
+        entry = catalog.VARIANTS[role][self.choice().get(role) or next(iter(catalog.VARIANTS[role]))]
+        url = entry["url"].replace("/resolve/", "/blob/", 1)
+        if not await asyncio.to_thread(webbrowser.open,url):
+            raise web.HTTPServiceUnavailable(text="Не удалось открыть браузер. Ссылка: "+url)
         return web.json_response({"ok": True, "url": url})
 
     async def h_models_compat(self, req):
@@ -1937,7 +2082,8 @@ class App:
 
     async def h_open_dmad(self, _req):
         """Open the page of the DMAD LoRA on Civitai (the exact version) in the user's browser."""
-        webbrowser.open(self.DMAD_URL)
+        if not await asyncio.to_thread(webbrowser.open,self.DMAD_URL):
+            raise web.HTTPServiceUnavailable(text="Не удалось открыть браузер: "+self.DMAD_URL)
         return web.json_response({"ok": True, "url": self.DMAD_URL})
 
     async def h_dmad_folder(self, _req):
@@ -2800,7 +2946,7 @@ class App:
         if rh:
             return await self.queue_cloud(rh, graph, stages, meta)
         await self.stop_llm()  # the agent's model and H3 do not fit in VRAM together
-        if (meta or {}).get("mode") != "accelerated":
+        if (meta or {}).get("mode") != "accelerated" and (meta or {}).get("model") != "ideogram":
             self.apply_lora_strengths(graph)
         if scope := VIDEO_SCOPE.get():
             meta = self.video_queue_settings(graph, meta, scope)
@@ -2883,6 +3029,16 @@ class App:
             if not self.model_names:
                 self.model_names = {r: catalog.VARIANTS[r][v]["name"] for r, v in self.choice().items()}
             return
+        if mode == "refs" and mode not in self.modes():
+            # A clean or older profile may not list refs although the weights are
+            # shared with Lipsync/Actor. Recheck actual categories before refusing.
+            await self.resolve_models()
+            if mode not in self.modes():
+                required = catalog.MODE_ROLES[mode]
+                entries = [catalog.model_entry(r, self.choice()[r]) for r in required if r not in self.model_found]
+                if any(e["category"] not in self.model_checked for e in entries):
+                    raise web.HTTPServiceUnavailable(text="Не удалось проверить модели референсов. Проверьте подключение ComfyUI и нажмите «Проверить снова».")
+                raise web.HTTPBadRequest(text="ComfyUI не видит модели референсов: " + ", ".join(e["file"] for e in entries) + ". Откройте «Модели и файлы» в студии или нажмите «Проверить снова».")
         if mode not in self.modes():
             raise web.HTTPBadRequest(text="Этот режим не установлен. Добавьте его в разделе «Настройки».")
         if not self.model_names:
@@ -3224,6 +3380,150 @@ class App:
             "aspect": item.get("aspect", ""), "q": item.get("q", ""), "len": item.get("len", 0.0), "res": res, "seed": seed,
                 "src": item.get("id", ""), "src_file": src_file, **({"studio_project": item["studio_project"]} if item.get("studio_project") else {})})
 
+    async def ideogram_models(self, magic=False, edit=False, compose=False):
+        if RH_IMAGE.get() or self.rh():
+            raise web.HTTPBadRequest(text="Ideogram 4.6 в этом разделе работает только в локальном ComfyUI, не на RunningHub.")
+        await self.resolve_models()
+        roles = (*ideogram.ROLES, ideogram.MAGIC_ROLE) if magic else ideogram.ROLES
+        missing = []
+        names = {}
+        for role in roles:
+            entry = catalog.VARIANTS[role][self.choice()[role]]
+            name = self.model_names.get(role, "")
+            basename = name.replace(chr(92), "/").rsplit("/", 1)[-1]
+            # The Qwen/FLUX encoders are shared with two other existing workflows.
+            # Use the exact file shipped for this workflow if the user picked a different model there.
+            if role in ("qwen_clip", "flux_vae") and basename != entry["file"]:
+                code, candidates = await self.comfy_json("GET", "/models/"+entry["category"])
+                name = next((n for n in (candidates if code==200 and isinstance(candidates,list) else []) if n.replace(chr(92),"/").rsplit("/",1)[-1]==entry["file"]), "")
+                basename = name.replace(chr(92),"/").rsplit("/",1)[-1]
+            if not name or basename not in getattr(self,"visible",{}).get(entry["category"],set()):
+                missing.append(entry["file"])
+            names[role]=name
+        if missing:
+            raise web.HTTPBadRequest(text="ComfyUI не видит нужные файлы Ideogram: " + ", ".join(missing) + ". Проверьте «Файлы модели» в разделе генерации.")
+        for node in (["Ideogram4Scheduler"] + (["ReferenceMultiLatent","ResizeImageMaskNode"] + (["EmptyFlux2LatentImage"] if compose else ["Ideogram46Snapback"]) if edit else ["EmptyFlux2LatentImage"]) + (["Ideogram46MagicPrompt"] if magic else [])):
+            code, data = await self.comfy_json("GET","/object_info/"+node)
+            if code!=200 or not isinstance(data,dict) or node not in data:
+                raise web.HTTPBadRequest(text="В вашем ComfyUI нет узла "+node+". Обновите ComfyUI штатным способом.")
+        return names
+
+    async def ideogram_samplers(self):
+        try:
+            _, info = await self.comfy_json("GET", "/object_info/KSamplerSelect", timeout=aiohttp.ClientTimeout(total=10))
+            spec=info["KSamplerSelect"]["input"]["required"]["sampler_name"]
+            values=spec[0] if isinstance(spec[0],list) else spec[1].get("options",[])
+            return ["euler", *[s for s in values if isinstance(s,str) and s!="euler" and "cfg_pp" not in s and "cfgpp" not in s]]
+        except Exception:
+            return ["euler"]
+
+    async def h_ideogram_status(self, _req):
+        if self.rh():
+            return web.json_response({"online":False,"reason":"Ideogram 4.6 поддерживается только локально."})
+        try:
+            await self.resolve_models()
+            roles = []
+            for role in (*ideogram.ROLES,ideogram.MAGIC_ROLE):
+                e=catalog.VARIANTS[role][self.choice()[role]]
+                roles.append({"role":role,"file":e["file"],"category":e["category"],"gated":bool(e.get("gated")),
+                              "have":e["file"] in getattr(self,"visible",{}).get(e["category"],set()),"optional":role==ideogram.MAGIC_ROLE})
+            folder=await self.model_download_root()
+            return web.json_response({"online":True,"files":roles,"samplers":await self.ideogram_samplers(),"model_folder":str(folder) if folder else "","managed":self.config.get("engine")=="managed"})
+        except Exception:
+            return web.json_response({"online":False,"reason":"ComfyUI не отвечает."})
+
+    def ideogram_composition(self, form, refs):
+        kind=form.get("kind")
+        if kind not in ("story","sheet"):raise ValueError("Неизвестная задача Ideogram.")
+        if len(refs)>5:raise ValueError("Не более пяти референсов.")
+        prompt=form.get("prompt","").strip()
+        separate=kind=="story" and form.get("frames")=="1"
+        aspect=storyboard_aspect(form) if kind=="story" else "11:5" if form.get("panels")=="6" else "16:9"
+        w,h=ideogram.edit_size(form)
+        if separate and w*h>8.1*1024*1024:raise ValueError("Для режима по кадрам максимум 8 МП на кадр.")
+        if kind=="sheet":
+            if not refs:raise ValueError("Загрузите фото персонажа.")
+            panels={"6":6,"own":"own"}.get(form.get("panels"),4)
+            if panels=="own" and not prompt:raise ValueError("Напишите, какой лист вы хотите.")
+            text=wf.sheet_prompt(headless=form.get("headless","1")!="0",background=form.get("background","grey"),panels=panels,desc=prompt,refs=len(refs))
+            prompts=[re.sub(r"<image(\d+)>",r"image \1",text)]
+        elif not prompt:raise ValueError("Опишите историю по кадрам.")
+        elif separate:
+            parts=split_frames(prompt)
+            if len(parts) not in wf.FRAME_COLS:raise ValueError(f"Нужно 2, 3, 4, 6, 8 или 9 кадров, указано {len(parts)}.")
+            common="Create one cinematic shot, not a grid or contact sheet. Keep character identity, outfit, location and visual style consistent with the supplied references and requested story. " if refs else "Create one cinematic shot, not a grid or contact sheet. "
+            prompts=[common+p for p in parts]
+        else:
+            prompts=["Create a single storyboard contact sheet on a "+aspect+" canvas, in reading order, distinct panels, consistent character identity, costume, location and visual style. Follow this story: "+prompt]
+        return prompts,w,h,aspect,separate
+
+    async def h_ideogram_caption(self, req):
+        body=await req.json()
+        try:
+            count=int(body.get("frame_count") or 0)
+            if count and count not in wf.FRAME_COLS:raise ValueError("Недопустимое число кадров.")
+            captions=ideogram.composition_captions(body.get("caption"),bool(body.get("edit")),count)
+            caption=json.dumps([json.loads(c) for c in captions],ensure_ascii=False) if count else captions[0]
+        except (ValueError,TypeError) as exc: return web.json_response({"error":str(exc)},status=400)
+        return web.json_response({"caption":caption})
+
+    async def h_ideogram_magic(self, req):
+        if self.jobs or getattr(self,"ideogram_magic_busy",False):
+            return web.json_response({"error":"Дождитесь окончания текущей генерации или подготовки JSON."},status=409)
+        self.ideogram_magic_busy=True
+        try:
+            multipart=req.content_type.startswith("multipart/")
+            compose=False; separate=False
+            if multipart:
+                if self.rh():raise ValueError('Редактирование Ideogram доступно только локально.')
+                body,image,_seed=await self.read_image_form(req)
+                refs=([image] if image else [])+body.get("_extra",[])
+                compose=body.get("kind") in ("story","sheet")
+                if compose:prompts,w,h,_,separate=self.ideogram_composition(body,refs)
+                else:
+                    if not image:raise ValueError("Загрузите исходное изображение.")
+                    w,h=ideogram.edit_size(body)
+            else:
+                body=await req.json();refs=[]
+                w,h=ideogram.size(body.get("aspect","1:1"),body.get("mp",2),body.get("width"),body.get("height"))
+            edit=bool(refs)
+            prompt=str(body.get("prompt") or "").strip()
+            if not compose and not prompt:raise ValueError("Напишите промпт.")
+            names=await self.ideogram_models(magic=True,edit=edit,compose=compose)
+            await self.stop_llm()
+            if compose:graph=ideogram.composition_magic_graph(names,prompts,refs,w,h,body.get("ideo_small_refs")=="1")
+            else:graph=ideogram.edit_magic_graph(names,prompt,refs,w,h,body.get("ideo_small_refs")=="1") if edit else ideogram.magic_graph(names,prompt,w,h)
+            count=len(prompts) if compose else 1
+            code,res=await self.comfy_json("POST","/prompt",json={"prompt":graph,"client_id":CLIENT_ID})
+            if code!=200:return web.json_response({"error":comfy_error_text(res)},status=400)
+            pid=res["prompt_id"]
+            until=asyncio.get_running_loop().time()+900
+            while asyncio.get_running_loop().time()<until:
+                if req.transport is None or req.transport.is_closing():
+                    return web.json_response({"error":"Запрос прерван."},status=499)
+                await asyncio.sleep(1)
+                _,history=await self.comfy_json("GET","/history/"+pid)
+                record=(history or {}).get(pid)
+                if not record:continue
+                texts=[(((record.get("outputs") or {}).get(str(52+i)) or {}).get("text") or []) for i in range(count)]
+                if all(texts):
+                    validate=ideogram.validate_edit_caption if edit else ideogram.validate_caption
+                    captions=[validate(t[0]) for t in texts]
+                    return web.json_response({"caption":json.dumps([json.loads(c) for c in captions],ensure_ascii=False) if separate else captions[0]})
+                if (record.get("status") or {}).get("status_str")=="error":
+                    messages=(record.get("status") or {}).get("messages") or []
+                    detail=next((m[1].get("exception_message","") for m in messages if m[0]=="execution_error" and isinstance(m[1],dict)),"")
+                    raise RuntimeError(detail or "Magic Prompt не завершился.")
+                if (record.get("status") or {}).get("completed"):
+                    raise RuntimeError("Magic Prompt не вернул JSON.")
+            raise RuntimeError("Magic Prompt не ответил за отведённое время.")
+        except web.HTTPException as exc:
+            return web.json_response({"error":exc.text},status=exc.status)
+        except (ValueError,RuntimeError,aiohttp.ClientError,asyncio.TimeoutError) as exc:
+            return web.json_response({"error":str(exc)},status=400)
+        finally:
+            self.ideogram_magic_busy=False
+
     async def h_generate_krea(self, req):
         form, image, seed = await self.read_image_form(req)
         prompt = form.get("prompt", "").strip()
@@ -3243,6 +3543,21 @@ class App:
         if len(refs) > ref_limit:
             raise web.HTTPBadRequest(text=f"Допустимое количество фото для этой модели: {ref_limit}")
         conditioned = wf.image_ref_prompt(prompt, engine) if refs else prompt
+        if engine == "ideogram":
+            if getattr(self,"ideogram_magic_busy",False):
+                raise web.HTTPConflict(text="Дождитесь подготовки JSON.")
+            mode=form.get("ideo_mode","text")
+            if mode not in ("text","magic","agent"):raise web.HTTPBadRequest(text="Неизвестный способ подготовки промпта.")
+            caption=form.get("ideo_caption","").strip() if mode!="text" else ""
+            try:
+                w,h=ideogram.size(aspect,form.get("ideo_mp","2"),form.get("width"),form.get("height"))
+                opts=ideogram.options(form, await self.ideogram_samplers() if form.get("ideo_sampler","euler")!="euler" else ("euler",))
+                if caption:caption=ideogram.validate_caption(caption)
+                if mode=="agent" and not caption:raise ValueError("Сначала сформируйте JSON с помощью Агента.")
+                names=await self.ideogram_models(magic=mode=="magic" and not caption)
+                graph,stages=ideogram.graph(names,prompt,w,h,seed,mode,caption,opts)
+            except ValueError as exc:raise web.HTTPBadRequest(text=str(exc))
+            return await self.queue(graph,stages,{"mode":"krea","model":"ideogram","engine":"ideogram","sub":"Изображение (Ideogram 4.6 Dev)","prompt":prompt,"aspect":aspect,"q":f"{w*h/1e6:.1f} МП","len":0.0,"res":f"{w}×{h}","seed":seed,**lab})
         if engine == "flux":
             await self.need_models("flux")
             if refs:
@@ -3310,6 +3625,42 @@ class App:
 
     async def h_generate_qwen(self, req):
         form, image, seed = await self.read_image_form(req)
+        if form.get("engine")=="ideogram":
+            kind=form.get("kind","edit")
+            if kind in ("story","sheet"):
+                if getattr(self,"ideogram_magic_busy",False):raise web.HTTPConflict(text="Дождитесь подготовки JSON.")
+                refs=([image] if image else [])+form.get("_extra",[])
+                mode=form.get("ideo_mode","text")
+                if mode not in ("text","magic","agent"):raise web.HTTPBadRequest(text="Неизвестный режим промпта.")
+                caption=form.get("ideo_caption","").strip() if mode!="text" else ""
+                try:
+                    prompts,w,h,aspect,separate=self.ideogram_composition(form,refs)
+                    opts=ideogram.options(form,await self.ideogram_samplers() if form.get("ideo_sampler","euler")!="euler" else ("euler",))
+                    opts["small_refs"]=form.get("ideo_small_refs","0")=="1"
+                    captions=ideogram.composition_captions(caption,bool(refs),len(prompts) if separate else 0) if caption else []
+                    if mode=="agent" and not captions:raise ValueError("Сначала сформируйте JSON.")
+                    names=await self.ideogram_models(magic=mode=="magic" and not captions,edit=bool(refs),compose=True)
+                    graph,stages,titles,decoded=ideogram.composition_graph(names,prompts,refs,w,h,seed,mode,captions,opts,separate)
+                    if separate:wf._glue(graph,stages,titles,decoded,form.get("line","white"))
+                except ValueError as e:raise web.HTTPBadRequest(text=str(e))
+                sub="Лист персонажа" if kind=="sheet" else "Раскадровка по кадрам" if separate else "Раскадровка по изображениям"
+                return await self.queue(graph,stages,{"mode":"qwen","model":"ideogram","engine":"ideogram","kind":kind,"sub":sub,
+                    "prompt":form.get("prompt","").strip(),"aspect":aspect,"q":f"{w*h/1e6:.2f} МП","len":0.,"res":"" if separate else f"{w}×{h}","seed":seed},titles=titles or None)
+            if kind!="edit":raise web.HTTPBadRequest(text="Этот режим Ideogram не поддерживается.")
+            if getattr(self,"ideogram_magic_busy",False):raise web.HTTPConflict(text="Дождитесь подготовки JSON.")
+            prompt=form.get("prompt","").strip()
+            if not image or not prompt:raise web.HTTPBadRequest(text="Загрузите исходное изображение и опишите изменение.")
+            if RH_IMAGE.get() or self.rh():raise web.HTTPBadRequest(text="Ideogram доступен только локально.")
+            mode=form.get("ideo_mode","text")
+            if mode not in ("text","magic","agent"):raise web.HTTPBadRequest(text="Неизвестный режим промпта.")
+            caption=form.get("ideo_caption","").strip() if mode!="text" else ""
+            try:
+                w,h=ideogram.edit_size(form)
+                opts=ideogram.edit_options(form,await self.ideogram_samplers() if form.get("ideo_sampler","euler")!="euler" else ("euler",))
+                names=await self.ideogram_models(magic=mode=="magic" and not caption,edit=True)
+                graph,stages=ideogram.edit_graph(names,prompt,[image,*form["_extra"]],w,h,seed,mode,caption,opts,form.get("_mask"))
+            except ValueError as e:raise web.HTTPBadRequest(text=str(e))
+            return await self.queue(graph,stages,{"mode":"qwen","model":"ideogram","engine":"ideogram","sub":"Правка изображения (Ideogram 4.6 Dev)","prompt":prompt,"aspect":"","q":f"{w*h/1e6:.2f} МП","len":0.,"res":f"{w}×{h}","seed":seed})
         flux = form.get("engine") == "flux"
         h3 = form.get("engine") == "h3img" and form.get("kind", "edit") in ("edit", "story", "sheet")   # MiniMax H3 Image: edit / storyboard / character sheet, up to 5 reference pictures
         moss = form.get("engine") == "moss" and form.get("kind", "edit") in ("edit", "sheet", "story")   # MOSS-Image: edit by text, one picture
@@ -3381,23 +3732,26 @@ class App:
             if len(frames) not in wf.FRAME_COLS:
                 raise web.HTTPBadRequest(text=f"Нужно 2, 3, 4, 6, 8 или 9 кадров, а в описании их {len(frames)}. Напишите каждый кадр с новой строки: «1: ...», «2: ...».")
             refs = [x for x in ([image] if image else []) + list(form.get("_extra") or [])]
+            try:aspect=storyboard_aspect(form)
+            except ValueError as exc:raise web.HTTPBadRequest(text=str(exc)) from exc
             if moss:
                 try:
                     options = mossimg.story_options(form, bool(refs))
                 except ValueError as exc:
                     raise web.HTTPBadRequest(text=str(exc)) from exc
-                size = mossimg.size("16:9", options["mp"])
+                size = mossimg.size(aspect, options["mp"])
                 graph, stages, titles = mossimg.frames_graph(self.model_names, frames, refs[0] if refs else None, seed, options, size, form.get("line", "white"), extras=refs[1:4])
                 return await self.queue(self.with_loras(graph, "moss"), stages, {
                     "mode": "qwen", "model": "moss", "sub": "Раскадровка по кадрам",
-                    "prompt": form.get("prompt", "").strip(), "aspect": "16:9",
+                    "prompt": form.get("prompt", "").strip(), "aspect": aspect,
                     "q": "", "len": 0.0, "res": "", "seed": seed}, titles=titles)
             build = wf.h3img_frames_graph if h3 else wf.qwen_frames_graph if use_qwen else wf.flux_frames_graph
-            graph, stages, titles = build(self.model_names, refs, frames, seed, size=(round_size(form, high=8192, max_px=H3IMG_MAX_PX) or wf.h3img_size("16:9", min(wf.H3IMG_MP.get(form.get("size", "8"), 8.0), 8.0))) if h3 else (round_size(form) or wf.FRAME_SIZE),   # a frame: up to 8 MP (9 frames of 16 MP would take an hour)
+            size=storyboard_size(form,"h3img" if h3 else "qwen" if use_qwen else "flux",True)
+            graph, stages, titles = build(self.model_names, refs, frames, seed, size=size,
                                           line=form.get("line", "white"))
             graph = self.tuned(graph, "h3img" if h3 else "qwen" if use_qwen else "flux")
             return await self.queue(graph, stages, {
-                "mode": "qwen", "sub": "Раскадровка по кадрам", "prompt": form.get("prompt", "").strip(), "aspect": "",
+                "mode": "qwen", "sub": "Раскадровка по кадрам", "prompt": form.get("prompt", "").strip(), "aspect": aspect,
                 "q": "", "len": 0.0, "res": "", "seed": seed}, titles=titles)
         if not image and form.get("kind") != "story":
             raise web.HTTPBadRequest(text="Загрузите изображение")
@@ -3406,23 +3760,24 @@ class App:
             if not prompt:
                 raise web.HTTPBadRequest(text="Опишите историю по кадрам")
             refs = ([image] if image else []) + list(form.get("_extra") or [])
-            sz = round_size(form) or wf.STORY_SIZE
+            try:aspect=storyboard_aspect(form);sz=storyboard_size(form,"h3img" if h3 else "qwen" if not flux else "flux",False)
+            except ValueError as exc:raise web.HTTPBadRequest(text=str(exc)) from exc
             if moss:
                 try:
                     options = mossimg.story_options(form, bool(refs))
                 except ValueError as exc:
                     raise web.HTTPBadRequest(text=str(exc)) from exc
-                sz = mossimg.size("16:9", options["mp"])
+                sz = mossimg.size(aspect, options["mp"])
                 if refs:
                     graph, stages = mossimg.edit_graph(self.model_names, prompt, refs[0], seed, options, size=sz, extras=refs[1:4])
                 else:
                     graph, stages = mossimg.t2i_graph(self.model_names, prompt, *sz, seed, options)
                 return await self.queue(self.with_loras(graph, "moss"), stages, {
                     "mode": "qwen", "model": "moss", "sub": "Раскадровка по изображениям",
-                    "prompt": prompt, "aspect": "16:9", "q": "", "len": 0.0,
+                    "prompt": prompt, "aspect": aspect, "q": "", "len": 0.0,
                     "res": "%d×%d" % sz, "seed": seed})
             if h3:
-                graph, stages = wf.h3img_story_graph(self.model_names, refs, prompt, seed, round_size(form, high=8192, max_px=H3IMG_MAX_PX) or wf.h3img_size("16:9", wf.H3IMG_MP.get(form.get("size", "16"), 16.0)))
+                graph, stages = wf.h3img_story_graph(self.model_names, refs, prompt, seed, sz)
             elif not refs:
                 if flux:
                     graph, stages = wf.flux_t2i_graph(self.model_names, prompt, *sz, seed)
@@ -3434,8 +3789,8 @@ class App:
                 graph, stages = wf.qwen_story_graph(self.model_names, refs, prompt, seed, sz)
             graph = self.tuned(graph, "h3img" if h3 else "flux" if flux else "qwen")
             return await self.queue(graph, stages, {
-                "mode": "qwen", "sub": "Раскадровка по изображениям", "prompt": prompt, "aspect": "",
-                "q": "", "len": 0.0, "res": "%d×%d" % wf.STORY_SIZE, "seed": seed})
+                "mode": "qwen", "sub": "Раскадровка по изображениям", "prompt": prompt, "aspect": aspect,
+                "q": "", "len": 0.0, "res": "%d×%d" % sz, "seed": seed})
         if h3 and form.get("kind", "edit") == "edit":
             prompt = form.get("prompt", "").strip()
             if not prompt:
@@ -4117,11 +4472,20 @@ class App:
         if req.query.get("list"):   # the saved projects on the disk, newest first (to open an earlier one)
             out = []
             files = sorted(LONG_DIR.glob("*/project.json"), key=lambda f: f.stat().st_mtime, reverse=True) if LONG_DIR.is_dir() else []
-            for f in files[:60]:
+            workspace = req.query.get("workspace")
+            studio_only = workspace in {"long", "rhlong", "clip", "rhclip", "actionsc", "rhactionsc"}
+            for f in (files if studio_only else files[:60]):
                 try:
                     pr = json.loads(f.read_text(encoding="utf-8"))
                     sc = pr.get("scenes") or []
                 except (OSError, ValueError):
+                    continue
+                if studio_only:
+                    project = pr.get("studioProject") or {}
+                    if pr.get("workspace") != workspace or not isinstance(project, dict) or not project.get("id"):
+                        continue
+                    out.append({"run": f.parent.name, "t": int(f.stat().st_mtime * 1000),
+                                "scenes": len(sc), "studioProject": project})
                     continue
                 if len(sc) < 2:
                     continue
@@ -4991,17 +5355,18 @@ class App:
         choices = {}
         for v in wf.TD_NODES:
             nodes = [c for c in wf.TD_NODES[v] if have.get(c) is False]
-            lost = []
+            lost, all_files = [], []
             for cls, field, name in wf.TD_MODELS[v]:
                 if (cls, field) not in choices:
                     choices[(cls, field)] = await self.comfy_choices(cls, field, strict=True) if out["online"] else None
                 base = name.split("/")[-1].lower()
                 found = next((n for n in (choices[(cls, field)] or []) if n.replace(chr(92), "/").split("/")[-1].lower() == base), None)
                 out["models"][base] = found or ""
-                if not found and choices[(cls, field)] is not None:   # None = ComfyUI did not tell the choices (not reported); an empty list = the folder has no files at all (missing)
-                    fl = wf.TD_FILES[base]
-                    lost.append({"file": fl["file"], "folder": "models/" + self.TD_FOLDERS[cls] + "/3D", "sub": self.TD_FOLDERS[cls], "url": fl["url"], "page": fl["page"], "size": fl["size"]})
-            out["variants"][v] = {"nodes": nodes, "models": lost}
+                fl = wf.TD_FILES[base]
+                record={"file": fl["file"], "folder": "models/"+self.TD_FOLDERS[cls]+"/3D", "sub": self.TD_FOLDERS[cls], "url": fl["url"], "page": fl["page"], "size": fl["size"], "found":found or '', "checked":choices[(cls,field)] is not None}
+                all_files.append(record)
+                if not found and record['checked']: lost.append(record)
+            out["variants"][v] = {"nodes": nodes, "models": lost,'all_files':all_files}
         return out
 
     async def h_texture_info(self, _req):
@@ -5016,10 +5381,10 @@ class App:
 
     async def h_td_info(self, _req):
         c = await self.td_check()
-        nd = self.dlss_nodes_dir()
+        md, nd = await self.comfy_dirs()
         return web.json_response({"online": c["online"], "local": not self.rh(), "variants": c["variants"], "dest": str(self.td_dest()),
                                   "autosave": self.config.get("td_autosave", True), "nodes_dir": str(nd) if nd else "", "managed": self.config.get("engine") == "managed",
-                                  "models_dir": str(self.td_models_root() or ""),
+                                  "models_dir": str(md or ""),
                                   "s_tools_here": bool(nd and (nd / "s_tools").is_dir())})
 
     async def h_td_install(self, req):
@@ -5222,6 +5587,11 @@ class App:
             raise web.HTTPConflict(text="В ComfyUI сейчас идёт генерация. Дождитесь конца и нажмите ещё раз.")
         managed = self.config.get("engine") == "managed"
         models, nodes = await self.comfy_dirs(raw)
+        if raw and not managed:
+            selected=Path(str(raw).strip().strip('"')).resolve()
+            def matches(p): return p and (p.resolve()==selected or selected in p.resolve().parents)
+            if (files and not all(m.get('dest') for m in files) and not matches(models)) or (node_step and not matches(nodes)):
+                return web.json_response({'need_dir':True,'error':'В выбранной папке не найдена нужная структура models/custom_nodes. Выберите правильную папку ComfyUI.'},status=400)
         ask = "Нужно один раз показать папку вашего ComfyUI (в ней лежат папки models и custom_nodes)."
         own_dest = bool(files) and all(m.get("dest") for m in files)   # the page chose the exact place itself
         if (files and not own_dest and (not models or not models.is_dir())) or (node_step and not nodes):
@@ -5295,6 +5665,7 @@ class App:
                         await self.watch_start()
                     except Exception as ex:
                         print(f"ComfyUI restart after install: {type(ex).__name__}: {ex}", file=sys.stderr)
+        self.td_page = page
         self.td_task = asyncio.create_task(run())
         return web.json_response({"ok": True, "count": len(files), "size": total, "nodes": bool(node_step)})
 
@@ -5360,6 +5731,21 @@ class App:
                     notes.append(note)
             return " ".join(notes)
         return step
+
+    async def h_prepare_location(self, req):
+        body=await req.json();raw=str(body.get('dir') or '').strip().strip('"')
+        if self.rh() or urllib.parse.urlparse(self.comfy).hostname not in ('127.0.0.1','localhost','::1'):
+            raise web.HTTPBadRequest(text='Подключите локальный ComfyUI.')
+        models,nodes=await self.comfy_dirs(raw)
+        if raw and self.config.get('engine')!='managed':
+            selected=Path(raw).resolve()
+            def match(p): return p if p and (p.resolve()==selected or selected in p.resolve().parents) else None
+            models,nodes=match(models),match(nodes)
+        if body.get('open'):
+            target=nodes if body.get('kind')=='node' else models
+            if not target or not target.is_dir(): raise web.HTTPBadRequest(text='Папка не найдена.')
+            subprocess.Popen(['explorer',str(target)])
+        return web.json_response({'models':str(models or ''),'nodes':str(nodes or '')})
 
     async def h_prepare_item(self, req):
         """The «Скачать» button of ONE missing thing of a page: a node pack, the program's nodes, or model files."""
@@ -5771,7 +6157,7 @@ class App:
                 found = picked if picked in (choices or []) else ""
                 absent = choices is not None and not found
             motion_files.append({"role": role, "what": entry["title"], "file": entry["file"], "url": entry["url"],
-                                 "found": found, "picked": picked, "missing": absent})
+                                 "found": found, "picked": picked, "missing": absent, "sub":entry["category"], "size":entry["size"], "folder":catalog.SUB})
         return web.json_response({"packs": packs, "rmbg_model": sum(f["size"] for f in rmbg_model), "models_dir": str(md) if md else "",
                                   "nodes_dir": str(nd) if nd else "", "python": str(py) if py else "", "nodes": nodes, "comfy": online,
                                   "local": not self.rh(), "files": files, "motion_files": motion_files, "managed": managed,
@@ -6958,6 +7344,166 @@ class App:
             return None
         return (oi or {}).get("ChatterboxVC") or None
 
+    async def voice_vc_pack_dir(self, info):
+        """Resolve the classic pack used by the VC node; don't guess a remote machine's disk."""
+        if not info or voicelab.vc_pack_name(info) not in voicelab.VC_CLASSIC_NAMES:
+            return None
+        if self.rh() or urllib.parse.urlparse(self.comfy).hostname not in ("127.0.0.1", "localhost", "::1"):
+            return None
+        try:
+            code, data = await self.comfy_json("GET", "/chatterbox/models", timeout=aiohttp.ClientTimeout(total=10))
+        except (aiohttp.ClientError, asyncio.TimeoutError, OSError):
+            code, data = 0, {}
+        if code == 200 and isinstance(data, dict):
+            for item in data.get("models") or []:
+                path = Path(str(item.get("path") or ""))
+                if item.get("name") in voicelab.VC_CLASSIC_NAMES and path.is_absolute() and path.is_dir() and path.name in voicelab.VC_CLASSIC_NAMES:
+                    return path
+            base = Path(str(data.get("models_root") or ""))
+            if base.is_absolute() and base.name == "chatterbox" and base.parent.is_dir():
+                for name in voicelab.VC_CLASSIC_NAMES:
+                    if (base / name).is_dir():
+                        return base / name
+                return base / "chatterbox"
+        nd = self.dlss_nodes_dir()
+        if not nd:
+            py = getattr(self, "_vc_py", None) or await self.running_comfy_python()
+            if py:
+                self._vc_py = py
+                nd = py.parent.parent / "ComfyUI" / "custom_nodes"
+        if nd and nd.is_dir() and (nd.parent / "models").is_dir():
+            base = nd.parent / "models" / "tts" / "chatterbox"
+            for name in voicelab.VC_CLASSIC_NAMES:
+                if (base / name).is_dir():
+                    return base / name
+            return base / "chatterbox"
+        return None
+
+    async def voice_vc_files(self, info):
+        directory = await self.voice_vc_pack_dir(info)
+        if directory is None:
+            return {"known": False, "missing": [], "ready": None}
+        result = voicelab.vc_pack_status(directory)
+        result["ready"] = not result["missing"]
+        return result
+
+    async def h_voice_vc_repair_status(self, _req):
+        dl = getattr(self, "vc_repair_dl", None)
+        return web.json_response({"downloading": bool(dl), **(dl or {})})
+
+    async def h_voice_vc_repair(self, _req):
+        """Explicit repair of the classic pack only. Reuse verified shared weights; never replace good files."""
+        if getattr(self, "vc_repair_dl", None):
+            return web.json_response({"error": "Докачка Chatterbox уже выполняется."}, status=409)
+        if getattr(self, "voice_pid", None):
+            return web.json_response({"error": "Дождитесь завершения текущей озвучки."}, status=409)
+        # Claim the operation before awaiting path resolution to avoid double clicks.
+        self.vc_repair_dl = {"done": 0, "total": 0, "label": "Проверяю комплект Chatterbox"}
+        try:
+            info = await self.voice_vc_info()
+            directory = await self.voice_vc_pack_dir(info)
+            if directory is None:
+                return web.json_response({"error": "Не удалось найти локальную папку Chatterbox. Проверьте подключение ComfyUI и папку моделей."}, status=400)
+            try: body=await _req.json()
+            except Exception: body={}
+            if body.get("path") and Path(body["path"]).resolve()!=directory.resolve():
+                return web.json_response({"error":"Папка Chatterbox изменилась. Проверьте её ещё раз."},status=409)
+            self.vc_repair_dl["path"]=str(directory)
+            check = voicelab.vc_pack_status(directory)
+            if not check["missing"]:
+                return web.json_response({"ok": True, "missing": [], "downloaded": []})
+            directory.mkdir(parents=True, exist_ok=True)
+            restored = []
+            for name in check["missing"]:
+                if name not in voicelab.VC_SHARED_FILES:
+                    continue
+                source = directory.parent / "_shared" / name
+                target = directory / name
+                if not voicelab.vc_file_valid(source) or voicelab.vc_file_valid(target):
+                    continue
+                # Hardlink avoids duplicating a GB. Copy only if links are unsupported.
+                tmp = directory / (name + ".h3repair.part")
+                if tmp.exists():
+                    tmp.unlink()   # only our own unfinished repair file
+                try:
+                    os.link(source, tmp)
+                except OSError:
+                    await asyncio.to_thread(shutil.copyfile, source, tmp)
+                if not voicelab.vc_file_valid(target):
+                    os.replace(tmp, target)
+                else:
+                    tmp.unlink(missing_ok=True)
+                restored.append(name)
+            missing = voicelab.vc_pack_status(directory)["missing"]
+            if not missing:
+                return web.json_response({"ok": True, "missing": [], "restored": restored, "downloaded": []})
+            # Exact sizes from the official repository; fetch only the missing named files.
+            api = engine.mirrored(f"https://huggingface.co/api/models/{voicelab.VC_REPO}/tree/main")
+            async with self.session.get(api, proxy=engine.system_proxy(), timeout=aiohttp.ClientTimeout(total=40)) as response:
+                if response.status != 200:
+                    raise RuntimeError(f"Не удалось проверить список файлов Hugging Face (HTTP {response.status}).")
+                tree = await response.json(content_type=None)
+            sizes = {item["path"]: int((item.get("lfs") or {}).get("size") or item.get("size") or 0) for item in tree if item.get("type") == "file" and item.get("path") in voicelab.VC_REQUIRED_FILES}
+            if any(sizes.get(name, 0) <= 0 for name in missing):
+                raise RuntimeError("Официальный список неполный. Попробуйте позже.")
+            self.vc_repair_dl.update(total=sum(sizes[name] for name in missing))
+            completed, downloaded = 0, []
+            for name in missing:
+                target = directory / name
+                size = sizes[name]
+                if voicelab.vc_file_valid(target):
+                    completed += size
+                    continue
+                part = target.with_name(target.name + ".h3repair.part")
+                url = engine.mirrored(f"https://huggingface.co/{voicelab.VC_REPO}/resolve/main/{name}")
+                self.vc_repair_dl["label"] = name
+                for attempt in range(5):
+                    have = part.stat().st_size if part.is_file() else 0
+                    if have == size and voicelab.vc_file_valid(part):
+                        break
+                    if have >= size:
+                        part.unlink(missing_ok=True)
+                        have = 0
+                    self.vc_repair_dl["done"] = completed + have
+                    try:
+                        async with self.session.get(url, headers={"Range": f"bytes={have}-"} if have else {}, proxy=engine.system_proxy(), timeout=aiohttp.ClientTimeout(total=None, sock_connect=30, sock_read=90)) as response:
+                            if response.status not in (200, 206):
+                                raise RuntimeError(f"HTTP {response.status}")
+                            if response.status == 206:
+                                if not response.headers.get("Content-Range", "").startswith(f"bytes {have}-"):
+                                    raise RuntimeError("Сервер прислал неверный диапазон")
+                            else:
+                                have = 0
+                            with part.open("ab" if have else "wb") as stream:
+                                async for chunk in response.content.iter_chunked(1 << 20):
+                                    stream.write(chunk)
+                                    have += len(chunk)
+                                    self.vc_repair_dl["done"] = completed + have
+                        if have == size and voicelab.vc_file_valid(part):
+                            break
+                        raise RuntimeError("Файл получен не полностью")
+                    except (aiohttp.ClientError, asyncio.TimeoutError, OSError, RuntimeError) as exc:
+                        if attempt == 4:
+                            raise RuntimeError(f"Не удалось докачать {name}: {exc}. Уже скачанные данные сохранены.") from exc
+                        await asyncio.sleep(min(10, 2 + attempt * 2))
+                if not part.is_file() or part.stat().st_size != size or not voicelab.vc_file_valid(part):
+                    raise RuntimeError(f"Файл {name} не прошёл проверку.")
+                if not voicelab.vc_file_valid(target):
+                    os.replace(part, target)
+                    downloaded.append(name)
+                else:
+                    part.unlink(missing_ok=True)
+                completed += size
+                self.vc_repair_dl["done"] = completed
+            remaining = voicelab.vc_pack_status(directory)["missing"]
+            if remaining:
+                raise RuntimeError("В комплекте ещё не хватает: " + ", ".join(remaining))
+            return web.json_response({"ok": True, "missing": [], "restored": restored, "downloaded": downloaded})
+        except (OSError, ValueError, TypeError, KeyError, RuntimeError, aiohttp.ClientError, asyncio.TimeoutError) as exc:
+            return web.json_response({"error": str(exc)}, status=502)
+        finally:
+            self.vc_repair_dl = None
+
     async def h_voice_status(self, _req):
         if self.rh():
             return web.json_response({"ready": False, "state": "cloud", "reason": "Voice Lab работает на этом компьютере, а сейчас включено облако RunningHub."})
@@ -6975,7 +7521,10 @@ class App:
                                           "reason": "Модуль OmniVoice установлен, но не запускается" + (f": {why}" if why else "") + ". Нажмите кнопку «Установить модуль голоса»: я сама доустановлю всё недостающее. Потом нажмите «Перезапустить программу», и всё заработает."})
             return web.json_response({"ready": False, "state": "nonode", "reason": "Модуль OmniVoice пока не установлен.", "models": [], "downloaded": False, "vc": False, "drama3": drama})
         local = [m for m in models if "auto download" not in m]
-        return web.json_response({"ready": True, "model": voicelab.pick_model(models), "models": models, "downloaded": bool(local), "vc": bool(await self.voice_vc_info()), "drama3": drama})
+        vc_info = await self.voice_vc_info()
+        vc_files = await self.voice_vc_files(vc_info) if vc_info else {"known": False, "missing": [], "ready": None}
+        voice_folder=await self.voice_models_dir() if urllib.parse.urlparse(self.comfy).hostname in ("127.0.0.1","localhost","::1") else None
+        return web.json_response({"ready": True, "model": voicelab.pick_model(models), "models": models, "downloaded": bool(local), "vc": bool(vc_info), "vc_files": vc_files, "voice_folder":str(voice_folder) if voice_folder else "", "drama3": drama})
 
     async def h_drama3_status(self, _req):
         if self.rh():
@@ -7507,7 +8056,7 @@ class App:
         if not todo:
             return
         total = sum(s for _, s in todo)
-        self.voice_dl = {"label": "Докачиваем модель голоса", "done": 0, "total": total}
+        self.voice_dl = {"label": "Докачиваем модель голоса", "done": 0, "total": total, "path": str(dest)}
         try:
             for rel, size in todo:
                 f = dest / rel
@@ -7717,6 +8266,11 @@ class App:
             vc_info = await self.voice_vc_info()
             if not vc_info:
                 return web.json_response({"error": "В ComfyUI нет модуля преобразования голоса (Chatterbox) или ComfyUI не запущен. Установите его на вкладке «Своя интонация»."}, status=400)
+            if getattr(self, "vc_repair_dl", None):
+                return web.json_response({"error": "Дождитесь окончания докачки модели Chatterbox."}, status=409)
+            vc_files = await self.voice_vc_files(vc_info)
+            if vc_files["known"] and vc_files["missing"]:
+                return web.json_response({"error": "Комплект Chatterbox неполный: " + ", ".join(vc_files["missing"]) + ". Нажмите «Докачать недостающие файлы» на вкладке «Своя интонация».", "vc_files": vc_files}, status=400)
             models = []
         else:
             have, models = await self.voice_model_options()
@@ -7866,10 +8420,12 @@ class App:
     async def h_llmapi_get(self, _req):
         c = self.config.get("llm_api") or {}
         got = llmapi.profiles(self.config.data)
-        return web.json_response({"on": bool(c.get("on")), "current": llmapi.active_id(self.config.data, got), "ready": bool(self.remote()),
+        connection = self.remote()
+        return web.json_response({"on": bool(c.get("on")), "current": llmapi.active_id(self.config.data, got), "ready": bool(connection),
+                                  "connection": {"model": connection["model"], "name": llmapi.SERVICES.get(c.get("svc"), llmapi.SERVICES["other"])[0]} if connection else None,
                                   "profiles": [{"id": p["id"], "name": p.get("name") or llmapi.title_of(p), "svc": p.get("svc") or "openrouter",
                                                 "model": p.get("model") or "", "url": p.get("url") or "", "has_key": bool(p.get("key"))} for p in got],
-                                  "services": {k: {"title": v[0], "model": v[2], "keyurl": v[3]} for k, v in llmapi.SERVICES.items()}})
+                                  "services": {k: {"title": v[0], "url": v[1], "model": v[2], "keyurl": v[3]} for k, v in llmapi.SERVICES.items()}})
 
     async def h_llmapi_set(self, req):
         b = await req.json()
@@ -7880,10 +8436,34 @@ class App:
         self.config.update(llm_api=c, llm_profiles=got)
         return await self.h_llmapi_get(req)
 
+    async def h_llmapi_models(self, req):
+        b = await req.json()
+        old = next((p for p in llmapi.profiles(self.config.data) if p["id"] == b.get("id")), None)
+        try:
+            url, headers = llmapi.catalog_request(old, b)
+        except ValueError as e:
+            return web.json_response({"ok": False, "error": str(e)})
+        try:
+            async with self.session.get(url, headers=headers, allow_redirects=False,
+                                        timeout=aiohttp.ClientTimeout(total=20)) as r:
+                if r.status != 200:
+                    message = ("Сервис не поддерживает список моделей. Введите API ID вручную."
+                               if r.status in (404, 405) else
+                               "Адрес API перенаправляет запрос. Проверьте Base URL."
+                               if 300 <= r.status < 400 else llmapi.friendly_error(r.status, ""))
+                    return web.json_response({"ok": False, "error": message})
+                data = await r.json(content_type=None)
+                models = llmapi.catalog_models(data)
+        except ValueError as e:
+            return web.json_response({"ok": False, "error": str(e) if str(e).startswith("Сервис не вернул") else "Не удалось прочитать список моделей. Введите API ID вручную."})
+        except Exception:
+            return web.json_response({"ok": False, "error": "Не удалось получить модели. Проверьте адрес, ключ и интернет или введите API ID вручную."})
+        return web.json_response({"ok": True, "models": models})
+
     async def h_llmapi_test(self, req):
         b = await req.json()
         old = next((p for p in llmapi.profiles(self.config.data) if p["id"] == b.get("id")), None)
-        c = llmapi.draft(old, {k: v for k, v in b.items() if v})
+        c = llmapi.draft(old, b)
         c["on"] = True
         conn = llmapi.settings(c)
         if not conn:
@@ -8553,7 +9133,7 @@ class App:
             "speech_ready": self.speech_status()["ready"], "speech_size": speech.MODEL_SIZE + speech.WHISPER_ZIP_SIZE,
             "speech": self.speech_status(),
             "installed": self.llm.installed(variant), "running": self.llm.alive(),
-            "installing": bool(self.agent_installer), "dir": str(self.llm.root), "managed": self.config.get("engine") == "managed",
+            "installing": bool(self.agent_installer), "installing_kind": getattr(self, "_agent_install_kind", None), "dir": str(self.llm.root), "managed": self.config.get("engine") == "managed",
             "dir_chosen": bool(self.config.get("llm_dir")) or self.config.get("engine") == "managed",
             "skills": [self.skill_public(s) for s in self.skills.list()],
         })
@@ -8563,10 +9143,15 @@ class App:
             return web.json_response({"error": "Уже скачивается"}, status=409)
         variant = await self.llm_variant()
         try:
-            wanted = ((await req.json()).get("dir") or "").strip()
+            body = await req.json()
+            wanted = (body.get("dir") or "").strip()
+            speech_only = body.get("speech_only") is True
         except ValueError:
-            wanted = ""
-        if self.config.get("engine") != "managed" and not self.llm.installed(variant):
+            wanted, speech_only = "", False
+        if self.config.get("engine") != "managed" and (
+            (speech_only and not self.config.get("llm_dir")) or
+            (not speech_only and not self.llm.installed(variant))
+        ):
             # with the user's own ComfyUI nothing goes anywhere the user did not name
             if not wanted and not self.config.get("llm_dir"):
                 return web.json_response({"error": "Сначала укажите папку, куда скачать помощника"}, status=400)
@@ -8583,19 +9168,24 @@ class App:
             await self.broadcast(dict(ev, type="agent_setup"))
 
         self.agent_installer = engine.Installer(ROOT, self.session, emit)
+        self._agent_install_kind = "speech" if speech_only else "model"
 
         async def run():
             try:
-                await ag.install(self.agent_installer, self.llm.root, variant,
-                                 runtime_only=bool(self.config.get("llm_custom")),
-                                 whisper_dir=self.config.get("whisper_dir"))
-                await emit({"step": "agent", "state": "done", "label": "Модель агента установлена"})
+                if speech_only:
+                    await speech.install(self.agent_installer, self.llm.root, self.config.get("whisper_dir"))
+                else:
+                    await ag.install(self.agent_installer, self.llm.root, variant,
+                                     runtime_only=bool(self.config.get("llm_custom")),
+                                     whisper_dir=self.config.get("whisper_dir"))
+                await emit({"step": "agent", "state": "done", "label": "Распознавание речи установлено" if speech_only else "Модель агента установлена"})
             except engine.Cancelled:
                 await emit({"step": "agent", "state": "cancelled", "label": "Скачивание остановлено"})
             except Exception as e:
                 await emit({"step": "agent", "state": "error", "label": str(e)})
             finally:
                 self.agent_installer = None
+                self._agent_install_kind = None
 
         asyncio.create_task(run())
         return web.json_response({"ok": True})
@@ -8728,6 +9318,8 @@ class App:
                 await ag.wait_ready(self.session, self.llm)
 
             if not self.remote() and not self.llm.vision(variant) and any(m.get("images") for m in messages):
+                if target=="ideograme":
+                    raise RuntimeError("Выбранная локальная LLM не поддерживает изображения (нет mmproj). Выберите модель со зрением или Magic Prompt.")
                 # without a vision projector the model cannot take pictures
                 messages = [dict(m, images=None) for m in messages]
                 await send({"type": "status", "text": "У этой модели нет файла «зрения» (mmproj) — изображения она не увидит"})
@@ -9220,6 +9812,8 @@ def build_app(comfy_override=None):
         web.post("/api/voice/drama3/download", state.h_drama3_download),
         web.post("/api/voice/drama3/download/cancel", state.h_drama3_download_cancel),
         web.get("/api/voice/progress", state.h_voice_progress),
+        web.get("/api/voice/vc/repair", state.h_voice_vc_repair_status),
+        web.post("/api/voice/vc/repair", state.h_voice_vc_repair),
         web.get("/api/voice/drama3/render/{id}", state.h_drama3_render_progress),
         web.post("/api/voice/drama3/render/{id}/cancel", state.h_drama3_render_cancel),
         web.post("/api/voice/install", state.h_voice_install),
@@ -9246,6 +9840,7 @@ def build_app(comfy_override=None):
         web.post("/api/comfy/update", state.h_comfy_update),
         web.post("/api/comfy/update-own", state.h_comfy_update_own),
         web.post("/api/prepare_item", state.h_prepare_item),
+        web.post("/api/prepare_location",state.h_prepare_location),
         web.get("/api/extra_file", state.h_extra_file),
         web.post("/api/extra_file", state.h_extra_file_do),
         web.post("/api/comfy/fix-torch", state.h_comfy_fix_torch),
@@ -9278,6 +9873,9 @@ def build_app(comfy_override=None):
         web.post("/api/accelerated/file", functools.partial(accelerated.file_action, state)),
         web.post("/api/generate/accelerated", state.video_route('accelerated', functools.partial(accelerated.generate, state))),
         web.post("/api/generate/krea", state.image_route(state.h_generate_krea)),
+        web.get("/api/ideogram/status", state.h_ideogram_status),
+        web.post("/api/ideogram/caption", state.h_ideogram_caption),
+        web.post("/api/ideogram/magic", state.h_ideogram_magic),
         web.get("/api/rh_images", state.h_rh_images),
         web.post("/api/rh_images", state.h_rh_images),
         web.post("/api/rh_images/check", state.h_rh_images_check),
@@ -9333,6 +9931,7 @@ def build_app(comfy_override=None):
         web.post("/api/loras/strength", state.h_lora_strength),
         web.post("/api/image/tune", state.h_image_tune),
         web.post("/api/models/open", state.h_models_open),
+        web.post("/api/models/location", state.h_model_location),
         web.post("/api/models/download", state.h_models_download),
         web.post("/api/models/download/cancel", state.h_models_download_cancel),
         web.post("/api/models/variant", state.h_models_variant),
@@ -9370,6 +9969,7 @@ def build_app(comfy_override=None):
         web.get("/api/llmapi", state.h_llmapi_get),
         web.post("/api/llmapi", state.h_llmapi_set),
         web.post("/api/llmapi/test", state.h_llmapi_test),
+        web.post("/api/llmapi/models", state.h_llmapi_models),
         web.get("/api/agent/status", state.h_agent_status),
         web.post("/api/agent/translate", state.h_agent_translate),
         web.post("/api/agent/install", state.h_agent_install),

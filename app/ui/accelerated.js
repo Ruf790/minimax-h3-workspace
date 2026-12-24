@@ -18,7 +18,8 @@
   $('#acPrompt').value = saved.prompt || '';
   root._studioProject = saved.project || null;
   let draftReady = false, restoring = false, saveRevision = 0, saveChain = Promise.resolve();
-  let ready = false, report = null, checking = 0, busy = false, componentsManual = false;
+  let ready = false, report = null, checking = 0, busy = false, componentsManual = false, actionPending = false, downloadPending = false, pollTimer = null;
+  const expanded = new Set();
   let cardRefs = null, agentBusy = false;
   S.picks = S.picks && typeof S.picks === 'object' ? S.picks : {};
   const query = () => ({ steps: S.steps, realism: S.loras.realism.on ? '1' : '0', model: S.model, sampler: S.sampler, styles: S.styles ? '1' : '0', picks: JSON.stringify(S.picks) });
@@ -30,6 +31,7 @@
     if (draftReady && !restoring) queueDraft(data);
   };
   const preview = previewPanel($('#acPreview'), S, {
+    history: true,
     extraLabel: 'Шаги', extra: () => `${S.steps} · pi-H3`, passes: () => [S.steps],
     validate: () => agentBusy ? 'Дождитесь готового промпта или остановите агента' : !$('#acPrompt').value.trim() ? 'Напишите промпт' : busy ? 'Дождитесь установки компонентов' : !ready ? 'Откройте «Подготовка к работе» и проверьте компоненты' : isReference() ? cardRefs?.check() || '' : '',
     goLabel: () => 'Сгенерировать видео', target: () => $('#acFirst img'),
@@ -241,7 +243,7 @@
     persist(); preview();
     if (S.cw && S.ch) {
       $('#acPreview .s-res').textContent = `${S.cw}×${S.ch}`;
-      $('#acPreview .frame').style.aspectRatio = `${S.cw}/${S.ch}`;
+      if ($('#acPreview .result').hidden) $('#acPreview .frame').style.aspectRatio = `${S.cw}/${S.ch}`;
       $('#acPreview .res').innerHTML = `<b>${S.cw} × ${S.ch}</b>Свой размер`;
     }
   }
@@ -279,6 +281,7 @@
       if (!r.ok) throw new Error(d.error || txt);
       if (request !== checking || selection !== checkState()) return;
       report = d; ready = !!d.ready;
+      if (!downloadPending && typeof d.installing === 'boolean') { const wasBusy=busy; busy = d.installing; if (busy) scheduleDownloadCheck(); else { clearTimeout(pollTimer); if (wasBusy) $('#acDownload').textContent = d.ready ? 'Установка завершена, всё готово.' : 'Установка завершилась. Проверьте статус файлов в списке.'; } }
       if (!componentsManual) modelCard.open = !ready;
       const models = d.models || [];
       const sameModel = models.find(m => m.id.replaceAll('\\', '/') === S.model.replaceAll('\\', '/'));
@@ -293,14 +296,18 @@
       $('#acReadyLabel').textContent = ready ? '· всё готово' : '· нужна подготовка';
       $('#acReadyLabel').style.color = ready ? '#4ac991' : 'var(--text)';
       const missing = d.missing_nodes || [], old = missing;
-      const fileRow = f => `<div class="ac-file" data-role="${esc(f.role)}"><div class="ac-file-head"><b>${esc(f.title)}</b><span class="hint" style="color:${f.have ? 'var(--accent)' : 'var(--text)'}">${f.have ? '✓ Установлено' : '○ Нужно скачать · ' + GB(f.size)}</span></div><div class="hint ac-filename">${esc(f.selected || f.file)}</div><div class="ac-file-actions">${!f.have && f.downloadable !== false ? `<button type="button" class="btn mini pri" data-ac-download="${esc(f.role)}">Скачать</button>` : ''}<button type="button" class="btn mini" data-ac-replace="${esc(f.role)}">Заменить</button><button type="button" class="btn mini" data-ac-import="${esc(f.role)}">Выбрать файл с компьютера</button><button type="button" class="btn mini" data-ac-folder="${esc(f.role)}">Открыть папку</button>${f.downloadable !== false ? `<button type="button" class="btn mini" data-ac-page="${esc(f.role)}">Страница модели</button>` : ''}</div><div class="ac-replace" hidden><select data-ac-pick="${esc(f.role)}"><option value="">Рекомендуемый файл</option>${(f.options || []).map(n => `<option value="${esc(n)}" ${n === f.selected ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select><div class="hint" style="margin-top:6px">Показаны совместимые файлы, которые видит ComfyUI. Другой скачанный файл добавьте кнопкой выше.</div></div></div>`;
+      const rowOptions = f => f.role === 'base' ? models.map(m => ({id:m.id,label:m.title})) : (f.options || []).map(n => ({id:n,label:n}));
+      const pickKey = f => f.role === 'adapter' ? `adapter${S.steps}` : f.role;
+      const fileRow = f => `<div class="ac-file" data-role="${esc(f.role)}"><div class="ac-file-head"><b>${esc(f.title)}</b><span class="hint" style="color:${f.have ? 'var(--accent)' : 'var(--text)'}">${f.have ? '✓ Установлено' : '○ Нужно скачать · ' + GB(f.size)}</span></div><div class="hint ac-filename">${esc(f.selected || f.file)}</div><div class="ac-file-actions">${!f.have && f.downloadable !== false ? `<button type="button" class="btn mini pri" data-ac-download="${esc(f.role)}">Скачать</button>` : ''}<button type="button" class="btn mini" data-ac-replace="${esc(f.role)}" aria-expanded="${expanded.has(f.role)}">Заменить</button><button type="button" class="btn mini" data-ac-import="${esc(f.role)}">Выбрать файл с компьютера</button><button type="button" class="btn mini" data-ac-folder="${esc(f.role)}">Открыть папку</button>${f.downloadable !== false ? `<button type="button" class="btn mini" data-ac-page="${esc(f.role)}">Страница модели</button>` : ''}</div><div class="ac-replace" ${expanded.has(f.role) ? '' : 'hidden'}><select data-ac-pick="${esc(f.role)}" aria-label="Выбор ${esc(f.title)}">${f.role==='base'?'':'<option value="">Рекомендуемый файл</option>'}${rowOptions(f).map(n => `<option value="${esc(n.id)}" ${n.id === (f.role==='base'?S.model:S.picks[pickKey(f)]||'') ? 'selected' : ''}>${esc(n.label)}</option>`).join('')}</select>${!rowOptions(f).length?'<div class="hint">Совместимые файлы не найдены. Выберите скачанный файл с компьютера или скачайте рекомендуемый.</div>':''}<div class="hint" style="margin-top:6px">Показаны совместимые файлы, которые видит ComfyUI. Другой скачанный файл добавьте кнопкой выше.</div></div></div>`;
       const section = (title, list) => `<h4 class="ac-group-title">${title}</h4>` + list.map(fileRow).join('');
       const nodes = (d.nodes || []).map(n => `<div class="ac-file"><div class="ac-file-head"><b>${esc(n.title)}</b><span class="hint" style="color:${n.have ? 'var(--accent)' : 'var(--text)'}">${n.have ? '✓ Всё установлено' : '○ Требуется обновление'}</span></div><p class="hint">${esc(n.description)}</p>${n.have ? '' : `<div class="hint ac-filename">Не найдены: ${esc(n.missing.join(', '))}</div><button class="btn mini" type="button" data-ac-update>Обновить ComfyUI</button>`}</div>`).join('');
-      $('#acRequirements').innerHTML = !d.local ? '<div class="hint">Этот режим работает через встроенный или свой ComfyUI. В режиме RunningHub он недоступен.</div>' :
+      const requirements = $('#acRequirements');
+      const markup = !d.local ? '<div class="hint">Этот режим работает через встроенный или свой ComfyUI. В режиме RunningHub он недоступен.</div>' :
         section('Модели и обработка видео / звука', (d.files || []).filter(f => f.category !== 'loras'))
         + section('LoRA выбранного режима', (d.files || []).filter(f => f.category === 'loras'))
         + '<h4 class="ac-group-title">Ноды и компоненты</h4>' + nodes
         + '<p class="hint">Показан комплект для выбранных шагов и включённых LoRA. При смене режима список обновится. Уже установленные файлы повторно не скачиваются.</p>';
+      if (requirements._markup !== markup) { requirements.innerHTML = markup; requirements._markup = markup; } 
       for (const f of d.files || []) {
         if (f.have) continue;
         const row = $$('.ac-file[data-role]', $('#acRequirements')).find(el => el.dataset.role === f.role);
@@ -309,7 +316,7 @@
         const help = document.createElement('div'); help.className = 'hint'; help.style.overflowWrap = 'anywhere';
         const folder = d.models_folder ? `${d.models_folder.replaceAll('\\', '/')}/${f.category}/MinimaxH3` : '';
         help.textContent = folder ? `Нажмите «Скачать» — программа положит файл автоматически. Для ручной установки папка: ${folder}. Затем нажмите «Обновить список». Если файл не появился, перезапустите ComfyUI и проверьте снова.` : 'Нажмите «Скачать» и укажите папку ComfyUI, если программа попросит. Файл будет помещён в нужную папку автоматически. Если он уже скачан, нажмите «Выбрать файл с компьютера».';
-        row.querySelector('.ac-filename').after(help);
+        if (!row.querySelector('.ac-destination-hint')) { help.classList.add('ac-destination-hint'); row.querySelector('.ac-filename').after(help); }
       }
       $$('.ac-file-head .hint', $('#acRequirements')).forEach(el => { if (el.textContent.startsWith('✓')) el.style.color = '#4ac991'; });
       $('#acPrepare').hidden = ready || !d.local || !!old.length;
@@ -317,7 +324,7 @@
       if (!ready && !componentsManual) modelCard.open = true;
     } catch (err) {
       if (request !== checking) return;
-      ready = false; report = null; $('#acReadyLabel').textContent = '· нет подключения';
+      $('#acRequirements')._markup = null; ready = false; report = null; $('#acReadyLabel').textContent = '· нет подключения';
       $('#acRequirements').textContent = err.message; $('#acPrepare').hidden = true;
       modelCard.open = true;
       const help = document.createElement('p'); help.className = 'hint'; help.textContent = 'Сначала запустите ComfyUI, подключите его в настройках программы и нажмите «Проверить снова». Пока подключения нет, наличие файлов проверить нельзя.';
@@ -328,21 +335,28 @@
   $('#acRequirements').addEventListener('change', e => {
     const role = e.target.dataset.acPick;
     if (!role) return;
+    if (busy || actionPending || downloadPending) { e.target.value = role==='base'?S.model:S.picks[role==='adapter'?`adapter${S.steps}`:role]||''; toast('Дождитесь завершения установки файла.'); return; }
     if (role === 'base') { S.model = e.target.value || 'singularity'; S.loop = false; }
     else if (e.target.value) S.picks[role === 'adapter' ? `adapter${S.steps}` : role] = e.target.value;
     else delete S.picks[role === 'adapter' ? `adapter${S.steps}` : role];
     paint(); check();
   });
   $('#acRequirements').addEventListener('click', async e => {
-    const b = e.target.closest('button'); if (!b || busy) return;
+    const b = e.target.closest('button'); if (!b) return;
     const role = b.dataset.acReplace;
     if (role) {
-      if (role === 'base') { $('#acModel').focus(); try { $('#acModel').showPicker(); } catch {} }
-      else { const box = b.closest('.ac-file').querySelector('.ac-replace'); box.hidden = !box.hidden; }
+      const box = b.closest('.ac-file').querySelector('.ac-replace'); box.hidden = !box.hidden;
+      if (box.hidden) expanded.delete(role); else expanded.add(role);
+      b.setAttribute('aria-expanded',String(!box.hidden));
+      if (!box.hidden) box.querySelector('select')?.focus();
       return;
     }
     if (b.dataset.acDownload) { await download(b.dataset.acDownload); return; }
     const msg = $('#acDownload');
+    const readOnly = !!(b.dataset.acPage || b.dataset.acFolder);
+    if (!readOnly && (busy || actionPending || downloadPending)) { toast('Дождитесь завершения установки файла.'); return; }
+    if (!readOnly) actionPending = true;
+    b.disabled = true;
     try {
       if (b.hasAttribute('data-ac-update')) {
         msg.textContent = 'Проверяю возможность обновления ComfyUI…';
@@ -355,40 +369,71 @@
       if (!action) return;
       const body = {...query(), role: b.dataset.acFolder || b.dataset.acPage || b.dataset.acImport, action, dir: $('#acDir').value.trim()};
       if (action === 'import') {
-        if (!window.pywebview?.api?.pick_model_file) throw new Error('Выбор файла доступен в окне программы. В браузере положите файл в папку модели и обновите список.');
-        body.path = await window.pywebview.api.pick_model_file(); if (!body.path) return;
+        if (window.pywebview?.api?.pick_model_file) { try { body.path = await window.pywebview.api.pick_model_file(); } catch (e) { body.path = await askText('Не удалось открыть системное окно. Введите полный путь к файлу .safetensors:','','Подключить модель'); } }
+        else body.path = await askText('Введите полный путь к скачанному файлу .safetensors:','','Подключить модель');
+        if (!body.path) return;
+        msg.textContent = 'Проверяю и подключаю файл…'; toast(msg.textContent);
       }
       const r = await postJSON('/api/accelerated/file', body);
       if (r.error) throw new Error(r.error);
       if (action === 'import') {
         msg.textContent = r.message;
-        if (body.role === 'base' && r.pick) { S.model = r.pick; S.loop = false; paint(); }
-        await check();
-      }
+        if (r.pick) { if (body.role === 'base') { S.model = r.pick; S.loop = false; } else S.picks[body.role === 'adapter' ? `adapter${S.steps}` : body.role] = r.pick; paint(); }
+        await check(); toast(r.message || 'Файл подключён.');
+      } else { msg.textContent = action === 'page' ? 'Страница модели открыта.' : 'Папка модели открыта.'; toast(msg.textContent); }
     } catch (err) {
       if (err.data?.need_dir) { $('#acDirRow').hidden = false; $('#acDir').focus(); }
-      msg.textContent = err.data?.error || err.message;
-    }
+      msg.textContent = err.data?.error || err.message; toast(msg.textContent);
+    } finally { b.disabled = false; if (!readOnly) actionPending = false; }
   });
   $('#acDeps').addEventListener('toggle', () => { if ($('#acDeps').open && !report) check(); });
+  function scheduleDownloadCheck() {
+    clearTimeout(pollTimer);
+    pollTimer = setTimeout(async () => {
+      if (!busy) return;
+      await check();
+      if (busy) scheduleDownloadCheck();
+    }, 5000);
+  }
   async function download(role = '') {
-    if (busy) return;
-    for (const f of report?.files || []) if (!f.have && (!role || role === f.role)) delete S.picks[f.role === 'adapter' ? `adapter${S.steps}` : f.role];
-    persist();
-    busy = true; ready = false; $('#acPrepare').disabled = true;
-    $('#acReadyLabel').textContent = '· идёт подготовка…';
-    const msg = $('#acDownload'); msg.textContent = 'Подготавливаю установку…';
+    if (busy || downloadPending || actionPending) { toast('Установка уже идёт. Дождитесь завершения.'); return; }
+    downloadPending = true;
+    const msg = $('#acDownload');
     try {
-      const body = { ...query(), role, dir: $('#acDir').value.trim() };
-      const r = await postJSON('/api/accelerated/prepare', body);
-      if (r.error) throw new Error(r.error);
-      if (r.ready) { busy = false; msg.textContent = 'Всё готово.'; await check(); }
-      else { msg.textContent = 'Установка запущена. Можно продолжить работу в других разделах.'; return; }
+      const picks = {...S.picks};
+      for (const f of report?.files || []) if (!f.have && (!role || role === f.role)) delete picks[f.role === 'adapter' ? `adapter${S.steps}` : f.role];
+      const body = {...query(), picks:JSON.stringify(picks), role};
+      let loc = await postJSON('/api/accelerated/prepare', {...body, dir:$('#acDir').value.trim(), preview:true});
+      while (true) {
+        if (!loc.local) throw Error('Удалённый ComfyUI: скачайте файлы на самом сервере.');
+        if (!loc.folder) {
+          if (loc.managed) throw Error('Не найдена папка встроенного ComfyUI.');
+          const folder = await mdAskFolder(); if (!folder) return;
+          loc = await postJSON('/api/accelerated/prepare', {...body, dir:folder, preview:true});
+          if (!loc.folder) toast('Выберите существующую папку models ComfyUI.');
+          continue;
+        }
+        if (!loc.files.length) { msg.textContent='Все нужные файлы уже установлены.'; toast(msg.textContent); await check(); return; }
+        const answer = await modelDestinationDialog(loc,!loc.managed);
+        if (answer==='cancel') return;
+        if (answer==='yes') break;
+        const folder=await mdAskFolder(); if (!folder) return;
+        const next=await postJSON('/api/accelerated/prepare',{...body,dir:folder,preview:true});
+        if (next.folder) loc=next; else toast('Выберите существующую папку models ComfyUI.');
+      }
+      busy = true; ready = false; $('#acPrepare').disabled = true;
+      $('#acReadyLabel').textContent = '· идёт подготовка…';
+      msg.textContent = 'Сохранение в: '+loc.folder;
+      const r = await postJSON('/api/accelerated/prepare', {...body, dir:loc.folder, confirmed_folder:loc.folder});
+      if (r.error) throw Error(r.error);
+      S.picks=picks; persist(); $('#acDir').value=loc.folder; $('#acDirRow').hidden=false;
+      if (r.ready) { busy=false; msg.textContent='Всё готово.'; await check(); }
+      else { msg.textContent='Скачивание началось. Папка: '+loc.folder; scheduleDownloadCheck(); }
     } catch (err) {
-      if (err.data?.need_dir) { $('#acDirRow').hidden = false; $('#acDir').focus(); }
-      msg.textContent = err.data?.error || err.message;
-    }
-    busy = false; $('#acPrepare').disabled = false;
+      busy=false;
+      if (err.data?.need_dir) { $('#acDirRow').hidden=false; $('#acDir').focus(); }
+      msg.textContent=err.data?.error||err.message; toast(msg.textContent); await check();
+    } finally { downloadPending=false; $('#acPrepare').disabled=busy; }
   }
   $('#acPrepare').onclick = () => download();
   $('#acPickDir').onclick = async () => {
@@ -400,7 +445,7 @@
     const m = e.detail;
     $('#acDownload').textContent = m.label + (m.total ? ` · ${Math.round(100 * (m.done || 0) / m.total)}%` : '');
     if (m.state === 'done' || m.state === 'error') {
-      busy = false; $('#acPrepare').disabled = false; check();
+      clearTimeout(pollTimer); busy = false; $('#acPrepare').disabled = false; check();
     }
   });
   $('.nav[data-view="accelerated"]').addEventListener('click', () => { check(); });
@@ -459,7 +504,7 @@
       if (snap.app !== 'h3accelerated' || snap.v !== 1 || !snap.settings || !Array.isArray(snap.cards)) throw new Error('Выберите проект ускоренной генерации .h3fast.');
       if (snap.project && !/^[a-zA-Z0-9]{1,32}$/.test(snap.project.id || '')) throw new Error('Повреждено описание проекта.');
       if (!await askYes('Текущая страница будет заменена содержимым проекта. Открыть?', 'Загрузить проект')) return;
-      await saveChain; await restore(snap); root._showStudioEditor();
+      await root._studioHomeStash(); await restore(snap); root._showStudioEditor();
       await rememberRecentProject('accelerated', file, handle, snap.project?.id || '');
       toast('Проект ускоренной генерации открыт');
     } catch (error) { toast(error.message); }
@@ -468,10 +513,30 @@
   const createProject = async quick => {
     if (agentBusy || !$('.stop', $('#acPreview')).hidden) { toast('Сначала дождитесь завершения работы или остановите её.'); return; }
     if (($('#acPrompt').value.trim() || $('#acFirst')._file || cardRefs.cards().length) && !await askYes('Начать новую работу? Текущий черновик будет заменён. При необходимости сначала сохраните проект в файл.', 'Новая работа')) return;
+    try{await root._studioHomeStash();}catch(e){toast(e.message);return;}
     const project = quick ? null : await newWorkspaceProject(); if (!quick && !project) return;
     await saveChain;
     await restore({project, settings: {prompt: '', model: S.model, picks: S.picks, steps: 2, dur: 10, aspect: '16:9', q: 'HD+', cw: 0, ch: 0, manualSize: false, sampler: 'custom', styles: true, attention: 'dense', loop: false, seedFixed: false}, media: {}, cards: []});
     root._showStudioEditor();
+  };
+  root._listStudioHomeProjects=async()=>{
+    const keys=(await WIP.keys()).filter(k=>typeof k==='string'&&k.startsWith('accelerated/project/'));
+    const rows=[];
+    for(const k of keys){const d=await WIP.get(k);if(d?.project?.id)rows.push({run:d.project.id,studioProject:d.project,t:d.updatedAt||0});}
+    return rows;
+  };
+  root._studioHomeStash=async()=>{
+    if(!draftReady||restoring||agentBusy||!$('.stop',$('#acPreview')).hidden||projectHomeBusy(root))throw new Error('Дождитесь окончания работы или восстановления черновика.');
+    if(!root._studioProject?.id)return;
+    await saveChain;persist();await saveChain;
+    const snap=await snapshot();await WIP.update('accelerated/project/'+snap.project.id,()=>snap);
+  };
+  root._studioHomeOpen=async id=>{
+    await root._studioHomeStash();
+    if(root._studioProject?.id===id){root._showStudioEditor();return true;}
+    const snap=await WIP.get('accelerated/project/'+id);
+    if(!snap)return false;
+    await restore(snap);root._showStudioEditor();return true;
   };
   mountStudioHome(root, createProject, () => projectInput.click(), openProject, 'accelerated');
   const toolbar = $('.studio-project-toolbar', root);
@@ -496,7 +561,7 @@
       const draft = await WIP.get('accelerated/active');
       if (draft) { if ((saved.updatedAt || 0) > (draft.updatedAt || 0)) { draft.settings = saved; draft.project = saved.project || null; } await restore(draft); }
     } catch (error) { $('#acSaveState').textContent = 'Не удалось восстановить черновик: ' + error.message; }
-    finally { draftReady = true; persist(); }
+    finally { draftReady = true; persist(); root._refreshOrganizedHome?.(); }
   })();
   update(); paint();
 })();

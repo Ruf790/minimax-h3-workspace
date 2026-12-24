@@ -46,7 +46,7 @@ with tempfile.TemporaryDirectory(prefix='project-test-', dir=ROOT) as temp, sync
 
     # No cards remain in the external bank: the project's own photo snapshot must survive.
     ctx, page = start(p, temp / 'profile', [])
-    page.locator('#view-accelerated .studio-home-continue').click()
+    page.locator('#view-accelerated .organizer-card').filter(has_text='Test project').get_by_role('button',name='Продолжить').click()
     expect(page.locator('#acPrompt')).to_have_value('@DogHero runs beside the motorcycle and says hello.')
     page.wait_for_function("document.querySelector('#acFirst')._file?.name==='first.png'&&document.querySelector('#acRef2')._file?.name==='second.png'")
     expect(page.locator('#acReferenceCards .rmb-chip')).to_contain_text('DogHero')

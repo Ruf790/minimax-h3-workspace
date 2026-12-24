@@ -80,6 +80,12 @@ FILE_ALIASES = {
 FLUX2_FULL_VAE = _m("Comfy-Org/flux2-dev", "split_files/vae/flux2-vae.safetensors", 0.34, "vae", sub=IMG_SUB)
 
 VARIANTS = {
+    "ideogram_unet": {
+        "int8": {**_m("ideogram-ai/Ideogram-4.6-dev-Comfy", "diffusion_models/ideogram_4.6_int8_convrot.safetensors", 9.588217306, "diffusion_models", sub="Ideogram 4.6"), "gated": True},
+    },
+    "ideogram_magic_lora": {
+        "bf16": {**_m("ideogram-ai/Ideogram-4.6-dev-Comfy", "loras/qwen3vl_8b_ideogram_4.6_magic_prompt_lora_bf16.safetensors", 0.840052936, "loras", sub="Ideogram 4.6"), "gated": True},
+    },
     "fast_unet": {
         "int8": _m("FastVideo/FastVideo-FastH3-Comfy",
                    "diffusion_models/fastvideo_fasth3_8step_v2_pruned_int8_convrot.safetensors", 22.13, "diffusion_models"),
@@ -266,6 +272,7 @@ ROLE_MARKS = {
     "qwen_unet": ["qwen"], "qwen_clip": ["qwen3vl", "qwen3-vl"], "qwen_vae": ["qwen"], "outpaint_lora": ["outpaint"],
     "flux_unet": ["flux"], "flux_clip": ["qwen_3", "qwen3"], "flux_vae": ["flux"],
     "h3img_unet": ["h3_image", "h3-image"], "h3img_vae": ["h3_image_vae", "image_vae"],
+    "ideogram_unet": ["ideogram_4.6"], "ideogram_magic_lora": ["ideogram_4.6_magic_prompt"],
     "moss_unet": ["moss"], "moss_clip": ["qwen3.5", "qwen3_5"], "moss_vae": ["flux2"], "moss_edit_lora": ["moss"],
 }
 
@@ -363,6 +370,8 @@ ROLE_TITLES = {
     "flux_vae": "VAE для FLUX.2",
     "h3img_unet": "Основная модель — Изображения MiniMax H3 Image (по тексту и правка по референсам)",
     "h3img_vae": "VAE для MiniMax H3 Image",
+    "ideogram_unet": "Ideogram 4.6 Dev — генерация по тексту",
+    "ideogram_magic_lora": "Ideogram 4.6 — Magic Prompt LoRA (необязательно)",
     "moss_unet": "Основная модель — MOSS-Image (по тексту и правка)",
     "moss_clip": "Текстовый энкодер MOSS-Image (Qwen 3.5 9B)",
     "moss_vae": "VAE для MOSS-Image (FLUX.2)",
@@ -372,6 +381,7 @@ ROLE_TITLES = {
 MODE_TITLES = {"video": "Image-to-Video", "lipsync": "Lipsync", "refs": "Референсы", "actor": "Актёрская игра", "swap": "Замена персонажа", "action": "Экшн-видео",
                "krea": "Изображение по тексту", "kreareal": "Изображение: реализм", "qwen": "Правка изображения", "flux": "Правка изображения: FLUX.2 (можно в коммерцию)",
                "h3img": "Изображения MiniMax H3 Image (по тексту и по референсам)", "moss": "Изображения MOSS-Image (по тексту и правка, можно в коммерцию)",
+               "ideogram": "Ideogram 4.6 Dev (по тексту)",
                "upscale": "Увеличение видео и изображений", "relayvsr": "Быстрое увеличение видео (RelayVSR)", "long": "Длинное видео"}
 
 # Which roles each mode needs.
@@ -392,10 +402,11 @@ MODE_ROLES = {
     "flux": ["flux_unet", "flux_clip", "flux_vae"],
     "h3img": ["h3img_unet", "text_encoder", "h3img_vae"],
     "moss": ["moss_unet", "moss_clip", "moss_vae", "moss_edit_lora"],
+    "ideogram": ["ideogram_unet", "qwen_clip", "flux_vae"],
     "upscale": ["seedvr_unet", "seedvr_vae"],
     "relayvsr": ["relayvsr_unet", "relayvsr_vae"],
 }
-IMAGE_MODES = frozenset({"krea", "kreareal", "qwen", "flux", "h3img", "moss"})
+IMAGE_MODES = frozenset({"krea", "kreareal", "qwen", "flux", "h3img", "moss", "ideogram"})
 IMAGE_MODEL_ROLES = frozenset(
     role for mode in IMAGE_MODES for role in MODE_ROLES[mode]
     if role.endswith(("_unet", "_clip", "_vae", "_lora"))
@@ -411,6 +422,7 @@ MODE_OPTIONAL = {
     "action": ["speed_slider_lora", "action_upscaler"],
     "long": ["vocal_model"],
     "qwen": ["outpaint_lora"],
+    "ideogram": ["ideogram_magic_lora"],
 }
 ALL_ROLES = list(VARIANTS)
 
@@ -422,6 +434,7 @@ DEFAULT_CHOICE = {"fast_unet": "int8", "lipsync_unet": "full", "text_encoder": "
                   "krea_unet": "int8", "krea_clip": "fp8", "krea_vae": "bf16", "kreareal_unet": "fp8", "kreareal_lora": "v2",
                   "qwen_unet": "int8", "qwen_clip": "int8", "qwen_vae": "bf16", "outpaint_lora": "v2",
                   "flux_unet": "fp8", "flux_clip": "bf16", "flux_vae": "bf16", "h3img_unet": "int8", "h3img_vae": "fp16",
+                  "ideogram_unet": "int8", "ideogram_magic_lora": "bf16",
                   "moss_unet": "int8", "moss_clip": "w4a8", "moss_vae": "small", "moss_edit_lora": "r64",
                   "seedvr_unet": "int8", "seedvr_vae": "fp16", "relayvsr_unet": "x2", "relayvsr_vae": "x2"}
 
@@ -511,7 +524,7 @@ OFFER_MODES = ["flux", "long", "h3img", "moss"]
 # ---- own model files: does the file fit the rest of the mode (the speed-up LoRAs are made for ONE family of video models) ----
 MAIN_ROLE = {"video": "fast_unet", "lipsync": "lipsync_unet", "refs": "lipsync_unet", "actor": "lipsync_unet", "swap": "lipsync_unet",
              "long": "lipsync_unet", "action": "action_unet", "krea": "krea_unet", "qwen": "qwen_unet", "flux": "flux_unet",
-             "h3img": "h3img_unet", "moss": "moss_unet", "upscale": "seedvr_unet"}
+             "h3img": "h3img_unet", "moss": "moss_unet", "ideogram": "ideogram_unet", "upscale": "seedvr_unet"}
 ROLE_FAMILY = {"lipsync_unet": "ref2", "fast_unet": "fast", "action_unet": "hybrid",
                "ref2v_turbo_lora": "ref2", "pika_lora": "ref2", "swap_lora": "ref2", "sla_lora": "fast", "speed_slider_lora": "hybrid"}
 FAMILY_TITLE = {"ref2": "Ref2V / Singularity (референсы, Lipsync, студия)", "fast": "FastH3 (Image-to-Video)", "hybrid": "Hybrid FL2VA/Ref2VA (экшн)"}

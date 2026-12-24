@@ -23,6 +23,41 @@ VOICE_PACK = {"name": "ComfyUI-omnivoice-tts", "repo": "Saganaki22/ComfyUI-OmniV
               "commit": "3fe8e42a6d4a03628471aa1ba8506657e2e96dea"}
 # voice conversion «Своя интонация» (Chatterbox VC): the recording is re-voiced, the words and the delivery stay
 VC_PACK = {"name": "ComfyUI-Chatterbox", "repo": "wildminder/ComfyUI-Chatterbox", "commit": "7175b1e42d652e12482da57c1b44f74194649c4a"}
+VC_REQUIRED_FILES = ("ve.safetensors", "t3_cfg.safetensors", "s3gen.safetensors", "tokenizer.json")
+VC_SHARED_FILES = ("ve.safetensors", "s3gen.safetensors")
+VC_REPO = "ResembleAI/chatterbox"
+VC_CLASSIC_NAMES = ("chatterbox", "resembleai_default_voice")
+
+def vc_file_valid(path):
+    """Check the file and detect interrupted safetensors writes without loading GPU weights."""
+    path = Path(path)
+    try:
+        size = path.stat().st_size
+        if not path.is_file() or size <= 8:
+            return False
+        if ".safetensors" in path.name:
+            with path.open("rb") as stream:
+                head_len = int.from_bytes(stream.read(8), "little")
+                if not 2 <= head_len <= min(size - 8, 100_000_000):
+                    return False
+                header = json.loads(stream.read(head_len))
+            offsets = [entry["data_offsets"] for name, entry in header.items() if name != "__metadata__"]
+            return bool(offsets) and all(len(x) == 2 and 0 <= x[0] <= x[1] for x in offsets) and 8 + head_len + max(x[1] for x in offsets) == size
+        # tokenizer.json, or the app's partial file for it
+        return isinstance(json.loads(path.read_text(encoding="utf-8")), dict)
+    except (OSError, ValueError, TypeError, KeyError, AttributeError, OverflowError):
+        return False
+
+def vc_pack_status(directory):
+    directory = Path(directory)
+    return {"known": True, "path": str(directory), "missing": [name for name in VC_REQUIRED_FILES if not vc_file_valid(directory / name)]}
+
+def vc_pack_name(info):
+    req = ((info or {}).get("input") or {}).get("required") or {}
+    packs = (req.get("model_pack_name") or [[]])[0]
+    packs = packs if isinstance(packs, list) else ((req.get("model_pack_name") or [None, {}])[1] or {}).get("options") or []
+    return "chatterbox" if "chatterbox" in packs else (_default(req.get("model_pack_name") or []) or (packs[0] if packs else "chatterbox"))
+
 DRAMA3_PACK = {"name": "ComfyUI-Drama3", "repo": "PedroMarinhoDev/ComfyUI-Drama3", "commit": "HEAD"}
 NODES = ("OmniVoiceVoiceDesignTTS", "OmniVoiceVoiceCloneTTS", "OmniVoiceLongformTTS", "OmniVoiceMultiSpeakerTTS")
 AUD_EXT = {".wav", ".mp3", ".flac", ".m4a", ".ogg", ".aac"}
@@ -349,9 +384,7 @@ def _default(spec):
 def convert_graph(info, src_name, ref_name, p):
     """ChatterboxVC: the recording `src_name` is re-voiced into the voice of `ref_name`; other required inputs get their own defaults."""
     req = ((info or {}).get("input") or {}).get("required") or {}
-    packs = (req.get("model_pack_name") or [[]])[0]
-    packs = packs if isinstance(packs, list) else ((req.get("model_pack_name") or [None, {}])[1] or {}).get("options") or []
-    pack = "chatterbox" if "chatterbox" in packs else (_default(req.get("model_pack_name") or []) or (packs[0] if packs else "chatterbox"))
+    pack = vc_pack_name(info)
     inputs = {"model_pack_name": pack, "source_audio": ["2", 0], "target_voice_audio": ["3", 0],
               "n_timesteps": int(_num(p.get("steps"), 2, 50, 10)), "flow_cfg_scale": round(_num(p.get("cfg"), 0.0, 2.0, 1.0), 2),
               "refinement_passes": int(_num(p.get("passes"), 1, 5, 2)),

@@ -62,6 +62,7 @@ DEFAULT_SKILL_SETTINGS = {
     # picture skills: used only when the chat is set to a picture target (see IMAGE_SKILLS), never for video prompts
     "karta-personazha": {"mode": "off", "keywords": []},
     "krea-2": {"mode": "off", "keywords": []},
+    "ideogram-4-6": {"mode": "off", "keywords": []},
     "flux2-klein": {"mode": "off", "keywords": []},
     "storyboard": {"mode": "off", "keywords": []},
     "qwen-image-2-1-director-prompt": {"mode": "off", "keywords": []},
@@ -77,7 +78,7 @@ DEFAULT_SKILL_SETTINGS = {
 
 
 # "Prompt for" targets that make pictures: which skill writes the prompt for each
-IMAGE_SKILLS = {"plist": "krea-2", "krea": "krea-2", "fluxt": "flux2-klein", "qwent": "qwen-image-2-1-director-prompt",
+IMAGE_SKILLS = {"ideograme": "ideogram-4-6", "ideogramt": "ideogram-4-6", "plist": "krea-2", "krea": "krea-2", "fluxt": "flux2-klein", "qwent": "qwen-image-2-1-director-prompt",
                 "qwen": "qwen-image-2-1-director-prompt", "h3t": "minimax-h3-image", "h3e": "minimax-h3-image", "sheet": "karta-personazha", "sheet6": "karta-personazha",
                 "story": "storyboard", "outpaint": "qwen-image-2-1-director-prompt", "inpaint": "qwen-image-2-1-director-prompt"}
 SCRIPT_SKILLS = ("rezhisser-scenarist", "akterskaya-igra", "drama-minimax-h3")   # the three pillars of the screenwriter chat; the director is the main one
@@ -329,6 +330,26 @@ def refmode_rules(cards, target):
 
 def system_prompt(skills_text, target, ctx):
     """App rules first (they decide the output format), then the skills."""
+    if target in ("ideograme","ideogramt") and ctx.get("composition") in ("story","sheet"):
+        schema="I2I instruction_caption" if target=="ideograme" else "T2I caption"
+        count=int(ctx.get("frame_count") or 0)
+        task=ctx["composition"]
+        if task=="sheet":
+            panels=ctx.get("panels",4)
+            layout=("в 6 панелях: полный рост спереди, 3/4, сбоку, сзади и два портрета" if str(panels)=="6" else
+                    "в 4 панелях: полный рост спереди и сзади, крупные лицо анфас и профиль" if str(panels)=="4" else "с точно заданным пользователем набором панелей")
+            detail=f"Создай новый лист одного персонажа {layout}; фон {ctx.get('background','grey')}. "
+            if ctx.get("headless") and str(panels)!="own":detail+="Первая фигура без головы, остальные согласно шаблону. "
+            detail+="Лицо, волосы, пропорции, одежда и стиль едины; изменения одежды только по запросу. Без надписей, если их не просили. "
+        elif count:
+            detail=f"Создай ровно {count} самостоятельных полноформатных кинематографических кадров в указанном порядке; не лист и не коллаж. Каждый кадр описывает только свое действие, но сохраняет внешность героя, одежду, локацию, свет и стиль. "
+        else:detail="Создай один лист раскадровки: отдельные панели по порядку чтения, точное действие каждого кадра, общая внешность героев, одежда, стиль и локация. "
+        output=f"Верни только JSON-массив из {count} объектов схемы {schema}, ровно по одному на кадр; внешняя обёртка не передаётся модели. " if count else f"Верни ровно один JSON-объект схемы {schema}. "
+        return "Ты режиссёр и Magic Prompt для Ideogram 4.6 Dev. Формат результата: "+str(ctx.get("aspect") or "16:9")+". "+detail+"При наличии фото они референсы для новой композиции, а не неизменяемый холст. Называй их image 1, image 2 и т.д. "+output+"Никаких Markdown или пояснений. Правила задачи выше имеют приоритет над правилом одного объекта в справочнике.\n\n"+skills_text
+    if target == "ideograme":
+        return "Ты Magic Prompt для Ideogram 4.6 Dev (редактирование по референсам). Верни только один JSON instruction_caption по схеме I2I, без Markdown. Первое изображение — редактируемый исходник, следующие — референсы в порядке загрузки. Опиши только запрошенные изменения и то, что оставить. Не используй формат T2I.\n\n" + skills_text
+    if target == "ideogramt":
+        return "Ты Magic Prompt для Ideogram 4.6 Dev (генерация по тексту). Верни строго один валидный JSON caption без Markdown, комментариев и лишних полей. Формат кадра: " + str(ctx.get("aspect") or "1:1") + ".\n\n" + skills_text
     dur = ctx.get("duration")
     n_img = ctx.get("images", 0)
     image_card_names = []
@@ -460,7 +481,7 @@ def system_prompt(skills_text, target, ctx):
     elif target == "story" and ctx.get("frames"):
         mode_rules = (
             f"Режим приложения: РАСКАДРОВКА ПО КАДРАМ ({'Qwen Image 2.1' if ctx.get('model') == 'qwen' else 'FLUX.2 klein'}). Каждый кадр рисуется ОТДЕЛЬНОЙ картинкой, а лист склеивает "
-            "программа. Используй скилл «storyboard», раздел «Режим по кадрам».\n"
+            "программа. Формат каждого кадра: "+str(ctx.get("aspect") or "16:9")+". Используй скилл «storyboard», раздел «Режим по кадрам».\n"
             "- Ответ: одной строкой по-русски сколько кадров; затем ОДИН блок prompt, в котором каждый кадр на своей строке: "
             "`1: ...`, `2: ...` и так далее. Число кадров строго 2, 3, 4, 6, 8 или 9 (если пользователь назвал другое число, "
             "выбери ближайшее из этих и скажи об этом). Каждая строка это полный самостоятельный английский промпт ОДНОГО кадра: "

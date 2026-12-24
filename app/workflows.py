@@ -2159,10 +2159,20 @@ def qwen_outpaint_graph(m, prompt, canvas, orig, x, y, size, seed, outpaint_lora
             blur_out = ["37", 0]
             stages["37"] = "encode"
         g["36"] = {"class_type": "ImageToMask", "inputs": {"image": blur_out, "channel": "red"}}
+        # Gaussian feathering spills a small opacity outside the original rectangle.
+        # The source there is the gray service fill, not picture content: clip the
+        # feather to the original footprint so it cannot draw a thin gray halo.
+        g["38"] = {"class_type": "SolidMask", "inputs": {"value": 0.0, "width": W, "height": H}}
+        g["39"] = {"class_type": "SolidMask", "inputs": {"value": 1.0, "width": ow, "height": oh}}
+        g["40"] = {"class_type": "MaskComposite", "inputs": {
+            "destination": ["38", 0], "source": ["39", 0], "x": x, "y": y, "operation": "add"}}
+        g["41"] = {"class_type": "MaskComposite", "inputs": {
+            "destination": ["36", 0], "source": ["40", 0], "x": 0, "y": 0, "operation": "multiply"}}
         g["22"] = {"class_type": "ImageCompositeMasked", "inputs": {
-            "destination": ["10", 0], "source": ["5", 0], "mask": ["36", 0], "x": 0, "y": 0, "resize_source": False}}
+            "destination": ["10", 0], "source": ["5", 0], "mask": ["41", 0], "x": 0, "y": 0, "resize_source": False}}
         g["11"]["inputs"]["images"] = ["22", 0]
         stages.update({"30": "encode", "31": "encode", "32": "encode", "33": "encode", "34": "encode", "35": "encode", "36": "encode", "22": "decode"})
+        stages.update({key: "encode" for key in ("38", "39", "40", "41")})
         return g, stages
     g["20"] = {"class_type": "LoadImage", "inputs": {"image": orig}}
     g["22"] = {"class_type": "ImageCompositeMasked", "inputs": {

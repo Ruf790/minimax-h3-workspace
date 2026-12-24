@@ -30,6 +30,26 @@ class WorkspaceProjectsTests(unittest.TestCase):
             self.assertEqual(projects['empty']['name'], 'Empty project')
             self.assertEqual(projects['cloud']['workspace'], 'rhlong')
 
+    def test_scene_lists_are_separate_and_not_truncated(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            modes = ['long','rhlong','clip','rhclip','actionsc','rhactionsc']
+            for mode in modes:
+                for n in range(63 if mode == 'clip' else 1):
+                    run = mode + str(n)
+                    (root / run).mkdir()
+                    (root / run / 'project.json').write_text(json.dumps({
+                        'workspace': mode, 'scenes': [{}],
+                        'studioProject': {'id': run, 'name': run}
+                    }), encoding='utf-8')
+            with patch('server.LONG_DIR', root):
+                for mode in modes:
+                    req = SimpleNamespace(method='GET', query={'list':'1','workspace':mode})
+                    response = asyncio.run(App.h_long_project(None, req))
+                    rows = json.loads(response.text)
+                    self.assertEqual(len(rows), 63 if mode == 'clip' else 1)
+                    self.assertTrue(all(x['run'].startswith(mode) for x in rows))
+
     def test_changing_folder_preserves_registered_project_name(self):
         with tempfile.TemporaryDirectory() as directory:
             state = SimpleNamespace(config={})
