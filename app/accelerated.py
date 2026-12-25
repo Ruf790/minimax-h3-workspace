@@ -79,7 +79,7 @@ async def inspect(state, steps, realism, model=None, styles=False, sampler='cust
         status, result = await state.comfy_json("GET", "/object_info/" + cls)
         return cls, result.get(cls) if status == 200 and isinstance(result, dict) else None
     try:
-        infos = dict(await asyncio.gather(*(one(cls) for cls in classes | {"SolAttnPatch"})))
+        infos = dict(await asyncio.gather(*(one(cls) for cls in classes | {"BlockSparseAttention", "SolAttnPatch"})))
     except Exception:
         raise web.HTTPServiceUnavailable(text="ComfyUI не отвечает. Запустите его и нажмите «Проверить снова».")
     names, files = {}, []
@@ -101,13 +101,27 @@ async def inspect(state, steps, realism, model=None, styles=False, sampler='cust
         files.append({**spec, "role": role, "title": labels[role], "have": bool(found), 'selected': found,
                       'options': compatible(role, options, spec), 'required': True})
     missing = sorted(cls for cls in classes if not infos.get(cls))
-    sol_schema = (((infos.get("SolAttnPatch") or {}).get("input") or {}).get("required") or {})
-    sol = {}
-    for name, entry in sol_schema.items():
-        opts = entry[1] if len(entry) > 1 and isinstance(entry[1], dict) else {}
-        if "default" in opts:
-            sol[name] = opts["default"]
-    if infos.get("SolAttnPatch"):
+    sol = None
+    if infos.get("BlockSparseAttention"):
+        sol = {
+            "class_type": "BlockSparseAttention",
+            "selection": "sol-attn",
+            "selection.tau": 1.3,
+            "start_percent": 0.0,
+            "end_percent": 1.0,
+            "dense_blocks": "",
+            "min_tokens": 4096,
+            "extra_tokens": 256,
+            "sink_conditioning": "exact_kv_and_rows",
+            "verbose": False,
+        }
+    elif infos.get("SolAttnPatch"):
+        sol_schema = (((infos.get("SolAttnPatch") or {}).get("input") or {}).get("required") or {})
+        sol = {"class_type": "SolAttnPatch"}
+        for name, entry in sol_schema.items():
+            opts = entry[1] if len(entry) > 1 and isinstance(entry[1], dict) else {}
+            if "default" in opts:
+                sol[name] = opts["default"]
         sol.update(tau=1.3, start_percent=0.0, end_percent=1.0, min_tokens=4096,
                    int8_qk=False, int8_pv=False, sink_conditioning="exact_kv_and_rows")
     model_options = (((infos.get('UNETLoader') or {}).get('input') or {}).get('required') or {}).get('unet_name', [[]])[0]
@@ -121,7 +135,7 @@ async def inspect(state, steps, realism, model=None, styles=False, sampler='cust
             "ready": not missing and all(f["have"] for f in files), "steps": steps, "realism": realism,
             'nodes': [{'title': 'Встроенные ноды ComfyUI', 'have': not missing, 'missing': missing,
                        'description': 'Загрузка моделей, генерация, обработка звука и сохранение видео. Отдельные пакеты не нужны.'}],
-            "sol": sol if infos.get("SolAttnPatch") else None}
+            "sol": sol}
 
 
 def compatible(role, options, spec):
@@ -153,12 +167,13 @@ async def report_for(state, form):
     for f in result['files']:
         picked = picks.get(f'adapter{steps}' if f['role'] == 'adapter' else f['role'])
         if picked and f['role'] != 'base':
-            if picked not in f['options']:
+            matched = next((n for n in f['options'] if str(n).replace('\\','/') == str(picked).replace('\\','/')), None)
+            if matched is None:
                 f.update(have=False, selected=None)
                 result['names'].pop(f['role'], None)
             else:
-                f.update(have=True, selected=picked)
-                result['names'][f['role']] = picked
+                f.update(have=True, selected=matched)
+                result['names'][f['role']] = matched
     result['ready'] = not result['missing_nodes'] and all(f['have'] for f in result['files'] if f['required'])
     return result
 
@@ -174,6 +189,8 @@ async def status(state, req):
         result['models_folder'] = str(models or '')
     except Exception:
         result['models_folder'] = ''
+    task = getattr(state, 'td_task', None)
+    result['installing'] = bool(task and not task.done() and getattr(state, 'td_page', '') == 'accelerated')
     result.pop("names")
     return web.json_response({"local": True, **result})
 
@@ -188,30 +205,48 @@ async def prepare(state, req):
     unsupported = report["missing_nodes"]
     if unsupported:
         raise web.HTTPBadRequest(text="Обновите ComfyUI: не найдены встроенные ноды «" + ", ".join(unsupported) + "».")
-    if any(not f['have'] and f.get('downloadable') is False for f in report['files']):
+    if any(not f['have'] and f.get('downloadable') is False and (not body.get('role') or f['role']==body['role']) for f in report['files']):
         raise web.HTTPBadRequest(text='Выбранная модель больше не найдена. Верните её в папку diffusion_models или выберите другую модель и обновите список.')
     role = body.get('role')
     if role and role not in {f['role'] for f in report['files']}:
         raise web.HTTPBadRequest(text='Этот компонент не используется в выбранном режиме. Обновите список.')
     files = [dict(f, sub=f["category"], folder=catalog.SUB) for f in report["files"] if not f["have"] and (not role or f['role'] == role)]
+    folder = await state.model_download_root(body.get('dir',''))
+    managed = state.config.get('engine') == 'managed'
+    from urllib.parse import urlparse
+    local = urlparse(state.comfy).hostname in ('127.0.0.1', 'localhost', '::1')
+    if body.get('preview'):
+        return web.json_response({'folder': str(folder or ''), 'managed': managed, 'local': local,
+            'files': [str(folder / f['sub'] / f['folder'] / f['file']) for f in files] if folder else []})
     if not files:
         return web.json_response({"ok": True, "ready": True})
-    return await state.start_prepare("accelerated", body.get("dir"), files)
+    if not local or not folder:
+        return web.json_response({'need_dir': local, 'error': 'Выберите существующую папку models локального ComfyUI.' if local else 'Скачайте файлы на сервере ComfyUI.'}, status=400)
+    if str(folder) != body.get('confirmed_folder'):
+        raise web.HTTPBadRequest(text='Папка назначения изменилась. Подтвердите её перед скачиванием.')
+    return await state.start_prepare("accelerated", str(folder), files)
 
 
 async def file_action(state, req):
     body = await req.json()
+    action = body.get('action')
+    if action == 'page':
+        steps, realism, _ = selections(body)
+        model, styles, _ = recipe(body)
+        entry = resources(state, steps, realism, model, styles).get(body.get('role'))
+        if not entry:
+            raise web.HTTPBadRequest(text='Компонент не найден. Обновите список.')
+        if entry.get('downloadable') is False:
+            raise web.HTTPBadRequest(text='Это ваш файл. Для него нет страницы скачивания в каталоге.')
+        url = entry['url'].replace('/resolve/', '/blob/', 1)
+        if not await asyncio.to_thread(webbrowser.open, url):
+            raise web.HTTPServiceUnavailable(text='Не удалось открыть браузер. Ссылка: ' + url)
+        return web.json_response({'ok': True, 'url': url})
     report = await report_for(state, body)
     entry = next((f for f in report['files'] if f['role'] == body.get('role')), None)
     if not entry:
         raise web.HTTPBadRequest(text='Компонент не найден. Обновите список.')
-    action = body.get('action')
-    if action == 'page':
-        if entry.get('downloadable') is False:
-            raise web.HTTPBadRequest(text='Это ваш файл. Для него нет страницы скачивания в каталоге.')
-        webbrowser.open(entry['url'])
-        return web.json_response({'ok': True})
-    models, _ = await state.comfy_dirs(str(body.get('dir') or ''))
+    models = await state.model_download_root(str(body.get('dir') or ''))
     if not models or not models.is_dir():
         return web.json_response({'need_dir': True, 'error': 'Выберите папку ComfyUI, чтобы открыть или добавить модель.'}, status=400)
     folder = models / entry['category'] / catalog.SUB
@@ -259,7 +294,12 @@ async def file_action(state, req):
         if dest.exists() and dest.resolve() != src.resolve():
             raise web.HTTPBadRequest(text='Файл с таким именем уже есть в папке моделей. Нажмите «Обновить список».')
         await asyncio.to_thread(extrafiles.put, src, dest)
-        return web.json_response({'ok': True, 'pick': catalog.SUB + '/' + src.name,
+        # Use precisely the name that ComfyUI exposes, including Windows separators.
+        refreshed = await report_for(state, body)
+        updated = next(f for f in refreshed['files'] if f['role'] == entry['role'])
+        target = catalog.SUB + '/' + src.name
+        pick = next((n for n in updated['options'] if n.replace('\\', '/') == target), None)
+        return web.json_response({'ok': True, 'pick': pick or target,
                                   'message': 'Файл добавлен. Обновляю список; если ComfyUI его не увидит, перезапустите ComfyUI.'})
     raise web.HTTPBadRequest(text='Неизвестное действие.')
 
@@ -317,7 +357,22 @@ def graph(names, prompt, width, height, seconds, seed, steps=4, first=None, last
         g['25'] = {'class_type': 'LoraLoaderModelOnly', 'inputs': {'model': upstream, 'lora_name': names['afterlight'], 'strength_model': .30}}
         g['3']['inputs']['model'] = ['25', 0]
     if sol is not None:
-        g["18"] = {"class_type": "SolAttnPatch", "inputs": {**sol, "model": ["3", 0]}}
+        sol_inputs = dict(sol)
+        cls = sol_inputs.pop("class_type", "BlockSparseAttention")
+        if cls == "BlockSparseAttention" and "selection" not in sol_inputs:
+            tau = sol_inputs.pop("tau", 1.3)
+            sol_inputs = {
+                "selection": "sol-attn",
+                "selection.tau": tau,
+                "start_percent": sol_inputs.get("start_percent", 0.0),
+                "end_percent": sol_inputs.get("end_percent", 1.0),
+                "dense_blocks": sol_inputs.get("dense_blocks", ""),
+                "min_tokens": sol_inputs.get("min_tokens", 4096),
+                "extra_tokens": sol_inputs.get("extra_tokens", 256),
+                "sink_conditioning": sol_inputs.get("sink_conditioning", "exact_kv_and_rows"),
+                "verbose": sol_inputs.get("verbose", False),
+            }
+        g["18"] = {"class_type": cls, "inputs": {**sol_inputs, "model": ["3", 0]}}
         g["11"]["inputs"]["model"] = ["18", 0]
     for slot, nid, filename in (("first_frame", 20, first), ("last_frame", 22, last)):
         if filename:

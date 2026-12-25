@@ -11,8 +11,12 @@ if destination.resolve() == workspace.resolve() and workspace.exists():
     raise SystemExit("Refusing to let PyInstaller replace the existing Workspace. Run app/build/workspace_build.py local.")
 
 # version metadata inside the exe: unsigned builds with no resource at all get flagged by AVs far more often
-_ver = re.search(r'APP_VERSION\s*=\s*"(\d+)\.(\d+)\.(\d+)"', (APP / "version.py").read_text(encoding="utf-8"))
-_v = tuple(int(x) for x in _ver.groups()) + (0,) if _ver else (1, 0, 0, 0)
+_ver = re.search(r'APP_VERSION\s*=\s*"(\d+\.\d+(?:\.\d+){0,2})"', (APP / "version.py").read_text(encoding="utf-8"))
+if not _ver:
+    raise ValueError("APP_VERSION must have two to four numeric components")
+_display_version = _ver.group(1)
+_parts = tuple(int(x) for x in _display_version.split('.'))
+_v = _parts + (0,) * (4 - len(_parts))
 VI = APP / "build" / "file_version_info.txt"
 VI.write_text(f'''# UTF-8
 VSVersionInfo(
@@ -22,11 +26,11 @@ VSVersionInfo(
       StringTable('040904B0', [
         StringStruct('CompanyName', 'Minimax H3 Workspace'),
         StringStruct('FileDescription', 'Minimax H3 Workspace - video generation workspace'),
-        StringStruct('FileVersion', '{_v[0]}.{_v[1]}.{_v[2]}.0'),
+        StringStruct('FileVersion', '{_display_version}'),
         StringStruct('InternalName', 'MinimaxH3Workspace'),
         StringStruct('OriginalFilename', 'MinimaxH3Workspace.exe'),
         StringStruct('ProductName', 'Minimax H3 Workspace'),
-        StringStruct('ProductVersion', '{_v[0]}.{_v[1]}.{_v[2]}'),
+        StringStruct('ProductVersion', '{_display_version}'),
         StringStruct('LegalCopyright', '© 2026 Yuliya Padina'),
       ])
     ]),

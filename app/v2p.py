@@ -144,9 +144,12 @@ class V2P:
             if not Path(raw).is_absolute() or not Path(Path(raw).anchor).is_dir():
                 return web.json_response({"error": "Укажите полный путь к папке, например G:\\ModelHub\\Models\\VLM"}, status=400)
             dest = target_dir(raw, folder)
-            self.app.config.update(v2p_dir=raw)
         elif os.path.isjunction(link):
             dest = Path(os.path.realpath(link))
+        confirmed=body.get('confirmed_folder')
+        if not confirmed or Path(confirmed).resolve()!=dest.resolve():
+            return web.json_response({'error':'Папка назначения изменилась. Подтвердите её перед скачиванием: '+str(dest)},status=400)
+        if raw:self.app.config.update(v2p_dir=raw)
         if await self.app.comfy_busy() and _files(link) and dest != link:
             return web.json_response({"error": "Сейчас идёт генерация. Дождитесь её окончания и нажмите ещё раз."}, status=409)
         self.installer = engine.Installer(None, self.app.session, None)

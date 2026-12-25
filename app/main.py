@@ -126,7 +126,151 @@ def free_port(start=8765):
     raise RuntimeError("no free port")
 
 
-def confirm_queue_close(owner, text="В очереди ещё есть задачи.\nЗакрыть программу?"):
+# Colours are supplied by the current web theme (not Windows system colours).
+DEFAULT_DIALOG_PALETTE = {
+    "surface": "#221016", "surface2": "#2c141c", "line": "#55283a",
+    "text": "#f6e9ec", "muted": "#b48d97", "accent": "#e8264f",
+    "accent2": "#ff7a45", "warn": "#ffb547",
+}
+
+
+def dialog_palette(values=None):
+    """Only accept literal CSS hex colours from the application."""
+    import re
+    values = values if isinstance(values, dict) else {}
+    return {key: value.lower() if isinstance(value := values.get(key), str)
+            and re.fullmatch(r"#[0-9a-fA-F]{6}", value) else fallback
+            for key, fallback in DEFAULT_DIALOG_PALETTE.items()}
+
+
+def create_close_dialog(owner, queue_active, palette=None, zoom=1.0):
+    """Workspace card in the native UI thread; works even if WebView2 is hung."""
+    from System.Drawing import Color, Font, FontStyle, Point, Rectangle, Size, SizeF, SolidBrush, Pen, Region
+    from System.Drawing.Drawing2D import GraphicsPath, SmoothingMode
+    from System.Windows.Forms import (AutoScaleMode, Button, DialogResult, FlatStyle, Form,
+                                      FormBorderStyle, FormStartPosition, Label, Screen)
+
+    colors = dialog_palette(palette)
+    from System.Drawing import ColorTranslator
+    c = lambda k: ColorTranslator.FromHtml(colors[k])
+    # Match the application's zoom; Windows handles independent monitor DPI scaling.
+    scale = max(.85, min(1.25, float(zoom or 1)))
+    work = Screen.FromControl(owner).WorkingArea if owner is not None else Screen.PrimaryScreen.WorkingArea
+    scale = min(scale, max(.65, (work.Width - 36) / 466), max(.65, (work.Height - 36) / 214))
+    n = lambda v: max(1, round(v * scale))
+    dialog = Form()
+    dialog.Text = "Minimax H3 Workspace"
+    dialog.AutoScaleMode = AutoScaleMode.Dpi
+    dialog.AutoScaleDimensions = SizeF(96, 96)
+    dialog.FormBorderStyle = getattr(FormBorderStyle, "None")
+    dialog.StartPosition = FormStartPosition.CenterParent if owner is not None else FormStartPosition.CenterScreen
+    dialog.MinimizeBox = dialog.MaximizeBox = dialog.ShowInTaskbar = False
+    dialog.BackColor = c("surface")
+    dialog.ForeColor = c("text")
+    dialog.ClientSize = Size(n(466), n(214))
+    dialog.Font = Font("Segoe UI", 11 * scale, FontStyle.Regular)
+
+    def rounded(w, h, radius, inset=0):
+        path = GraphicsPath()
+        x, y = inset, inset
+        w, h = max(2, w - 2 * inset), max(2, h - 2 * inset)
+        d = max(2, min(radius * 2, w, h))
+        path.AddArc(x, y, d, d, 180, 90)
+        path.AddArc(x + w - d, y, d, d, 270, 90)
+        path.AddArc(x + w - d, y + h - d, d, d, 0, 90)
+        path.AddArc(x, y + h - d, d, d, 90, 90)
+        path.CloseFigure()
+        return path
+
+    def shape(control, radius):
+        def resize(*_):
+            p = rounded(control.ClientSize.Width, control.ClientSize.Height, n(radius))
+            previous = control.Region
+            control.Region = Region(p)
+            p.Dispose()
+            if previous is not None:
+                previous.Dispose()
+        control.SizeChanged += resize
+        resize()
+
+    def set_bounds(control, x, y, width, height):
+        control.Location = Point(n(x), n(y))
+        control.Size = Size(n(width), n(height))
+
+    def label(text, x, y, width, height, size, color, bold=False):
+        control = Label()
+        control.Text = text
+        control.ForeColor = c(color)
+        control.BackColor = c("surface")
+        control.Font = Font("Segoe UI", size * scale, FontStyle.Bold if bold else FontStyle.Regular)
+        set_bounds(control, x, y, width, height)
+        dialog.Controls.Add(control)
+        return control
+
+    def button(text, x, y, width, height, primary, result):
+        control = Button()
+        control.Text = text
+        control.DialogResult = result
+        control.FlatStyle = FlatStyle.Flat
+        control.FlatAppearance.BorderSize = 1
+        control.FlatAppearance.BorderColor = c("accent" if primary else "line")
+        control.BackColor = c("accent" if primary else "surface2")
+        control.ForeColor = Color.White if primary else c("text")
+        control.FlatAppearance.MouseOverBackColor = c("accent2" if primary else "line")
+        control.FlatAppearance.MouseDownBackColor = c("accent" if primary else "surface")
+        control.UseVisualStyleBackColor = False
+        control.Font = Font("Segoe UI", 10 * scale, FontStyle.Bold)
+        set_bounds(control, x, y, width, height)
+        shape(control, 10)
+        dialog.Controls.Add(control)
+        return control
+
+    shape(dialog, 18)
+
+    def paint(_sender, event):
+        event.Graphics.SmoothingMode = SmoothingMode.AntiAlias
+        border = rounded(dialog.ClientSize.Width, dialog.ClientSize.Height, n(18), 1)
+        pen = Pen(c("line"), 1)
+        try:
+            event.Graphics.DrawPath(pen, border)
+            brush = SolidBrush(c("warn" if queue_active else "accent"))
+            event.Graphics.FillRectangle(brush, Rectangle(n(20), n(21), n(4), n(38)))
+            brush.Dispose()
+        finally:
+            pen.Dispose()
+            border.Dispose()
+
+    dialog.Paint += paint
+    label("Minimax H3 Workspace", 34, 20, 345, 22, 10, "muted")
+    label("Закрыть программу?", 34, 45, 390, 33, 17, "text", True)
+    label("В очереди ещё есть задачи. При выходе они могут быть остановлены."
+          if queue_active else "Вы действительно хотите выйти из Workspace?",
+          34, 91, 398, 52, 11, "warn" if queue_active else "muted")
+    stay = button("Остаться", 173, 157, 105, 38, False, DialogResult.Cancel)
+    close = button("Закрыть программу", 288, 157, 158, 38, True, DialogResult.OK)
+    cross = button("×", 411, 14, 35, 30, False, DialogResult.Cancel)
+    cross.AccessibleName = "Отмена"
+    dialog.AcceptButton = dialog.CancelButton = stay
+    dialog.ActiveControl = stay
+    return dialog
+
+
+def confirm_queue_close(owner, text="В очереди ещё есть задачи.\nЗакрыть программу?", palette=None, zoom=1):
+    """Safe default is Stay; only explicit Exit authorizes closing."""
+    from System.Windows.Forms import DialogResult
+    dialog = None
+    try:
+        dialog = create_close_dialog(owner, "очереди" in text, palette, zoom)
+        result = dialog.ShowDialog(owner) if owner is not None else dialog.ShowDialog()
+        return result == DialogResult.OK
+    except Exception:
+        return _legacy_confirm_queue_close(owner, text)
+    finally:
+        if dialog is not None:
+            dialog.Dispose()
+
+
+def _legacy_confirm_queue_close(owner, text="В очереди ещё есть задачи.\nЗакрыть программу?"):
     """Ask in the native window, including when its web page has stopped responding."""
     from System.Drawing import Point, Size
     from System.Windows.Forms import Button, DialogResult, Form, FormBorderStyle, FormStartPosition, Label
@@ -210,6 +354,17 @@ class JsApi:
         self._window = None
         self._port = port
         self._confirmed_restart = False
+        self._dialog_palette = dialog_palette()
+        self._dialog_zoom = 1
+
+    def set_dialog_theme(self, palette, zoom=1):
+        """Keep the native confirmation in step with the currently applied web theme."""
+        self._dialog_palette = dialog_palette(palette)
+        try:
+            self._dialog_zoom = max(.85, min(1.25, float(zoom)))
+        except (TypeError, ValueError):
+            self._dialog_zoom = 1
+        return {"ok": True}
 
     def restart_app(self):
         """Close the program and open it again (as if the user left and came back): a hidden helper waits until this
@@ -396,7 +551,7 @@ def main():
                 if api._confirmed_restart or state["browser"]:
                     return True
                 text = "В очереди ещё есть задачи.\nЗакрыть программу?" if srv.queue_active() else "Вы действительно хотите выйти?"
-                return confirm_queue_close(api._window.native, text)
+                return confirm_queue_close(api._window.native, text, api._dialog_palette, api._dialog_zoom)
 
             api._window.events.closing += guard_close
         try:

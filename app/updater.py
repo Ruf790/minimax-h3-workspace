@@ -48,7 +48,7 @@ async def check(session):
                         tag = m.group(1)
                         new, cur = parse(tag), parse(APP_VERSION)
                         if new and cur and new > cur:
-                            out.update(available=True, version=".".join(map(str, new)),
+                            out.update(available=True, version=tag.removeprefix("v"),
                                        url=f"https://github.com/{REPO}/releases/tag/{tag}",
                                        asset=f"{DOWNLOAD_PREFIX}{tag}/{ASSET}", size=0, sha256="")
                         return out
@@ -60,14 +60,15 @@ async def check(session):
     except Exception:
         out["failed"] = "GitHub не отвечает"
         return out
-    new, cur = parse(rel.get("tag_name")), parse(APP_VERSION)
+    tag = str(rel.get("tag_name") or "").strip()
+    new, cur = parse(tag), parse(APP_VERSION)
     asset = next((a for a in rel.get("assets", []) if a.get("name") == ASSET), None)
     if not new or not cur or not asset or rel.get("draft") or rel.get("prerelease"):
         return out
     url = asset.get("browser_download_url", "")
     if new > cur and url.startswith(DOWNLOAD_PREFIX):
         digest = str(asset.get("digest") or "")
-        out.update(available=True, version=".".join(map(str, new)), url=rel.get("html_url", ""), asset=url,
+        out.update(available=True, version=tag.removeprefix("v"), url=rel.get("html_url", ""), asset=url,
                    size=int(asset.get("size") or 0), sha256=digest.split(":", 1)[1] if digest.startswith("sha256:") else "")
     return out
 

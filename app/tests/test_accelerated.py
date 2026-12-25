@@ -71,9 +71,13 @@ class WorkflowTests(unittest.TestCase):
     def test_sol_attention_reaches_sampler_with_original_sigmas(self):
         g, _, _ = ac.graph(self.names, 'Test', 1344, 768, 5, 42, steps=2,
                            sol={'tau': 1.3, 'start_percent': 0.0, 'end_percent': 1.0})
+        self.assertEqual(g['18']['class_type'], 'BlockSparseAttention')
+        self.assertEqual(g['18']['inputs']['selection'], 'sol-attn')
+        self.assertEqual(g['18']['inputs']['selection.tau'], 1.3)
         self.assertEqual(g['18']['inputs']['model'], ['3', 0])
         self.assertEqual(g['11']['inputs']['model'], ['18', 0])
         self.assertEqual(g['10']['inputs']['sigmas'], ac.SIGMAS[2])
+
 
     def test_blogger_reference_recipe_and_sampler_switch(self):
         names = {**self.names, 'lms': 'lms', 'afterlight': 'afterlight'}
@@ -144,12 +148,48 @@ class DurationEndpointTests(unittest.IsolatedAsyncioTestCase):
 class DependencyTests(unittest.IsolatedAsyncioTestCase):
     async def test_one_file_download_does_not_fetch_other_missing_files(self):
         files = [{**ac.SING, 'role': 'base', 'have': False}, {**ac.ADAPTERS[2], 'role': 'adapter', 'have': False}]
-        state = SimpleNamespace(rh=lambda: False, start_prepare=AsyncMock(return_value='queued'))
-        request = SimpleNamespace(json=AsyncMock(return_value={'steps': 2, 'role': 'adapter'}))
+        folder = Path('C:/test/models')
+        state = SimpleNamespace(rh=lambda: False, start_prepare=AsyncMock(return_value='queued'),
+                                model_download_root=AsyncMock(return_value=folder), comfy='http://127.0.0.1:8188', config={'engine':'external'})
+        request = SimpleNamespace(json=AsyncMock(return_value={'steps': 2, 'role': 'adapter', 'dir':str(folder), 'confirmed_folder':str(folder)}))
         with patch.object(ac, 'report_for', AsyncMock(return_value={'files': files, 'missing_nodes': []})):
+            preview = SimpleNamespace(json=AsyncMock(return_value={'steps':2,'role':'adapter','preview':True,'dir':str(folder)}))
+            result = await ac.prepare(state,preview)
+            import json
+            self.assertEqual(json.loads(result.text)['files'], [str(folder/'loras'/catalog.SUB/ac.ADAPTERS[2]['file'])])
+            state.start_prepare.assert_not_awaited()
+            with self.assertRaises(web.HTTPBadRequest):
+                await ac.prepare(state,SimpleNamespace(json=AsyncMock(return_value={'steps':2,'role':'adapter','confirmed_folder':'wrong'})))
             self.assertEqual(await ac.prepare(state, request), 'queued')
         args = state.start_prepare.call_args.args
         self.assertEqual([f['role'] for f in args[2]], ['adapter'])
+
+    async def test_page_open_bypasses_comfy_status_and_reports_failure(self):
+        state = SimpleNamespace(choice=lambda:catalog.DEFAULT_CHOICE)
+        request = SimpleNamespace(json=AsyncMock(return_value={'steps':2,'role':'adapter','action':'page'}))
+        with patch.object(ac.webbrowser,'open',return_value=True) as opened:
+            result=await ac.file_action(state,request)
+            self.assertEqual(result.status,200)
+            self.assertIn('/blob/',opened.call_args.args[0])
+        with patch.object(ac.webbrowser,'open',return_value=False):
+            with self.assertRaises(web.HTTPServiceUnavailable): await ac.file_action(state,request)
+
+    async def test_import_existing_variant_selects_actual_comfy_name(self):
+        import tempfile, json
+        with tempfile.TemporaryDirectory() as td:
+            folder=Path(td)/'models';folder.mkdir()
+            src=Path(td)/'minimax_new.safetensors'
+            header=json.dumps({'one':{'shape':[1],'dtype':'U8','data_offsets':[0,1]}}).encode()
+            src.write_bytes(len(header).to_bytes(8,'little')+header+b'x')
+            entry={'role':'text_encoder','category':'text_encoders','file':'minimax.safetensors','options':[]}
+            selected=catalog.SUB+'\\'+src.name
+            state=SimpleNamespace(model_download_root=AsyncMock(return_value=folder))
+            req=SimpleNamespace(json=AsyncMock(return_value={'role':'text_encoder','action':'import','path':str(src)}))
+            with patch.object(ac,'report_for',AsyncMock(side_effect=[{'files':[entry]},{'files':[{**entry,'options':[selected]}]}])):
+                result=await ac.file_action(state,req)
+            self.assertEqual(json.loads(result.text)['pick'],selected)
+            self.assertEqual((folder/'text_encoders'/catalog.SUB/src.name).read_bytes(),src.read_bytes())
+            self.assertTrue(src.exists())
 
     async def test_adapter_choices_are_scoped_by_step_count(self):
         report = {'files': [{'role': 'adapter', 'have': True, 'required': True, 'options': ['four'], 'selected': 'four'}],
@@ -183,6 +223,20 @@ class DependencyTests(unittest.IsolatedAsyncioTestCase):
         four = await ac.inspect(state, 4, True)
         self.assertFalse(four['ready'])
         self.assertEqual([f['role'] for f in four['files'] if not f['have']], ['adapter'])
+
+
+    async def test_inspect_uses_builtin_block_sparse_attention(self):
+        class State:
+            def choice(self): return catalog.DEFAULT_CHOICE
+            async def comfy_json(self, method, path):
+                cls = path.rsplit('/', 1)[-1]
+                if cls == 'BlockSparseAttention':
+                    return 200, {'BlockSparseAttention': {'input': {'required': {}}}}
+                return 404, None
+        report = await ac.inspect(State(), 2, False)
+        self.assertIsNotNone(report['sol'])
+        self.assertEqual(report['sol']['class_type'], 'BlockSparseAttention')
+        self.assertEqual(report['sol']['selection'], 'sol-attn')
 
 
 if __name__ == '__main__':
